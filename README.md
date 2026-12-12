@@ -161,8 +161,11 @@ by default), and `NUCLEUS_SANITIZER` (the sanitizer flavor &mdash; `address`,
 `thread`, or `undefined` &mdash; for `NUCLEUS_BUILD_SANITIZER` builds). `NUCLEUS_WERROR`
 treats warnings as errors on first-party targets; it defaults on only when nucleus
 is the top-level project, so a `FetchContent`/`add_subdirectory` consumer never
-inherits `-Werror` from a vendored nucleus. Pass `-DNUCLEUS_WERROR=OFF` to demote
-warnings to non-fatal locally, or `-DNUCLEUS_WERROR=ON` to opt in as a consumer.
+inherits `-Werror` from a vendored nucleus. It also defaults off on a compiler newer
+than the newest one CI builds with (the vetted majors live in `cmake/werror.cmake`);
+configure says so, and `-DNUCLEUS_WERROR=ON` makes that compiler's warnings fatal.
+Pass `-DNUCLEUS_WERROR=OFF` to demote warnings to non-fatal locally, or
+`-DNUCLEUS_WERROR=ON` to opt in as a consumer.
 
 ## Consuming nucleus
 
@@ -209,7 +212,7 @@ that applies, not the 3.21 one:
 include(FetchContent)
 FetchContent_Declare(nucleus
     GIT_REPOSITORY https://github.com/skrede/nucleus.git
-    GIT_TAG v0.4.2)
+    GIT_TAG 208b387e1f00873363fbed0c463cadbbb731dddd)
 FetchContent_MakeAvailable(nucleus)
 ```
 

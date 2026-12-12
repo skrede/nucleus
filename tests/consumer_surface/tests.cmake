@@ -45,6 +45,35 @@ add_test(
     WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
 )
 
+# One process per case, because an option resolves once per process.
+function(nucleus_werror_ceiling_case name expect id version top)
+    add_test(
+        NAME werror_ceiling_${name}
+        COMMAND ${CMAKE_COMMAND} -DNUCLEUS_ROOT=${CMAKE_SOURCE_DIR} -DNUCLEUS_EXPECT_WERROR=${expect}
+            -DCMAKE_CXX_COMPILER_ID=${id} -DCMAKE_CXX_COMPILER_VERSION=${version}
+            -Dnucleus_IS_TOP_LEVEL=${top} ${ARGN}
+            -P ${CMAKE_SOURCE_DIR}/scripts/expect_werror_ceiling.cmake)
+endfunction()
+
+set(nucleus_gnu ${NUCLEUS_VETTED_GNU})
+set(nucleus_clang ${NUCLEUS_VETTED_Clang})
+set(nucleus_apple ${NUCLEUS_VETTED_AppleClang})
+math(EXPR nucleus_gnu_above "${nucleus_gnu} + 1")
+math(EXPR nucleus_clang_above "${nucleus_clang} + 1")
+math(EXPR nucleus_apple_above "${nucleus_apple} + 1")
+nucleus_werror_ceiling_case(gnu_above_off OFF GNU ${nucleus_gnu_above}.0.0 ON)
+nucleus_werror_ceiling_case(clang_above_off OFF Clang ${nucleus_clang_above}.0.0 ON)
+nucleus_werror_ceiling_case(appleclang_above_off OFF AppleClang
+    ${nucleus_apple_above}.0.0.${nucleus_apple_above}000000 ON)
+nucleus_werror_ceiling_case(gnu_at_vetted_on ON GNU ${nucleus_gnu}.2.0 ON)
+nucleus_werror_ceiling_case(clang_at_vetted_on ON Clang ${nucleus_clang}.1.4 ON)
+nucleus_werror_ceiling_case(appleclang_at_vetted_on ON AppleClang ${nucleus_apple}.0.0.${nucleus_apple}000101 ON)
+nucleus_werror_ceiling_case(explicit_on_wins ON GNU ${nucleus_gnu_above}.0.0 ON -DNUCLEUS_WERROR=ON)
+nucleus_werror_ceiling_case(explicit_off_wins OFF GNU ${nucleus_gnu}.2.0 ON -DNUCLEUS_WERROR=OFF)
+nucleus_werror_ceiling_case(nested_above_off OFF GNU ${nucleus_gnu_above}.0.0 OFF)
+nucleus_werror_ceiling_case(nested_explicit_on ON GNU ${nucleus_gnu_above}.0.0 OFF -DNUCLEUS_WERROR=ON)
+nucleus_werror_ceiling_case(unvetted_id_default ON MSVC 19.44.35207 ON)
+
 # Proves a vendoring consumer that installs an executable of its own is not forced to keep a
 # transitive dependency's install rules enabled. Linux-only: the claim is about CMake option
 # resolution, and the entry costs a second nucleus configure plus a dependency population no other

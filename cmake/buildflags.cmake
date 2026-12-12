@@ -14,15 +14,7 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
                    "(pass -DCMAKE_BUILD_TYPE=Release for an optimized build)")
 endif()
 
-# The single gate for treating warnings as errors on first-party targets.
-# Default is ${nucleus_IS_TOP_LEVEL}: ON for nucleus's own build/CI, OFF
-# automatically for any project that pulls nucleus in via add_subdirectory()/
-# FetchContent, so nucleus's own warning drift can never break a consumer's
-# build. This is the ONLY switch that injects -Werror / /WX -- no per-job or
-# per-target duplication -- so a warning cannot be fatal under one compiler
-# while silently green under another. A consumer can still opt in deliberately
-# with -DNUCLEUS_WERROR=ON.
-option(NUCLEUS_WERROR "Treat warnings as errors for first-party targets" ${nucleus_IS_TOP_LEVEL})
+include(${CMAKE_CURRENT_LIST_DIR}/werror.cmake)
 
 # Warnings are applied PER TARGET, never directory-globally: a directory-scope
 # add_compile_options at the root would leak /W4 / -Wpedantic (and on MSVC
@@ -118,8 +110,13 @@ function(nucleus_warnings target)
             # an unknown-warning-option error. -Wnrvo's ~90 return sites are
             # optimization hints, not defects, and AppleClang 21, unlike upstream
             # Clang, keeps the designated-field subgroup on under the group
-            # opt-out above.
-            foreach(warning IN ITEMS nrvo missing-designated-field-initializers)
+            # opt-out above. The lifetime-safety suggestions only ask for
+            # [[clang::lifetimebound]] annotations the house style does not use,
+            # and the invalidation and experimental groups are analyses the tree
+            # is not held to; every other lifetime-safety diagnostic stays an error.
+            foreach(warning IN ITEMS nrvo missing-designated-field-initializers
+                                     lifetime-safety-suggestions lifetime-safety-invalidation
+                                     lifetime-safety-experimental)
                 string(MAKE_C_IDENTIFIER "NUCLEUS_HAVE_W_${warning}" probe)
                 check_cxx_compiler_flag(-W${warning} ${probe})
                 if(${probe})

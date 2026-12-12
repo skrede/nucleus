@@ -8,6 +8,25 @@ change what building or installing nucleus does, or stop code that used an API f
 compiling; each entry says which. From 0.4.2 on, each release also lists its
 additions. Entries describe behavior, not internals.
 
+## 0.4.3 (unreleased)
+
+### Building and consuming nucleus
+
+- **`NUCLEUS_WERROR` now defaults off on a compiler newer than the newest one
+  nucleus's CI builds with.** The vetted majors are GNU 14, Clang 23 and AppleClang
+  21. On a compiler whose major is above its entry, a top-level configure prints a
+  status line saying so, and warnings stay visible but no longer fail that build;
+  `-DNUCLEUS_WERROR=ON` makes them fatal again. A compiler with no entry, such as
+  MSVC, keeps the previous default. A consumer through `add_subdirectory` or
+  `FetchContent` is unaffected: it still gets no `-Werror` unless it asks. An
+  existing build tree keeps the value it cached. This changes what building nucleus
+  does: a top-level build that failed on such a compiler's new warning now
+  completes.
+- **Clang 23 now builds nucleus with `-Werror`.** The lifetime-safety suggestion,
+  invalidation and experimental groups are switched off wherever the compiler has
+  them, and every other lifetime-safety diagnostic stays an error. A top-level
+  build that failed under Clang 23 now succeeds.
+
 ## 0.4.2
 
 This release makes the emitters honest. Where a previous version would render
