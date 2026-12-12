@@ -45,12 +45,25 @@ jobs:
             cxx: clang++-18
             coverage: true
             gcov_executable: "llvm-cov-18 gcov"
+          - compiler: clang-23
+            cc: clang-23
+            cxx: clang++-23
+            coverage: false
+            llvm: 23
 
     runs-on: ubuntu-24.04
     name: ${{ matrix.compiler }}
 
     steps:
       - uses: actions/checkout@v4
+
+      - name: Install clang ${{ matrix.llvm }} (apt.llvm.org)
+        if: matrix.llvm
+        run: |
+          wget https://apt.llvm.org/llvm.sh
+          chmod +x llvm.sh
+          sudo ./llvm.sh ${{ matrix.llvm }}
+          clang-${{ matrix.llvm }} --version
 
       - name: Install gcovr
         if: matrix.coverage
@@ -78,6 +91,15 @@ jobs:
               -DNUCLEUS_BUILD_TESTS=ON \
               -DNUCLEUS_BUILD_EXAMPLES=ON \
               -DNUCLEUS_BUILD_SOURCE_XML=ON
+          fi
+
+      # A gating leg must never pass with warnings non-fatal, which the vetted-compiler ceiling
+      # would silently allow for a compiler newer than its table.
+      - name: Assert -Werror is on
+        run: |
+          if ! grep -qx 'NUCLEUS_WERROR:BOOL=ON' build/CMakeCache.txt; then
+            echo "::error::NUCLEUS_WERROR resolved OFF, so warnings would not be errors on this leg; add this compiler's major to the vetted table in cmake/werror.cmake"
+            exit 1
           fi
 
       - name: Build

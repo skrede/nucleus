@@ -70,6 +70,15 @@ jobs:
       - name: Check the format backend
         run: grep -x '#define NUCLEUS_USE_STD_FORMAT ${{ matrix.std-format }}' build/lib/generated/nucleus/detail/format_backend.h
 
+      # A gating leg must never pass with warnings non-fatal, which the vetted-compiler ceiling
+      # would silently allow for a compiler newer than its table.
+      - name: Assert -Werror is on
+        run: |
+          if ! grep -qx 'NUCLEUS_WERROR:BOOL=ON' build/CMakeCache.txt; then
+            echo "::error::NUCLEUS_WERROR resolved OFF, so warnings would not be errors on this leg; add this compiler's major to the vetted table in cmake/werror.cmake"
+            exit 1
+          fi
+
       - name: Build
         run: cmake --build build
 
