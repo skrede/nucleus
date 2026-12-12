@@ -1,5 +1,6 @@
 nucleus_add_test(multispace_argv_test
     SOURCES multispace_argv_test.cpp multispace_argv_for_space_test.cpp
+        multispace_argv_lifetime_test.cpp
     LINK nucleus::argv)
 nucleus_add_test(recognizer_of_test LINK nucleus::argv)
 

@@ -4,6 +4,8 @@
 #include "nucleus/argv/argv_source.h"
 #include "nucleus/argv/cli_surface.h"
 
+#include "nucleus/argv/detail/multispace_routing.h"
+
 #include "nucleus/error.h"
 #include "nucleus/format.h"
 #include "nucleus/expected.h"
@@ -22,9 +24,9 @@
 
 #include "nucleus/schema/cli_flag.h"
 
+#include <memory>
 #include <string>
 #include <vector>
-#include <cstddef>
 #include <utility>
 #include <string_view>
 
@@ -35,33 +37,50 @@ namespace nucleus {
 // first segment (e.g. --alpha-x=1 for space "alpha" with delimiter "-"); a flag
 // whose first segment names NO registered space is a loud pull error. Flags
 // addressed to another registered space are silently skipped by the current view.
+// A view shares the tokens and the live space list with its source and keeps them
+// alive after the source is moved or destroyed; a copy of the source gets its own.
 class multispace_argv_source
 {
+    using state = argv::detail::multispace_state;
+
 public:
     explicit multispace_argv_source(std::vector<std::string> args)
-        : m_args(std::move(args))
+            : m_state(std::make_shared<state>(state{std::move(args), {}}))
     {
     }
 
-    // Registers a space name. Order of registration is preserved for error messages.
-    multispace_argv_source &register_space(std::string name)
+    multispace_argv_source(const multispace_argv_source &other)
+            : m_state(other.m_state ? std::make_shared<state>(*other.m_state) : nullptr)
     {
-        m_spaces.push_back(std::move(name));
+    }
+
+    multispace_argv_source(multispace_argv_source &&) noexcept = default;
+
+    ~multispace_argv_source() = default;
+
+    multispace_argv_source &operator=(const multispace_argv_source &other)
+    {
+        if(this == &other)
+            return *this;
+        if(!m_state)
+            m_state = std::make_shared<state>();
+        *m_state = other.m_state ? *other.m_state : state{};
         return *this;
     }
 
-    // A lightweight view of this source projected to one registered space.
-    // Satisfies the config_source concept by duck typing. Holds a back-pointer
-    // to the owner (the owner must outlive the view) plus per-view options.
+    multispace_argv_source &operator=(multispace_argv_source &&) noexcept = default;
+
+    multispace_argv_source &register_space(std::string name)
+    {
+        if(!m_state)
+            m_state = std::make_shared<state>();
+        m_state->spaces.push_back(std::move(name));
+        return *this;
+    }
+
     class space_view
     {
     public:
-        space_view(const multispace_argv_source *owner, std::string target)
-            : m_owner(owner)
-            , m_target(std::move(target))
-        {
-        }
-
         space_view &recognize_with(key_recognizer recognizer)
         {
             m_recognizer = std::move(recognizer);
@@ -101,136 +120,84 @@ public:
 
         config_source_result pull()
         {
+            if(!m_state)
+                return unexpected(config_source_error{errc::unreadable_source, "pull() on a moved-from space_view"});
             config_source_batch batch;
-            batch.entries.reserve(m_owner->m_args.size());
-
-            for(const std::string &token : m_owner->m_args)
-            {
-                auto mapped = normalize_arg(token, m_delimiter);
-                if(!mapped)
-                    return unexpected(config_source_error{
-                        errc::malformed_source, std::move(mapped).error()});
-
-                const key_path &path = mapped.value().key;
-
-                // A bare space name (single segment) is not a valid addressed flag.
-                if(path.size() < 2)
-                {
-                    if(!path.empty() && is_registered_space(path.front()))
-                    {
-                        // A space name is addressing, not an assignable key: a
-                        // value attached to it (`--alpha=x`) has nowhere to bind,
-                        // so it is unambiguous misuse rather than a skippable
-                        // presence flag. `normalize_arg` collapses the no-value
-                        // case to "true", so the raw token's `=` is what tells a
-                        // supplied value apart from a bare presence flag.
-                        if(token.find('=') != std::string::npos)
-                            return unexpected(config_source_error{errc::schema_violation,
-                                nucleus::format(
-                                    "CLI flag '{}' attaches a value to the bare space "
-                                    "name '{}': a space name is addressing, not an "
-                                    "assignable key",
-                                    token, path.front())});
-                        continue; // bare presence flag -- belongs to a space, skip
-                    }
-                    return unexpected(config_source_error{errc::schema_violation,
-                        nucleus::format(
-                            "unaddressed CLI flag '{}': first segment '{}' is not a "
-                            "registered space name; registered spaces: {}",
-                            token, path.empty() ? "" : path.front(),
-                            comma_list())});
-                }
-
-                const std::string &first = path.front();
-
-                if(first == m_target)
-                {
-                    // Strip the space-name prefix.
-                    key_path stripped = path.relative_to(key_path(std::vector<std::string>{first}));
-
-                    if(!m_anchor.empty())
-                        stripped = m_anchor.join(stripped);
-
-                    const bool recognized = !m_recognizer || m_recognizer(stripped);
-                    if(!recognized)
-                    {
-                        if(m_policy == unknown_key_policy::strict)
-                            return unexpected(config_source_error{
-                                errc::schema_violation, nucleus::format(
-                                    "unknown CLI flag '{}' maps to undeclared key '{}'",
-                                    token, stripped.str())});
-                        if(m_log)
-                            m_log->log(log_level::warn, nucleus::format(
-                                "unknown CLI flag '{}'; lenient mode -- stored as string at '{}'",
-                                token, stripped.str()));
-                    }
-
-                    batch.entries.push_back(make_entry(
-                        stripped.str(), value::owned(std::move(mapped.value().value)),
-                        descriptor()));
-                }
-                else if(is_registered_space(first))
-                {
-                    continue; // addressed to another registered space; that view will pull it
-                }
-                else
-                {
-                    return unexpected(config_source_error{errc::schema_violation,
-                        nucleus::format(
-                            "unaddressed CLI flag '{}': first segment '{}' is not a "
-                            "registered space name; registered spaces: {}",
-                            token, first, comma_list())});
-                }
-            }
-
+            batch.entries.reserve(m_state->args.size());
+            for(const std::string &token : m_state->args)
+                if(auto routed = route(token, batch); !routed)
+                    return unexpected(std::move(routed).error());
             return batch;
         }
 
     private:
-        // Reads the owner's registered-space list live, so a space registered
-        // after this view was obtained is addressable without a re-fetch.
-        bool is_registered_space(const std::string &segment) const
+        friend class multispace_argv_source;
+
+        std::shared_ptr<const state> m_state;
+        std::string                  m_target;
+        cli_delimiter                m_delimiter;
+        key_path                     m_anchor;
+        key_recognizer               m_recognizer;
+        unknown_key_policy           m_policy;
+        log_sink                    *m_log;
+
+        space_view(std::shared_ptr<const state> shared, std::string target)
+                : m_state(std::move(shared))
+                , m_target(std::move(target))
+                , m_delimiter()
+                , m_anchor()
+                , m_recognizer()
+                , m_policy(unknown_key_policy::strict)
+                , m_log(nullptr)
         {
-            for(const std::string &s : m_owner->m_spaces)
-                if(s == segment)
-                    return true;
-            return false;
         }
 
-        std::string comma_list() const
+        expected<void, config_source_error> route(const std::string &token, config_source_batch &batch) const
         {
-            std::string out;
-            const std::vector<std::string> &spaces = m_owner->m_spaces;
-            for(std::size_t i = 0; i < spaces.size(); ++i)
+            auto mapped = normalize_arg(token, m_delimiter);
+            if(!mapped)
+                return unexpected(config_source_error{errc::malformed_source, std::move(mapped).error()});
+            const key_path &path = mapped.value().key;
+            if(path.size() < 2)
+                return argv::detail::route_bare_flag(*m_state, token, path);
+            if(path.front() == m_target)
+                return take(token, path, std::move(mapped.value().value), batch);
+            if(argv::detail::is_registered_space(*m_state, path.front()))
+                return {};
+            return unexpected(argv::detail::unaddressed_flag(*m_state, token, path.front()));
+        }
+
+        expected<void, config_source_error>
+        take(const std::string &token, const key_path &path, std::string text, config_source_batch &batch) const
+        {
+            key_path stripped = path.relative_to(key_path(std::vector<std::string>{path.front()}));
+            if(!m_anchor.empty())
+                stripped = m_anchor.join(stripped);
+            if(m_recognizer && !m_recognizer(stripped))
             {
-                if(i != 0)
-                    out += ", ";
-                out += spaces[i];
+                if(m_policy == unknown_key_policy::strict)
+                    return unexpected(config_source_error{errc::schema_violation,
+                                                          nucleus::format("unknown CLI flag '{}' maps to undeclared key '{}'", token, stripped.str())});
+                if(m_log)
+                    m_log->log(log_level::warn,
+                               nucleus::format("unknown CLI flag '{}'; lenient mode -- stored as string at '{}'", token,
+                                               stripped.str()));
             }
-            return out;
+            batch.entries.push_back(make_entry(stripped.str(), value::owned(std::move(text)), descriptor()));
+            return {};
         }
-
-        const multispace_argv_source *m_owner;
-        std::string m_target;
-        cli_delimiter m_delimiter;
-        key_path m_anchor;
-        key_recognizer m_recognizer;
-        unknown_key_policy m_policy = unknown_key_policy::strict;
-        log_sink *m_log = nullptr;
     };
 
     expected<space_view, error> for_space(std::string_view name)
     {
-        for(const std::string &s : m_spaces)
-            if(s == name)
-                return space_view(this, std::string(name));
+        if(m_state && argv::detail::is_registered_space(*m_state, name))
+            return space_view(m_state, std::string(name));
         return unexpected(error{errc::malformed_source, nucleus::format(
             "multispace_argv_source: '{}' is not a registered space name", escaped_text(name))});
     }
 
 private:
-    std::vector<std::string> m_args;
-    std::vector<std::string> m_spaces;
+    std::shared_ptr<state> m_state;
 };
 
 }

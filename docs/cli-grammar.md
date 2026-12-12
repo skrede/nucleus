@@ -191,6 +191,21 @@ auto alpha_cfg = nucleus::load_config(alpha_space, alpha_stack);
 auto beta_cfg  = nucleus::load_config(beta_space,  beta_stack);
 ```
 
+### View lifetime
+
+Views are obtained only through `for_space()`. A view shares the source's tokens
+and registered-space list and keeps them alive, so destroying or moving the source
+does not invalidate it. A view taken before a move follows the moved-to source,
+including spaces registered on it later. A moved-from source behaves as an empty
+one: `for_space()` refuses every name until spaces are registered on it again, and
+its views then read no tokens.
+
+A copy of a source is independent: spaces registered on the copy do not reach the
+original or its views, and the reverse. Copy-assigning into a source replaces the
+tokens and spaces that its existing views read. Move-assigning into a source does
+not: its existing views keep reading the tokens it held before. Pulling from a
+moved-from view reports `errc::unreadable_source`.
+
 ## Cross-format identity-envelope table
 
 Every source format expresses space identity through a leading token that is

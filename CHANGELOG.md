@@ -10,6 +10,24 @@ additions. Entries describe behavior, not internals.
 
 ## 0.4.3 (unreleased)
 
+### Multispace argv views
+
+- **`multispace_argv_source::space_view` can no longer be constructed from a
+  pointer to its source.** The public `space_view(const multispace_argv_source *,
+  std::string)` constructor is gone; obtain views through `for_space()`. Code that
+  constructed a view directly no longer compiles.
+- **A view taken before its source was moved from now pulls the source's flags.**
+  The view follows the moved-to source, including spaces registered on it later.
+  Under 0.4.2 it read the moved-from source and pulled nothing while reporting
+  success &mdash; a silent value change.
+- **A view no longer reads freed memory when its source is destroyed first.** A view
+  shares the source's tokens and registered-space list and keeps them alive; under
+  0.4.2 pulling from it was undefined behavior. Copies now have defined results: a
+  copy of a source is independent of the original and its views, and
+  copy-assigning into a source replaces what its existing views read. Pulling from
+  a moved-from view, which 0.4.2 allowed, now fails with `errc::unreadable_source`,
+  turning a previously clean pull into a failure.
+
 ### Building and consuming nucleus
 
 - **`NUCLEUS_WERROR` now defaults off on a compiler newer than the newest one
