@@ -104,6 +104,12 @@ expected<config_space, error> build();   // seals; the builder is spent afterwar
   `name()` on a spent builder still returns the builder, so a chain compiles; the
   refusal is recorded as a `conflict_report` and read back through `conflicts()`,
   which accumulates, so a later refusal never displaces an earlier one.
+- A moved-from builder is consumed the same way: every `register_*` /
+  `install_*` call, `set_registration_policy` and `build()` returns
+  `errc::sealed_builder` with a message saying the builder was moved from, in
+  debug and release builds alike. Its counts are 0, `conflicts()` is empty and
+  `name()` returns the builder without recording anything. Assigning a fresh
+  builder to it makes it usable again.
 
 See [`examples/basics/quickstart.cpp`](../examples/basics/quickstart.cpp).
 
@@ -508,7 +514,8 @@ key_recognizer recognizer_of(const config_space &space);
 ```
 
 returns the schema-surface predicate an `argv_source` uses to reject undeclared
-flags (the closure borrows the space; keep the space alive). See
+flags (the closure borrows the space; keep the space alive). It reads the space
+on every call, so after the space is reassigned it answers for the new schema. See
 [`examples/cli/argv_recognizer.cpp`](../examples/cli/argv_recognizer.cpp).
 
 ---
@@ -529,6 +536,13 @@ std::span<source_handle> layers() noexcept;
 std::size_t size() const noexcept;
 bool empty() const noexcept;
 ```
+
+A moved-from `source_handle` is empty (`valid()` is false). Calling it is a
+contract violation that debug builds assert on. Release builds answer instead:
+`pull()` returns `errc::unreadable_source` ("pull() on a moved-from
+source_handle"), `capabilities()` returns an empty `capability_descriptor`,
+`inheritance()` returns a default `inherit_declaration` (as a source that does
+not inherit does) and `apply_projection()` does nothing.
 
 ```cpp
 nucleus::runtime_source defaults;            // lowest precedence

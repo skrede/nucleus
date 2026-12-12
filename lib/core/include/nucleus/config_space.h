@@ -103,6 +103,7 @@ public:
     config_space_builder();
     ~config_space_builder();
 
+    // A moved-from builder is consumed like a built one: every registration and build() is refused with sealed_builder.
     config_space_builder(config_space_builder &&) noexcept;
     config_space_builder &operator=(config_space_builder &&) noexcept;
 
@@ -156,7 +157,6 @@ public:
         std::function<expected<std::any, std::string>(std::string_view)> conv,
         const owner_token& owner = {});
 
-    // Convenience: register a converter for T (keyed by typeid(T)).
     template<typename T>
     registration_result register_converter(
         std::function<expected<std::any, std::string>(std::string_view)> conv,

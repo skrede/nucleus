@@ -1,5 +1,7 @@
 nucleus_add_test(source_seam_test)
 nucleus_add_test(source_handle_test)
+nucleus_add_test(source_handle_moved_test PROPERTIES SKIP_RETURN_CODE 4)
+nucleus_add_test(extension_registry_test)
 nucleus_add_test(source_concept_test)
 nucleus_add_test(source_stack_test)
 nucleus_add_test(discovery_test)

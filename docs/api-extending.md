@@ -732,6 +732,7 @@ std::vector<std::string> extensions() const;
 A parser may claim several extensions, but each extension resolves to exactly
 one parser; a colliding `claim` rejects the whole registration (all-or-nothing)
 with `errc::rejected_registration` and a message naming the conflicting owners.
+An empty `factory` is refused the same way, before anything is claimed.
 
 ### `discovery`
 

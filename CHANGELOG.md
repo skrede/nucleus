@@ -28,6 +28,30 @@ additions. Entries describe behavior, not internals.
   a moved-from view, which 0.4.2 allowed, now fails with `errc::unreadable_source`,
   turning a previously clean pull into a failure.
 
+### Moved-from objects, recognizers and parser factories
+
+- **A moved-from `config_space_builder` now refuses every call that returns a
+  result.** Every `register_*` / `install_*` call, `set_registration_policy` and
+  `build()` returns `errc::sealed_builder` with a message saying the builder was
+  moved from, in debug and release builds alike; its counts are 0, `conflicts()` is
+  empty and `name()` does nothing. Under 0.4.2 each of these dereferenced a null
+  pointer. This turns a crash into a failure; the messages for a builder that was
+  already built are unchanged.
+- **A moved-from `source_handle` no longer dereferences a null pointer in release
+  builds.** `pull()` returns `errc::unreadable_source`, `capabilities()` an empty
+  descriptor, `inheritance()` a default declaration, and `apply_projection()` does
+  nothing. Debug builds still assert. Under 0.4.2 a release build dereferenced
+  null. This turns a crash into a failure.
+- **A recognizer from `recognizer_of(space)` now follows its space when the space is
+  reassigned.** It reads the space on every call; under 0.4.2 it kept reading the
+  schema the assignment had freed, which was undefined behavior. This changes
+  recognition silently, with no diagnostic: after reassignment the recognizer
+  accepts the new schema's keys.
+- **`extension_registry::claim` now refuses an empty parser factory.** It returns
+  `errc::rejected_registration` and claims nothing. 0.4.2 accepted it, and opening a
+  matching file later threw `std::bad_function_call`. This turns a previously
+  accepted registration into a failure.
+
 ### Building and consuming nucleus
 
 - **`NUCLEUS_WERROR` now defaults off on a compiler newer than the newest one

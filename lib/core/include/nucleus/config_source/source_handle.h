@@ -33,34 +33,39 @@ public:
 
     ~source_handle() = default;
 
-    // A moved-from handle is empty: move defaults m_self to null. Every dispatch
-    // member requires a live handle; calling one on a moved-from handle is a
-    // contract violation. The dispatch members assert valid() in debug builds so
-    // the violation is diagnosable there; under NDEBUG the assert is compiled out
-    // and the dispatch is a plain null dereference.
+    // A moved-from handle is empty. Debug builds assert on any dispatch through it; release builds refuse the pull
+    // and answer the other members as a source with no capabilities, no inheritance and no projection would.
     bool valid() const noexcept { return m_self != nullptr; }
 
     capability_descriptor capabilities() const
     {
         assert(valid() && "capabilities() on a moved-from source_handle");
+        if(!valid())
+            return {};
         return m_self->do_caps();
     }
 
     void apply_projection(const schema_projection & p)
     {
         assert(valid() && "apply_projection() on a moved-from source_handle");
+        if(!valid())
+            return;
         m_self->do_project(p);
     }
 
     inherit_declaration inheritance() const
     {
         assert(valid() && "inheritance() on a moved-from source_handle");
+        if(!valid())
+            return {};
         return m_self->do_inherit();
     }
 
     config_source_result pull()
     {
         assert(valid() && "pull() on a moved-from source_handle");
+        if(!valid())
+            return unexpected(config_source_error{errc::unreadable_source, "pull() on a moved-from source_handle"});
         return m_self->do_pull();
     }
 

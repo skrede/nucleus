@@ -54,6 +54,8 @@ public:
                            parser_factory factory,
                            owner_token owner = {})
     {
+        if(!factory)
+            return unexpected(extension_error{errc::rejected_registration, "parser factory is empty; claiming an extension needs a callable that builds its source"});
         std::vector<std::string> normalized;
         normalized.reserve(extensions.size());
         for(std::string_view ext : extensions)
@@ -67,10 +69,8 @@ public:
                         "extension '{}' is already claimed by {} parser",
                         key, same_owner ? "the same" : "another")});
             }
-            // A double-claim WITHIN one call is just as much a registration-time
-            // error as colliding with an already-registered parser: the map
-            // would silently no-op the second emplace, so reject it here before
-            // anything is committed (the registration stays atomic).
+            // A double claim within one call would make the map silently drop the second emplace, so it is refused
+            // here, before anything is committed.
             if(std::find(normalized.begin(), normalized.end(), key) != normalized.end())
                 return unexpected(extension_error{errc::rejected_registration,
                     nucleus::format(

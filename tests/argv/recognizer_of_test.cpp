@@ -141,3 +141,21 @@ TEST_CASE("recognizer_of distinguishes multiple declared paths from non-declared
     REQUIRE_FALSE(rec(nucleus::key_path::parse("auth/secret").value()));
     REQUIRE_FALSE(rec(nucleus::key_path::parse("logging/level").value()));
 }
+
+TEST_CASE("a recognizer follows its space when the space is reassigned", "[recognizer_of]")
+{
+    nucleus::config_space_builder first;
+    REQUIRE(first.register_schema("logging/level"));
+    nucleus::config_space         space = nucleus::builder_result_test::built(first);
+    nucleus::config_space_builder second;
+    REQUIRE(second.register_schema("server/host"));
+    const nucleus::config_space replacement = nucleus::builder_result_test::built(second);
+
+    const nucleus::key_recognizer rec = nucleus::recognizer_of(space);
+    space                             = replacement;
+    CHECK(rec(nucleus::key_path::parse("server/host").value()));
+    CHECK_FALSE(rec(nucleus::key_path::parse("logging/level").value()));
+
+    space = nucleus::builder_result_test::built(nucleus::config_space_builder{});
+    CHECK_FALSE(rec(nucleus::key_path::parse("server/host").value()));
+}

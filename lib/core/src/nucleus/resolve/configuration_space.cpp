@@ -185,12 +185,14 @@ registration_result reject_if_invalid_anchor(const anchor &at, std::string_view 
     return registration_ok();
 }
 
-// The state-machine guard: mutating the builder is only legal until build() seals
-// it. An attempt after build() is rejected with a reason naming the operation that
-// was actually attempted -- the lifecycle enforced, not merely documented.
-registration_result reject_if_built(bool built, std::string_view what)
+// A template because the builder's impl is private; a null state is a builder consumed by a move, which is refused
+// in every build type like a built one.
+template<typename State>
+registration_result reject_if_built(const State *state, std::string_view what)
 {
-    if(built)
+    if(!state)
+        return unexpected(error{errc::sealed_builder, nucleus::format("{} is not allowed: the builder was moved from", what)});
+    if(state->built)
         return unexpected(error{errc::sealed_builder, nucleus::format(
             "{} is not allowed: the builder has already been built", what)});
     return registration_ok();
@@ -292,7 +294,7 @@ config_space_builder::operator=(config_space_builder &&) noexcept = default;
 registration_result
 config_space_builder::set_registration_policy(std::shared_ptr<registration_policy> policy)
 {
-    if(auto guard = reject_if_built(m_impl->built, "set_registration_policy"); !guard)
+    if(auto guard = reject_if_built(m_impl.get(), "set_registration_policy"); !guard)
         return guard;
     m_impl->m_policy = policy ? std::move(policy)
                               : std::make_shared<registration_policy>();
@@ -301,7 +303,7 @@ config_space_builder::set_registration_policy(std::shared_ptr<registration_polic
 
 registration_result config_space_builder::register_schema(std::string key_path, owner_token owner)
 {
-    if(auto guard = reject_if_built(m_impl->built, "register_schema"); !guard)
+    if(auto guard = reject_if_built(m_impl.get(), "register_schema"); !guard)
         return guard;
     if(auto verdict = m_impl->review(registration_kind::schema, owner); !verdict)
         return verdict;
@@ -314,7 +316,7 @@ registration_result config_space_builder::register_schema(std::string key_path, 
 
 registration_result config_space_builder::register_element(schema_element element, const owner_token& owner)
 {
-    if(auto guard = reject_if_built(m_impl->built, "register_element"); !guard)
+    if(auto guard = reject_if_built(m_impl.get(), "register_element"); !guard)
         return guard;
     if(auto verdict = m_impl->review(registration_kind::schema, owner); !verdict)
         return verdict;
@@ -343,7 +345,7 @@ registration_result config_space_builder::register_element(schema_element elemen
 registration_result config_space_builder::register_constraint_group(constraint_group group,
                                                                      const owner_token& owner)
 {
-    if(auto guard = reject_if_built(m_impl->built, "register_constraint_group"); !guard)
+    if(auto guard = reject_if_built(m_impl.get(), "register_constraint_group"); !guard)
         return guard;
     if(auto verdict = m_impl->review(registration_kind::schema, owner); !verdict)
         return verdict;
@@ -357,7 +359,7 @@ registration_result config_space_builder::register_constraint_group(constraint_g
 registration_result config_space_builder::register_identity_group(identity_group_spec group,
                                                                   const owner_token& owner)
 {
-    if(auto guard = reject_if_built(m_impl->built, "register_identity_group"); !guard)
+    if(auto guard = reject_if_built(m_impl.get(), "register_identity_group"); !guard)
         return guard;
     if(auto verdict = m_impl->review(registration_kind::schema, owner); !verdict)
         return verdict;
@@ -376,7 +378,7 @@ registration_result config_space_builder::register_identity_group(identity_group
 
 registration_result config_space_builder::register_tokenizer(std::string name, owner_token owner)
 {
-    if(auto guard = reject_if_built(m_impl->built, "register_tokenizer"); !guard)
+    if(auto guard = reject_if_built(m_impl.get(), "register_tokenizer"); !guard)
         return guard;
     if(auto verdict = m_impl->review(registration_kind::tokenizer, owner); !verdict)
         return verdict;
@@ -386,7 +388,7 @@ registration_result config_space_builder::register_tokenizer(std::string name, o
 
 registration_result config_space_builder::install_tokenizer(tokenizer tok, owner_token owner)
 {
-    if(auto guard = reject_if_built(m_impl->built, "install_tokenizer"); !guard)
+    if(auto guard = reject_if_built(m_impl.get(), "install_tokenizer"); !guard)
         return guard;
     if(auto verdict = m_impl->review(registration_kind::tokenizer, owner); !verdict)
         return verdict;
@@ -399,7 +401,7 @@ registration_result config_space_builder::install_tokenizer(tokenizer tok, owner
 registration_result config_space_builder::install_tree_tokenizer(tree_tokenizer tok,
                                                                    owner_token owner)
 {
-    if(auto guard = reject_if_built(m_impl->built, "install_tree_tokenizer"); !guard)
+    if(auto guard = reject_if_built(m_impl.get(), "install_tree_tokenizer"); !guard)
         return guard;
     if(is_reserved_tree_tokenizer_name(tok.category()))
         return unexpected(error{errc::rejected_registration,
@@ -420,7 +422,7 @@ registration_result config_space_builder::register_converter(
     std::function<expected<std::any, std::string>(std::string_view)> conv,
     const owner_token& owner)
 {
-    if(auto guard = reject_if_built(m_impl->built, "register_converter"); !guard)
+    if(auto guard = reject_if_built(m_impl.get(), "register_converter"); !guard)
         return guard;
     if(auto verdict = m_impl->review(registration_kind::converter, owner); !verdict)
         return verdict;
@@ -432,6 +434,8 @@ registration_result config_space_builder::register_converter(
 
 config_space_builder &config_space_builder::name(std::string space_name)
 {
+    if(!m_impl)
+        return *this;
     if(m_impl->built)
         m_impl->note_naming_refusal(space_name);
     else
@@ -439,14 +443,16 @@ config_space_builder &config_space_builder::name(std::string space_name)
     return *this;
 }
 
-std::size_t config_space_builder::schema_count() const noexcept { return m_impl->schema.size(); }
+std::size_t config_space_builder::schema_count() const noexcept { return m_impl ? m_impl->schema.size() : 0; }
 
-std::size_t config_space_builder::tokenizer_count() const noexcept { return m_impl->tokenizer.size(); }
+std::size_t config_space_builder::tokenizer_count() const noexcept { return m_impl ? m_impl->tokenizer.size() : 0; }
 
-std::size_t config_space_builder::converter_count() const noexcept { return m_impl->converters.size(); }
+std::size_t config_space_builder::converter_count() const noexcept { return m_impl ? m_impl->converters.size() : 0; }
 
 std::vector<conflict_report> config_space_builder::conflicts() const
 {
+    if(!m_impl)
+        return {};
     std::vector<conflict_report> out = m_impl->conflicts();
     if(const std::optional<conflict_report> &naming = m_impl->naming; naming.has_value())
         out.push_back(*naming);
@@ -455,15 +461,10 @@ std::vector<conflict_report> config_space_builder::conflicts() const
 
 expected<config_space, error> config_space_builder::build()
 {
-    if(m_impl->built)
-        return unexpected(error{errc::sealed_builder,
-            "build() is not allowed: the builder has already been built"});
+    if(auto guard = reject_if_built(m_impl.get(), "build()"); !guard)
+        return unexpected(std::move(guard).error());
 
-    // Auto-register a pkey tree tokenizer for every identity element.
-    // If the host already registered a tokenizer for this category, skip
-    // auto-registration so the host's registration wins (last-registration-wins
-    // is implemented by the host calling install_tree_tokenizer before build()).
-    // Reserved names cannot reach here — register_element is the enforcement gate.
+    // A host tree tokenizer installed for an identity element's category shadows the auto-registered pkey one.
     owner_token const core;
     for(const schema_element &el : m_impl->schema.elements())
     {
@@ -475,9 +476,7 @@ expected<config_space, error> config_space_builder::build()
         m_impl->tree_tokenizer.add(make_pkey_tree_tokenizer(el), core);
     }
 
-    // Infallible: copy the core (deep copy of the three registries + ledger; the
-    // policy shared_ptr is shared host-owned behavior) into the sealed product and
-    // mark the builder spent. After this, every mutating call is a loud error.
+    // The registries and ledger are deep-copied; the policy shared_ptr is host-owned behavior both share.
     m_impl->built = true;
     auto sealed = std::make_unique<config_space::impl>(
         static_cast<const space_core &>(*m_impl));
@@ -576,14 +575,10 @@ config_space_builder config_space::expand() const
 
 key_recognizer recognizer_of(const config_space &space)
 {
-    // Captures the space's schema registry by pointer; the recognizer is valid
-    // for as long as the space outlives it. Uses the ordinal-aware variant so
-    // CLI plain-ordinal paths are accepted: "cluster/node/0/endpoint/port"
-    // is recognized when "cluster/node" is a repeated container and
-    // "cluster/node/endpoint/port" is declared.
-    const schema_registry *schema = &space.m_impl->schema;
-    return [schema](const key_path &path)
-    { return schema->recognizes_with_ordinal(path); };
+    // Borrows the space, which must outlive it, and reads its registry per call so a reassigned space is followed.
+    // Plain CLI ordinals count: "cluster/node/0/port" matches "cluster/node/port" when "cluster/node" repeats.
+    return [&space](const key_path &path)
+    { return space.m_impl->schema.recognizes_with_ordinal(path); };
 }
 
 // --- load(space, source_stack, load_options) --------------------------------
