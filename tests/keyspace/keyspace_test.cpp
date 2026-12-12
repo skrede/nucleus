@@ -30,8 +30,9 @@ TEST_CASE("keyspace stores and finds values by hierarchical path", "[keyspace]")
 
     REQUIRE(ks.size() == 1);
     REQUIRE(ks.contains(path_of("a/b/c")));
-    REQUIRE(ks.find(path_of("a/b/c")) != nullptr);
-    REQUIRE(ks.find(path_of("a/b/c"))->text() == "v");
+    const value *found = ks.find(path_of("a/b/c"));
+    REQUIRE(found != nullptr);
+    REQUIRE(found->text() == "v");
     REQUIRE(ks.find(path_of("a/b")) == nullptr);
 }
 
@@ -41,7 +42,9 @@ TEST_CASE("keyspace set is last-write-wins at a leaf", "[keyspace]")
     ks.set(path_of("x/y"), value::owned("first"));
     ks.set(path_of("x/y"), value::owned("second"));
     REQUIRE(ks.size() == 1);
-    REQUIRE(ks.find(path_of("x/y"))->text() == "second");
+    const value *found = ks.find(path_of("x/y"));
+    REQUIRE(found != nullptr);
+    REQUIRE(found->text() == "second");
 }
 
 TEST_CASE("keyspace surfaces intermediate nodes structurally", "[keyspace]")

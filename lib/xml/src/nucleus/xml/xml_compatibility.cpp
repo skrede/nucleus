@@ -70,8 +70,10 @@ expected<bool, error> validate_schema_path(const std::string &key,
                                            const key_path    &path,
                                            const schema_view &view)
 {
-    std::string        canonical;
-    const schema_role *leaf = nullptr;
+    if(path.empty())
+        return unexpected(xml_incompatible(key, "an empty key path has no XML element"));
+    std::string canonical;
+    schema_role leaf{};
     for(std::size_t index = 0; index < path.size(); ++index)
     {
         const std::string &segment = path.segments()[index];
@@ -81,13 +83,13 @@ expected<bool, error> validate_schema_path(const std::string &key,
             return unexpected(xml_incompatible(key, nucleus::format("unknown schema path '{}'", canonical)));
         if(auto valid = validate_role(key, segment, canonical, found->second); !valid)
             return unexpected(std::move(valid).error());
-        leaf = &found->second;
+        leaf = found->second;
     }
-    if(leaf->structural)
+    if(leaf.structural)
         return unexpected(xml_incompatible(key, nucleus::format("schema path '{}' is structural and cannot carry a scalar", canonical)));
-    if(leaf->primary && path.size() == 1)
+    if(leaf.primary && path.size() == 1)
         return unexpected(xml_incompatible(key, "a primary key has no XML container"));
-    return leaf->primary;
+    return leaf.primary;
 }
 expected<void, error> validate_primary_presence(
         const required_primary &required, const std::set<std::string> &instances,

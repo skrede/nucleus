@@ -15,7 +15,6 @@
 #include <fstream>
 #include <sstream>
 #include <charconv>
-#include <iterator>
 #include <filesystem>
 #include <string_view>
 #include <system_error>
@@ -108,7 +107,12 @@ struct zsh_session
 
 inline void write_file(const std::filesystem::path &file, std::string_view text) { std::ofstream(file, std::ios::binary) << text; }
 
-inline std::string read_file(const std::filesystem::path &file) { return {std::istreambuf_iterator<char>(std::ifstream(file, std::ios::binary).rdbuf()), {}}; }
+inline std::string read_file(const std::filesystem::path &file)
+{
+    std::ostringstream text;
+    text << std::ifstream(file, std::ios::binary).rdbuf();
+    return text.str();
+}
 
 inline void prepare_drive(const std::filesystem::path &root, const std::vector<zsh_script> &scripts, const std::vector<std::string> &typed, const zsh_drive_options &options)
 {

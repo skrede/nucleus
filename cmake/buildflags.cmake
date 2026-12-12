@@ -128,15 +128,6 @@ function(nucleus_warnings target)
         if(NUCLEUS_WERROR)
             target_compile_options(${target} PRIVATE -Werror)
         endif()
-
-        if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
-            # Chronic GCC false-positive family: -O2/-O3 inlining of
-            # std::function's own internals (std_function.h's _M_empty())
-            # trips this inside libstdc++ headers, not first-party code -- also
-            # reported against nlohmann/json, googletest, and curl/ngtcp2. Kept
-            # as a live warning, only dropped from -Werror's scope.
-            target_compile_options(${target} PRIVATE -Wno-error=null-dereference)
-        endif()
     endif()
 endfunction()
 

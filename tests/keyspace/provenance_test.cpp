@@ -31,7 +31,9 @@ TEST_CASE("the last chain writer replaces an earlier one and survives a flat ove
     REQUIRE(where.last_inheritance_layer_of("a/b") != nullptr);
     CHECK(*where.first_inheritance_layer_of("a/b") == 0);
     CHECK(*where.last_inheritance_layer_of("a/b") == 2);
-    CHECK(where.of("a/b")->layer == "flat");
+    const origin *recorded = where.of("a/b");
+    REQUIRE(recorded != nullptr);
+    CHECK(recorded->layer == "flat");
 }
 
 TEST_CASE("forgetting a key drops both chain writers", "[keyspace][provenance]")
