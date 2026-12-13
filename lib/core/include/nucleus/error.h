@@ -34,7 +34,7 @@ enum class errc
     ambiguous_result,
 };
 
-constexpr std::string_view to_string(errc code) noexcept
+constexpr std::string_view to_string(errc code)
 {
     switch(code)
     {
@@ -99,13 +99,13 @@ public:
 // std::error_code interop for errc: a singleton category whose message() reuses
 // to_string(errc), so an errc drops into any std::error_code sink. Additive --
 // the native result channel still carries error (code + verbatim message).
-inline const std::error_category &errc_category() noexcept
+inline const std::error_category &errc_category()
 {
     static const detail::errc_category instance;
     return instance;
 }
 
-inline std::error_code make_error_code(errc code) noexcept
+inline std::error_code make_error_code(errc code)
 {
     return std::error_code(static_cast<int>(code), errc_category());
 }

@@ -33,7 +33,7 @@ class strain_pruning
 public:
     strain_pruning(keyspace &building, provenance &prov,
                    const schema_registry &schema,
-                   const keyed_merge_state &keyed) noexcept
+                   const keyed_merge_state &keyed)
         : m_building(building)
         , m_provenance(prov)
         , m_schema(schema)

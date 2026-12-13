@@ -21,7 +21,7 @@ tree_resolver_scope::tree_resolver_scope(const keyspace &building,
                                          substitution_budget &budget,
                                          expansion_guard &dispatch_guard,
                                          ensure_resolved_fn ensure_resolved,
-                                         const tree_tokenizer_registry *tree_reg) noexcept
+                                         const tree_tokenizer_registry *tree_reg)
     : m_building(building)
     , m_current_path(std::move(current_path))
     , m_budget(budget)

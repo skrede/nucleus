@@ -41,7 +41,7 @@ public:
                         substitution_budget &budget,
                         expansion_guard &dispatch_guard,
                         ensure_resolved_fn ensure_resolved,
-                        const tree_tokenizer_registry *tree_reg = nullptr) noexcept;
+                        const tree_tokenizer_registry *tree_reg = nullptr);
 
     // Resolves all ${abs:} and ${rel:} tokens in value_text, splicing resolved
     // strings in place. Returns the fully-resolved string on success.

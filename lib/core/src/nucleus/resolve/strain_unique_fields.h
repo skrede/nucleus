@@ -24,7 +24,7 @@ namespace nucleus {
 class strain_unique_fields
 {
 public:
-    strain_unique_fields(const keyspace &building, const schema_registry &schema) noexcept
+    strain_unique_fields(const keyspace &building, const schema_registry &schema)
         : m_building(building)
         , m_schema(schema)
     {

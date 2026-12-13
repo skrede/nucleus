@@ -53,7 +53,7 @@ public:
     // Entry point for the walk API. Returns a root-anchored cursor backed by
     // this immutable config. The cursor holds a const pointer to *this; the config
     // must outlive all cursors derived from it.
-    config_node root() const noexcept;
+    config_node root() const;
 
     // The owned value at a key, or nullopt if the key carries no value. The
     // returned string is a copy -- no buffer dependency survives into it.
@@ -138,16 +138,16 @@ public:
                     std::string("path '") + key + "' is absent"});
     }
 
-    std::size_t size() const noexcept;
+    std::size_t size() const;
 
-    bool empty() const noexcept;
+    bool empty() const;
 
     // Every key carrying a value, in canonical order (sorted by string key).
     std::vector<std::string> keys() const;
 
     // The soft-capability degradations recorded during load -- load-level
     // provenance for why a value's shape changed. Empty when nothing degraded.
-    std::span<const degradation> degradations() const noexcept;
+    std::span<const degradation> degradations() const;
 
 private:
     friend class config_node;
@@ -209,7 +209,7 @@ private:
     // it reaches keys through ordered lower_bound range scans instead of copying
     // every key out via keys(). Not exposed publicly.
     const std::map<std::string, std::string, std::less<>> &
-    ordered_values() const noexcept
+    ordered_values() const
     {
         return m_values;
     }
@@ -305,7 +305,7 @@ inline config_node config_node::operator[](std::size_t index) const
     return config_node{m_config, m_path + "[" + std::to_string(index) + "]"};
 }
 
-inline bool config_node::exists() const noexcept
+inline bool config_node::exists() const
 {
     if(!m_config)
         return false;
@@ -327,7 +327,7 @@ inline bool config_node::exists() const noexcept
     return it != values.end() && it->first.starts_with(child_prefix);
 }
 
-inline node_kind config_node::kind() const noexcept
+inline node_kind config_node::kind() const
 {
     if(!m_config || !exists())
         return node_kind::scalar;
@@ -346,7 +346,7 @@ inline node_kind config_node::kind() const noexcept
     return node_kind::scalar;
 }
 
-inline std::size_t config_node::count() const noexcept
+inline std::size_t config_node::count() const
 {
     if(!m_config || !exists())
         return 0;

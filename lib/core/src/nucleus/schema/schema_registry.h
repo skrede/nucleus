@@ -71,9 +71,9 @@ public:
         return {};
     }
 
-    std::size_t size() const noexcept { return m_entries.size(); }
+    std::size_t size() const { return m_entries.size(); }
 
-    const std::vector<registration<schema_spec>> &entries() const noexcept { return m_entries; }
+    const std::vector<registration<schema_spec>> &entries() const { return m_entries; }
 
     schema_attach_result attach(schema_element el)
     {
@@ -84,7 +84,7 @@ public:
         return {};
     }
 
-    const std::vector<schema_element> &elements() const noexcept { return m_elements; }
+    const std::vector<schema_element> &elements() const { return m_elements; }
 
     schema_attach_result attach_constraint_group(constraint_group group)
     {
@@ -104,9 +104,9 @@ public:
         return {};
     }
 
-    const std::vector<constraint_group> &constraint_groups() const noexcept { return m_constraint_groups; }
+    const std::vector<constraint_group> &constraint_groups() const { return m_constraint_groups; }
 
-    const std::vector<identity_group_spec> &identity_groups() const noexcept { return m_identity_groups; }
+    const std::vector<identity_group_spec> &identity_groups() const { return m_identity_groups; }
 
     schema_projection projection() const { return projection_of(m_elements); }
 

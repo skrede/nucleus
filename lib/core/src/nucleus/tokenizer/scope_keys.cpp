@@ -41,7 +41,7 @@ token_result resolve_scope_key(std::string_view key, std::span<const scope_frame
     return path_to_text(file->file_path.stem());
 }
 
-bool is_location_category(std::string_view category) noexcept
+bool is_location_category(std::string_view category)
 {
     return category == "file" || category == "dir" || category == "self";
 }

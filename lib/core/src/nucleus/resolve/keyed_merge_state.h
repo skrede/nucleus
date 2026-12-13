@@ -55,7 +55,7 @@ public:
         return {};
     }
 
-    bool any_declared() const noexcept { return !m_keyed_modes.empty(); }
+    bool any_declared() const { return !m_keyed_modes.empty(); }
 
     bool declares(const std::string &canonical) const { return m_keyed_modes.contains(canonical); }
 
@@ -65,7 +65,7 @@ public:
 
     const std::string &canonical_of_actual(const std::string &actual) const { return m_actual_to_canonical.at(actual); }
 
-    std::map<std::string, std::vector<keyed_instance_entry>> &accumulator() noexcept { return m_keyed_accumulator; }
+    std::map<std::string, std::vector<keyed_instance_entry>> &accumulator() { return m_keyed_accumulator; }
 
     const std::set<std::string> &declared_suffixes(const std::string &canonical) const
     {

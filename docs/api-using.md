@@ -76,9 +76,9 @@ registration_result set_registration_policy(std::shared_ptr<registration_policy>
 
 config_space_builder &name(std::string space_name);  // the identity each source validates at its boundary; empty = unnamed
 
-std::size_t schema_count() const noexcept;
-std::size_t tokenizer_count() const noexcept;
-std::size_t converter_count() const noexcept;
+std::size_t schema_count() const;
+std::size_t tokenizer_count() const;
+std::size_t converter_count() const;
 std::vector<conflict_report> conflicts() const;
 
 expected<config_space, error> build();   // seals; the builder is spent afterwards
@@ -154,7 +154,7 @@ struct schema_element {
     // plus the typed seam: converter, type_identity (set by typed_element<T>)
     key_path declared_path() const;          // anchor path + name
     key_path container() const;              // the parent path
-    bool enforces_uniqueness() const noexcept;  // identity || unique
+    bool enforces_uniqueness() const;           // identity || unique
 };
 ```
 
@@ -498,11 +498,11 @@ still has the core tokenizers installed. Every empty space shares one immutable
 empty state, so a move never allocates or throws.
 
 ```cpp
-std::size_t schema_count() const noexcept;
-std::size_t tokenizer_count() const noexcept;   // includes the auto-installed core tokenizers
-std::size_t converter_count() const noexcept;
+std::size_t schema_count() const;
+std::size_t tokenizer_count() const;            // includes the auto-installed core tokenizers
+std::size_t converter_count() const;
 std::vector<conflict_report> conflicts() const;
-std::string_view space_name() const noexcept;   // the name set via config_space_builder::name(); empty if unnamed
+std::string_view space_name() const;            // the name set via config_space_builder::name(); empty if unnamed
 expected<std::string, error> generate_completion(shell which, std::string_view prog,
                                 const cli_delimiter &delimiter = {},
                                 const key_path &anchor = {},
@@ -536,9 +536,9 @@ moved in and type-erased into `source_handle`s; the stack owns them.
 ```cpp
 template <config_source... Ss> explicit source_stack(Ss... sources);
 source_stack &push_back(source_handle h);
-std::span<source_handle> layers() noexcept;
-std::size_t size() const noexcept;
-bool empty() const noexcept;
+std::span<source_handle> layers();
+std::size_t size() const;
+bool empty() const;
 ```
 
 A moved-from `source_handle` is empty (`valid()` is false). Calling it is a
@@ -704,9 +704,9 @@ bool contains(const std::string &key) const;
 const origin *provenance_of(const std::string &key) const;   // "why is this value X?"
 template<typename T> expected<T, error> get_as(const std::string &key) const;
 template<typename T> expected<std::vector<T>, error> get_all_as(const std::string &key) const;
-config_node root() const noexcept;   // entry point for the walk API
-std::size_t size() const noexcept;
-bool empty() const noexcept;
+config_node root() const;            // entry point for the walk API
+std::size_t size() const;
+bool empty() const;
 std::vector<std::string> keys() const;
 ```
 
@@ -815,11 +815,11 @@ cfg.root()["nonexistent"][0].exists()        // false
 **Shape queries:**
 
 ```cpp
-bool     exists() const noexcept;          // true when the path exists in the config
-node_kind kind() const noexcept;           // scalar | container | repeated
-std::size_t count() const noexcept;        // instance count for repeated; 1 for scalar/container; 0 for absent
+bool     exists() const;                   // true when the path exists in the config
+node_kind kind() const;                    // scalar | container | repeated
+std::size_t count() const;                 // instance count for repeated; 1 for scalar/container; 0 for absent
 std::vector<config_node> children() const; // ordinal order for repeated; canonical order for container
-std::string_view path() const noexcept;    // the key path that identifies this node
+std::string_view path() const;             // the key path that identifies this node
 std::optional<std::string> value() const;  // raw string for scalars; nullopt for containers/absent
 ```
 
@@ -925,17 +925,17 @@ from segments.
 static expected<key_path, std::string> key_path::parse(std::string_view text);
 explicit key_path(std::vector<std::string> segments);
 
-bool empty() const noexcept;
-std::size_t size() const noexcept;
-const std::vector<std::string> &segments() const noexcept;
+bool empty() const;
+std::size_t size() const;
+const std::vector<std::string> &segments() const;
 const std::string &front() const;
 const std::string &leaf() const;
 key_path parent() const;                    // a/b/c -> a/b
 std::string str() const;                    // canonical "/"-joined form
 
-static bool is_indexed_segment(std::string_view seg) noexcept;  // "node[0]" -> true
-static std::string_view base_name(std::string_view seg) noexcept; // "node[0]" -> "node"
-static std::uint64_t ordinal_of(std::string_view seg) noexcept;  // "node[0]" -> 0
+static bool is_indexed_segment(std::string_view seg);           // "node[0]" -> true
+static std::string_view base_name(std::string_view seg);        // "node[0]" -> "node"
+static std::uint64_t ordinal_of(std::string_view seg);           // "node[0]" -> 0
 ```
 
 `parse` rejects leading/trailing separators and empty segments. A segment
@@ -1054,7 +1054,7 @@ enum class errc {
     rejected_registration, sealed_builder, absent_key, index_required,
     missing_converter, mismatched_type, ambiguous_result,
 };
-constexpr std::string_view to_string(errc code) noexcept;
+constexpr std::string_view to_string(errc code);
 
 struct error {
     errc        code;       // machine-readable: branch on this
@@ -1099,7 +1099,7 @@ equal to another wrapping the same type and value.
 ```cpp
 owner_token();              // anonymous, distinct
 explicit owner_token(T value);  // typed; equality by wrapped type + value
-bool has_value() const noexcept;
+bool has_value() const;
 ```
 
 ---

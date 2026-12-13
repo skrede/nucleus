@@ -47,7 +47,7 @@ inline std::string strain_values(const strain_buckets &strains)
 class strain_bucketing
 {
 public:
-    strain_bucketing(const keyspace &building, const schema_registry &schema) noexcept
+    strain_bucketing(const keyspace &building, const schema_registry &schema)
         : m_building(building)
         , m_schema(schema)
     {

@@ -124,10 +124,10 @@ public:
     }
 
     // The leaf segment of the primary key element (e.g. "name").
-    std::string_view primary_key_field() const noexcept { return m_pkey_field; }
+    std::string_view primary_key_field() const { return m_pkey_field; }
 
     // The container path that holds the primary key (e.g. "cluster/server").
-    std::string_view primary_key_container() const noexcept { return m_pkey_container; }
+    std::string_view primary_key_container() const { return m_pkey_container; }
 
     // Canonicalizes a resolved concrete path by stripping ordinal suffixes ([N])
     // and transient pkey-value segments, replicating schema_registry::canonical_text()

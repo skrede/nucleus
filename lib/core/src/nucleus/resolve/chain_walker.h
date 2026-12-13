@@ -46,7 +46,7 @@ public:
             return *this;
         }
         ~depth_guard() noexcept { release(); }
-        void release() noexcept { if(m_walker) { --m_walker->m_depth; m_walker = nullptr; } }
+        void release() { if(m_walker) { --m_walker->m_depth; m_walker = nullptr; } }
 
         depth_guard(const depth_guard &) = delete;
         depth_guard &operator=(const depth_guard &) = delete;
@@ -75,7 +75,7 @@ public:
             return *this;
         }
         ~path_guard() noexcept { release(); }
-        void release() noexcept
+        void release()
         {
             if(m_walker) { m_walker->m_visited.erase(m_key); m_walker = nullptr; }
         }

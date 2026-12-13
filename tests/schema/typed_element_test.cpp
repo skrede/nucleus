@@ -54,7 +54,7 @@ struct point2
 {
     int x = 0;
     int y = 0;
-    bool operator==(const point2 &other) const noexcept
+    bool operator==(const point2 &other) const
     {
         return x == other.x && y == other.y;
     }

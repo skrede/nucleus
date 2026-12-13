@@ -31,7 +31,7 @@ class repeated_sweep
 {
 public:
     repeated_sweep(keyspace &building, provenance &prov, const schema_registry &schema,
-                   displaced_values &displaced) noexcept
+                   displaced_values &displaced)
             : m_building(building)
             , m_provenance(prov)
             , m_schema(schema)

@@ -42,9 +42,9 @@ public:
     {
     }
 
-    std::string_view category() const noexcept { return m_category; }
+    std::string_view category() const { return m_category; }
 
-    bool has_empty_resolver() const noexcept { return !m_resolver; }
+    bool has_empty_resolver() const { return !m_resolver; }
 
     token_result resolve(const tree_access &access) const
     {

@@ -11,7 +11,7 @@
 
 namespace nucleus {
 
-std::string_view version() noexcept;
+std::string_view version();
 
 }
 

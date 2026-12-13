@@ -21,7 +21,7 @@ enum class registration_kind : std::uint8_t
     converter,
 };
 
-constexpr std::string_view to_string(registration_kind kind) noexcept
+constexpr std::string_view to_string(registration_kind kind)
 {
     switch(kind)
     {
@@ -55,8 +55,8 @@ public:
         return policy_verdict{false, std::move(reason)};
     }
 
-    bool accepted() const noexcept { return m_accepted; }
-    const std::string &reason() const noexcept { return m_reason; }
+    bool accepted() const { return m_accepted; }
+    const std::string &reason() const { return m_reason; }
 
 private:
     policy_verdict(bool accepted, std::string reason)

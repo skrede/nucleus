@@ -27,7 +27,7 @@ namespace nucleus {
 
 // Three character classes for the substitution-weight rule. Anything outside
 // them (notably `_`) falls to the cross-class weight.
-constexpr int key_char_class(char c) noexcept
+constexpr int key_char_class(char c)
 {
     if(c >= 'a' && c <= 'z') return 1;
     if(c >= '0' && c <= '9') return 2;

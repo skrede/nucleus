@@ -38,9 +38,9 @@ public:
     {
     }
 
-    bool has_value() const noexcept { return m_payload != nullptr; }
+    bool has_value() const { return m_payload != nullptr; }
 
-    friend bool operator==(const owner_token &a, const owner_token &b) noexcept
+    friend bool operator==(const owner_token &a, const owner_token &b)
     {
         // Host-tagged tokens compare by wrapped type + value. Anonymous tokens
         // (no payload) compare by per-instance identity, so two un-tagged
@@ -66,7 +66,7 @@ private:
         concept_base(concept_base &&) = default;
         concept_base &operator=(concept_base &&) = default;
         virtual ~concept_base() = default;
-        virtual const void *type_key() const noexcept = 0;
+        virtual const void *type_key() const = 0;
         virtual bool equals(const concept_base &other) const noexcept = 0;
     };
 
@@ -75,7 +75,7 @@ private:
     {
         explicit model(T value) : held(std::move(value)) {}
 
-        const void *type_key() const noexcept override { return &type_tag<T>; }
+        const void *type_key() const override { return &type_tag<T>; }
 
         bool equals(const concept_base &other) const noexcept override
         {

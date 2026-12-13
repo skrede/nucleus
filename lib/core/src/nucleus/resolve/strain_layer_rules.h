@@ -40,7 +40,7 @@ public:
 
     strain_layer_rules(const keyspace &building, const provenance &prov,
                        const schema_registry                 &schema,
-                       const std::vector<ranked_disposition> &dispositions) noexcept
+                       const std::vector<ranked_disposition> &dispositions)
             : m_unique(building, schema)
             , m_provenance(prov)
             , m_dispositions(dispositions)

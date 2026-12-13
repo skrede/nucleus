@@ -34,7 +34,7 @@ public:
     };
 
     strain_selection(const keyspace &building, const provenance &prov,
-                     const schema_registry &schema) noexcept
+                     const schema_registry &schema)
         : m_bucketing(building, schema)
         , m_provenance(prov)
         , m_schema(schema)

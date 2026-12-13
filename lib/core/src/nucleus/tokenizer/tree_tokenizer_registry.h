@@ -29,12 +29,12 @@ public:
         m_entries.push_back(make_registration(std::move(tok), std::move(owner)));
     }
 
-    std::size_t size() const noexcept { return m_entries.size(); }
+    std::size_t size() const { return m_entries.size(); }
 
     // Returns the tokenizer registered for `category`, or nullptr. Last
     // registration wins on a duplicate category so a host override shadows an
     // earlier built-in for the same category name.
-    const tree_tokenizer *find(std::string_view category) const noexcept
+    const tree_tokenizer *find(std::string_view category) const
     {
         for(const auto & m_entrie : std::views::reverse(m_entries))
             if(m_entrie.spec.category() == category)

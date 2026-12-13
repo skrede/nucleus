@@ -129,7 +129,7 @@ private:
     std::vector<scope_frame>           m_frames;
     const tree_tokenizer_registry     *m_tree_reg = nullptr;
 
-    void pop_frame() noexcept;
+    void pop_frame();
 
     token_result dispatch_field(std::string_view category, std::string_view name);
     token_result dispatch_function(std::string_view category, std::string_view name,

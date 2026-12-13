@@ -167,7 +167,7 @@ namespace {
 
 // Pkey tag must not shadow a builtin category or a pass-2 scheme head.
 // A collision is a loud build-time error — the schema author renames the element.
-inline bool is_reserved_tree_tokenizer_name(std::string_view name) noexcept
+inline bool is_reserved_tree_tokenizer_name(std::string_view name)
 {
     return name == "env"  || name == "string"
         || name == "abs"  || name == "rel"
@@ -442,11 +442,11 @@ config_space_builder &config_space_builder::name(std::string space_name)
     return *this;
 }
 
-std::size_t config_space_builder::schema_count() const noexcept { return m_impl ? m_impl->schema.size() : 0; }
+std::size_t config_space_builder::schema_count() const { return m_impl ? m_impl->schema.size() : 0; }
 
-std::size_t config_space_builder::tokenizer_count() const noexcept { return m_impl ? m_impl->tokenizer.size() : 0; }
+std::size_t config_space_builder::tokenizer_count() const { return m_impl ? m_impl->tokenizer.size() : 0; }
 
-std::size_t config_space_builder::converter_count() const noexcept { return m_impl ? m_impl->converters.size() : 0; }
+std::size_t config_space_builder::converter_count() const { return m_impl ? m_impl->converters.size() : 0; }
 
 std::vector<conflict_report> config_space_builder::conflicts() const
 {
@@ -512,15 +512,15 @@ config_space &config_space::operator=(config_space &&other) noexcept
     return *this;
 }
 
-std::size_t config_space::schema_count() const noexcept { return m_impl->schema.size(); }
+std::size_t config_space::schema_count() const { return m_impl->schema.size(); }
 
-std::size_t config_space::tokenizer_count() const noexcept { return m_impl->tokenizer.size(); }
+std::size_t config_space::tokenizer_count() const { return m_impl->tokenizer.size(); }
 
-std::size_t config_space::converter_count() const noexcept { return m_impl->converters.size(); }
+std::size_t config_space::converter_count() const { return m_impl->converters.size(); }
 
 std::vector<conflict_report> config_space::conflicts() const { return m_impl->conflicts(); }
 
-std::string_view config_space::space_name() const noexcept { return m_impl->name; }
+std::string_view config_space::space_name() const { return m_impl->name; }
 
 expected<std::string, error> config_space::generate_completion(shell which, std::string_view prog,
                                                      const cli_delimiter &delimiter,

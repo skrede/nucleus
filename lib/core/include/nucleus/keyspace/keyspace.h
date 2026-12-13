@@ -49,12 +49,12 @@ public:
         return it == m_values.end() ? nullptr : &it->second;
     }
 
-    std::size_t size() const noexcept
+    std::size_t size() const
     {
         return m_values.size();
     }
 
-    bool empty() const noexcept
+    bool empty() const
     {
         return m_values.empty();
     }

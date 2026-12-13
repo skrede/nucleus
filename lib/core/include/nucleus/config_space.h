@@ -165,9 +165,9 @@ public:
         return register_converter(std::type_index(typeid(T)), std::move(conv), owner);
     }
 
-    std::size_t schema_count() const noexcept;
-    std::size_t tokenizer_count() const noexcept;
-    std::size_t converter_count() const noexcept;
+    std::size_t schema_count() const;
+    std::size_t tokenizer_count() const;
+    std::size_t converter_count() const;
 
     // Key-path collisions detected during registration, plus any name() refused after
     // build(): each report names the key and every claimant (location + owner token)
@@ -210,11 +210,11 @@ public:
     config_space(config_space &&other) noexcept;
     config_space &operator=(config_space &&other) noexcept;
 
-    std::size_t schema_count() const noexcept;
-    std::size_t tokenizer_count() const noexcept;
-    std::size_t converter_count() const noexcept;
+    std::size_t schema_count() const;
+    std::size_t tokenizer_count() const;
+    std::size_t converter_count() const;
 
-    std::string_view space_name() const noexcept;
+    std::string_view space_name() const;
 
     // Key-path collisions recorded during the originating builder's registrations.
     std::vector<conflict_report> conflicts() const;

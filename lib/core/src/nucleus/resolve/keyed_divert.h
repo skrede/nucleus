@@ -39,14 +39,14 @@ class keyed_divert
     };
 
 public:
-    keyed_divert(keyed_merge_state &keyed, const schema_registry &schema) noexcept
+    keyed_divert(keyed_merge_state &keyed, const schema_registry &schema)
         : m_keyed(keyed)
         , m_schema(schema)
     {
     }
 
     // A repeating suffix marks an instance boundary only within one layer.
-    void reset() noexcept
+    void reset()
     {
         m_flat_counter.clear();
         m_flat_suffixes_seen.clear();

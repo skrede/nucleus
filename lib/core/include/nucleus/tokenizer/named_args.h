@@ -21,7 +21,7 @@ enum class arg_type { string, integer, real, boolean };
 
 // A human-readable article+noun for a type, for the typed diagnostic
 // ("argument 'pos' expects an integer, got 'abc'").
-inline const char *to_string(arg_type type) noexcept
+inline const char *to_string(arg_type type)
 {
     switch(type)
     {
@@ -105,12 +105,12 @@ public:
 
     void add(bound_arg arg) { m_args.push_back(std::move(arg)); }
 
-    bool has(std::string_view name) const noexcept { return find(name) != nullptr; }
+    bool has(std::string_view name) const { return find(name) != nullptr; }
 
     const std::string &string(std::string_view name) const;
-    long long integer(std::string_view name) const noexcept;
-    double real(std::string_view name) const noexcept;
-    bool boolean(std::string_view name) const noexcept;
+    long long integer(std::string_view name) const;
+    double real(std::string_view name) const;
+    bool boolean(std::string_view name) const;
 
     // List-of-string: the vector<string> contract. as_list() exposes the
     // raw coerced elements for a typed (non-string) list.
@@ -118,7 +118,7 @@ public:
     const std::vector<arg_scalar> &as_list(std::string_view name) const;
 
 private:
-    const bound_arg *find(std::string_view name) const noexcept;
+    const bound_arg *find(std::string_view name) const;
 
     std::vector<bound_arg> m_args;
 };

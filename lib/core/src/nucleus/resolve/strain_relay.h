@@ -53,7 +53,7 @@ class strain_relay
 public:
     strain_relay(keyspace &building, provenance &prov, repeated_sweep &sweep,
                  relayed_compaction &compaction, const schema_registry &schema,
-                 const keyed_merge_state &keyed) noexcept
+                 const keyed_merge_state &keyed)
         : m_building(building)
         , m_provenance(prov)
         , m_addressing(building, sweep, prov, schema)

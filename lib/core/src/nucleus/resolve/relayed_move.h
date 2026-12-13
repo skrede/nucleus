@@ -28,7 +28,7 @@ class relayed_move
     };
 
 public:
-    relayed_move(keyspace &building, provenance &prov) noexcept
+    relayed_move(keyspace &building, provenance &prov)
         : m_building(building)
         , m_provenance(prov)
     {

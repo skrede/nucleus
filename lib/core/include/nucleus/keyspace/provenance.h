@@ -99,10 +99,10 @@ public:
     }
 
     // Number of origins recorded.
-    std::size_t size() const noexcept { return m_origins.size(); }
+    std::size_t size() const { return m_origins.size(); }
 
     // Returns the winning-origins map for every key recorded.
-    const std::map<std::string, origin> &all() const noexcept
+    const std::map<std::string, origin> &all() const
     {
         return m_origins;
     }

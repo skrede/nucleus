@@ -35,7 +35,7 @@ public:
 
     // A moved-from handle is empty. Debug builds assert on any dispatch through it; release builds refuse the pull
     // and answer the other members as a source with no capabilities, no inheritance and no projection would.
-    bool valid() const noexcept { return m_self != nullptr; }
+    bool valid() const { return m_self != nullptr; }
 
     capability_descriptor capabilities() const
     {

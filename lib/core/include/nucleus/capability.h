@@ -31,7 +31,7 @@ enum class capability : std::uint8_t
     ordering,
 };
 
-constexpr std::string_view to_string(capability cap) noexcept
+constexpr std::string_view to_string(capability cap)
 {
     switch(cap)
     {
@@ -62,12 +62,12 @@ public:
             m_flags[index(cap)] = true;
     }
 
-    constexpr bool supports(capability cap) const noexcept
+    constexpr bool supports(capability cap) const
     {
         return m_flags[index(cap)];
     }
 
-    constexpr capability_descriptor &with(capability cap) noexcept
+    constexpr capability_descriptor &with(capability cap)
     {
         m_flags[index(cap)] = true;
         return *this;
@@ -76,7 +76,7 @@ public:
 private:
     static constexpr std::size_t count = 5;
 
-    static constexpr std::size_t index(capability cap) noexcept
+    static constexpr std::size_t index(capability cap)
     {
         return static_cast<std::size_t>(cap);
     }

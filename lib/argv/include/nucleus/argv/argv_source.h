@@ -94,20 +94,20 @@ public:
         return *this;
     }
 
-    argv_source &policy(unknown_key_policy policy) noexcept
+    argv_source &policy(unknown_key_policy policy)
     {
         m_policy = policy;
         return *this;
     }
 
     // Routes degradation/lenient warnings. Defaults to the no-op sink.
-    argv_source &log_to(log_sink &sink) noexcept
+    argv_source &log_to(log_sink &sink)
     {
         m_log = &sink;
         return *this;
     }
 
-    static capability_descriptor descriptor() noexcept
+    static capability_descriptor descriptor()
     {
         return capability_descriptor{capability::nesting,
                                      capability::duplicate_keys};

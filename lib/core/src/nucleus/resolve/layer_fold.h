@@ -44,7 +44,7 @@ class layer_fold
 
 public:
     layer_fold(const schema_registry &schema, std::vector<retained_buffer> &buffers,
-               std::vector<ranked_disposition> &dispositions) noexcept
+               std::vector<ranked_disposition> &dispositions)
             : m_schema(schema)
             , m_buffers(buffers)
             , m_dispositions(dispositions)
@@ -88,17 +88,17 @@ public:
         m_buffers.push_back(std::move(batch.buffer));
     }
 
-    const std::set<std::string> &repeated_declared() const noexcept
+    const std::set<std::string> &repeated_declared() const
     {
         return m_repeated_declared;
     }
 
-    const std::set<std::string> &repeated_containers() const noexcept
+    const std::set<std::string> &repeated_containers() const
     {
         return m_repeated_containers;
     }
 
-    layer_state &state() noexcept { return m_state; }
+    layer_state &state() { return m_state; }
 
 private:
     const schema_registry           &m_schema;

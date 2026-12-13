@@ -33,7 +33,7 @@ public:
     typed_conversion(const keyspace &building, const provenance &prov,
                      const schema_registry &schema,
                      const converter_registry &converters,
-                     std::map<std::string, std::any> &typed) noexcept
+                     std::map<std::string, std::any> &typed)
         : m_building(building)
         , m_provenance(prov)
         , m_schema(schema)

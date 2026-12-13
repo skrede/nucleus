@@ -59,7 +59,7 @@ public:
         return it == m_converters.end() ? nullptr : &it->second;
     }
 
-    std::size_t size() const noexcept { return m_converters.size(); }
+    std::size_t size() const { return m_converters.size(); }
 
 private:
     std::map<std::type_index, converter> m_converters;

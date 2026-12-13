@@ -41,7 +41,7 @@ public:
                keyed_divert &divert, keyspace &building, provenance &prov,
                const schema_registry &schema, const tokenizer_registry &tokenizer,
                const tree_tokenizer_registry &tree_tokenizer,
-               substitution_budget &budget, displaced_values &displaced) noexcept
+               substitution_budget &budget, displaced_values &displaced)
             : m_cli(cli)
             , m_layers(layers)
             , m_building(building)

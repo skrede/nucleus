@@ -89,7 +89,7 @@ frame_guard resolver_scope::push_param_frame(std::unordered_map<std::string, std
     return frame_guard([this] { pop_frame(); });
 }
 
-void resolver_scope::pop_frame() noexcept
+void resolver_scope::pop_frame()
 {
     if(!m_frames.empty())
         m_frames.pop_back();

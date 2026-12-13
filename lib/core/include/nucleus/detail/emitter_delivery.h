@@ -16,7 +16,7 @@
 
 namespace nucleus::detail {
 
-constexpr bool fits_streamsize(std::size_t size) noexcept
+constexpr bool fits_streamsize(std::size_t size)
 {
     if constexpr(std::numeric_limits<std::size_t>::digits <= std::numeric_limits<std::streamsize>::digits)
         return true;

@@ -19,7 +19,7 @@
 namespace nucleus::detail {
 
 inline bool flat_anchor_segment_matches(std::string_view anchor,
-                                        std::string_view concrete) noexcept
+                                        std::string_view concrete)
 {
     if(key_path::base_name(anchor) != key_path::base_name(concrete))
         return false;
@@ -29,7 +29,7 @@ inline bool flat_anchor_segment_matches(std::string_view anchor,
 }
 
 inline bool flat_anchor_matches(const key_path &path,
-                                const key_path &anchor) noexcept
+                                const key_path &anchor)
 {
     if(anchor.size() > path.size())
         return false;

@@ -49,7 +49,7 @@ public:
         return *this;
     }
 
-    static capability_descriptor descriptor() noexcept
+    static capability_descriptor descriptor()
     {
         // Deliberately empty: env supports none of the structural affordances.
         return capability_descriptor{};

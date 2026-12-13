@@ -111,6 +111,10 @@ A comment that says what the next line already says is noise: delete it.
   never report a misleading class (a syntax error is not a range error).
   Host-supplied callables (converters, registration policies) traffic in plain
   message strings; the engine attaches the code at the seam.
+* `noexcept` is written only on move constructors, move assignment, `swap` and
+  destructors, where the standard library or the language relies on it, and
+  nowhere else. An override keeps the specifier its standard-library base
+  declares.
 
 ## Design
 

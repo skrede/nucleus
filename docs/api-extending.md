@@ -161,9 +161,9 @@ one with `make_entry(path, value, caps)`.
 A `value` (`"nucleus/keyspace/value.h"`) is **view-or-owned**:
 
 ```cpp
-static value value::view(std::string_view text) noexcept;  // zero-copy; backing must outlive reads
+static value value::view(std::string_view text);           // zero-copy; backing must outlive reads
 static value value::owned(std::string text);               // self-contained
-std::string_view text() const noexcept;
+std::string_view text() const;
 value to_owned() const;
 ```
 
@@ -212,8 +212,8 @@ enum class capability : std::uint8_t {
 
 constexpr capability_descriptor();                                   // none
 constexpr capability_descriptor(std::initializer_list<capability>);  // from a list
-constexpr bool supports(capability cap) const noexcept;
-constexpr capability_descriptor &with(capability cap) noexcept;      // fluent
+constexpr bool supports(capability cap) const;
+constexpr capability_descriptor &with(capability cap);               // fluent
 ```
 
 A descriptor that claims everything is a red flag: it never exercises
@@ -662,8 +662,8 @@ class policy_verdict {
 public:
     static policy_verdict accept();
     static policy_verdict reject(std::string reason);
-    bool accepted() const noexcept;
-    const std::string &reason() const noexcept;
+    bool accepted() const;
+    const std::string &reason() const;
 };
 
 class registration_policy {
@@ -692,7 +692,7 @@ any logging library. The message arrives already formatted.
 
 ```cpp
 enum class log_level : std::uint8_t { trace, debug, info, warn, error };
-constexpr std::string_view to_string(log_level level) noexcept;
+constexpr std::string_view to_string(log_level level);
 
 class log_sink {
 public:
@@ -802,7 +802,7 @@ validated value type from `"nucleus/schema/cli_flag.h"`:
 ```cpp
 cli_delimiter();                                                  // "-"
 static expected<cli_delimiter, std::string> cli_delimiter::parse(std::string_view text);
-const std::string &cli_delimiter::str() const noexcept;
+const std::string &cli_delimiter::str() const;
 ```
 
 `parse` rejects an empty delimiter, one containing `=`, and one containing `/`

@@ -56,7 +56,7 @@ public:
     resolution_context(const schema_registry         &schema,
                        const tokenizer_registry      &tokenizer,
                        const converter_registry      &converters,
-                       const tree_tokenizer_registry &tree_tokenizer) noexcept
+                       const tree_tokenizer_registry &tree_tokenizer)
             : m_schema(schema)
             , m_tokenizer(tokenizer)
             , m_converters(converters)
@@ -87,9 +87,9 @@ public:
     ~resolution_context() = default;
 
     // Read-only, so concurrent loads on one shared const configuration space need no synchronization.
-    const schema_registry &schema() const noexcept { return m_schema; }
-    const tokenizer_registry &tokenizer() const noexcept { return m_tokenizer; }
-    const converter_registry &converters() const noexcept { return m_converters; }
+    const schema_registry &schema() const { return m_schema; }
+    const tokenizer_registry &tokenizer() const { return m_tokenizer; }
+    const converter_registry &converters() const { return m_converters; }
 
     // The caller assigns ascending ranks for cross-source precedence; low rank folds first and
     // equal ranks keep input order. Each handle is pulled once, so project->pull->inherit holds.
@@ -141,7 +141,7 @@ public:
 
     // 0 keeps the engine default. Must be set before fold(), the first of the two passes that
     // charge the one count.
-    void set_expansion_budget(std::size_t budget) noexcept
+    void set_expansion_budget(std::size_t budget)
     {
         if(budget != 0)
             m_budget.cap = budget;

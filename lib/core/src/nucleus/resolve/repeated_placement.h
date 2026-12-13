@@ -35,7 +35,7 @@ class repeated_placement
 
 public:
     repeated_placement(layer_fold &layers, repeated_sweep &sweep,
-                       const schema_registry &schema) noexcept
+                       const schema_registry &schema)
         : m_layers(layers)
         , m_sweep(sweep)
         , m_schema(schema)

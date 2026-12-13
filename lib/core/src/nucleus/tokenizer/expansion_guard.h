@@ -38,7 +38,7 @@ public:
     {
     public:
         scope() = default;
-        explicit scope(expansion_guard *owner) noexcept : m_owner(owner) {}
+        explicit scope(expansion_guard *owner) : m_owner(owner) {}
 
         scope(const scope &) = delete;
         scope &operator=(const scope &) = delete;
@@ -58,7 +58,7 @@ public:
         ~scope() { release(); }
 
     private:
-        void release() noexcept
+        void release()
         {
             if(m_owner)
             {
@@ -71,7 +71,7 @@ public:
         expansion_guard *m_owner = nullptr;
     };
 
-    explicit expansion_guard(std::size_t cap = default_expansion_depth_cap) noexcept
+    explicit expansion_guard(std::size_t cap = default_expansion_depth_cap)
         : m_cap(cap)
     {
     }
@@ -98,7 +98,7 @@ public:
         return scope(this);
     }
 
-    std::size_t depth() const noexcept { return m_chain.size(); }
+    std::size_t depth() const { return m_chain.size(); }
 
 private:
     std::vector<std::string> m_chain;

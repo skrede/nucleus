@@ -30,7 +30,7 @@ inline std::string artifact_failure(std::string_view             operation,
     return std::string(operation) + " '" + path.string() + "': " + code.message();
 }
 
-inline std::error_code stream_error() noexcept
+inline std::error_code stream_error()
 {
     return std::error_code(errno, std::generic_category());
 }
@@ -94,9 +94,9 @@ public:
         }
     }
 
-    const std::filesystem::path &file() const noexcept { return m_file; }
+    const std::filesystem::path &file() const { return m_file; }
 
-    std::ostream &out() noexcept { return m_out; }
+    std::ostream &out() { return m_out; }
 
     expected<void, std::string> open_out()
     {

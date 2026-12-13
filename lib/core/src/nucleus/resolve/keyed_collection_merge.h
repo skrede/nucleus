@@ -29,7 +29,7 @@ class keyed_collection_merge
 {
 public:
     keyed_collection_merge(keyspace &building, provenance &prov,
-                           keyed_merge_state &keyed) noexcept
+                           keyed_merge_state &keyed)
         : m_building(building)
         , m_provenance(prov)
         , m_keyed(keyed)

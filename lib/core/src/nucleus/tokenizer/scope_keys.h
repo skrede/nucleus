@@ -31,7 +31,7 @@ token_result resolve_location_key(std::string_view category,
                                                 std::string_view key,
                                                 std::span<const scope_frame> frames);
 
-bool is_location_category(std::string_view category) noexcept;
+bool is_location_category(std::string_view category);
 
 }
 

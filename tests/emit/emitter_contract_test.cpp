@@ -69,11 +69,11 @@ public:
     {
     }
 
-    const std::string &accepted() const noexcept { return m_accepted; }
+    const std::string &accepted() const { return m_accepted; }
 
-    std::uint32_t write_calls() const noexcept { return m_write_calls; }
+    std::uint32_t write_calls() const { return m_write_calls; }
 
-    std::uint32_t sync_calls() const noexcept { return m_sync_calls; }
+    std::uint32_t sync_calls() const { return m_sync_calls; }
 
 private:
     std::string     m_accepted;

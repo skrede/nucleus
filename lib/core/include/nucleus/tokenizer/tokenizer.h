@@ -81,7 +81,7 @@ public:
     tokenizer &operator=(tokenizer &&) noexcept = default;
     ~tokenizer() = default;
 
-    std::string_view category() const noexcept { return m_category; }
+    std::string_view category() const { return m_category; }
 
     token_result resolve_field(std::string_view name) const;
     token_result resolve_function(std::string_view name,

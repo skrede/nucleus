@@ -68,7 +68,7 @@ struct utf8_code_point
 };
 
 inline bool in_ranges(std::span<const code_point_range> ranges,
-                      std::uint32_t                     value) noexcept
+                      std::uint32_t                     value)
 {
     return std::any_of(ranges.begin(), ranges.end(),
                        [value](const code_point_range &range)
@@ -78,7 +78,7 @@ inline bool in_ranges(std::span<const code_point_range> ranges,
 inline std::optional<std::uint32_t> decode_utf8_tail(std::string_view  text,
                                                      std::size_t       offset,
                                                      const utf8_shape &shape,
-                                                     std::uint32_t     value) noexcept
+                                                     std::uint32_t     value)
 {
     for(std::size_t index = 1; index <= shape.tail_count; ++index)
     {
@@ -94,7 +94,7 @@ inline std::optional<std::uint32_t> decode_utf8_tail(std::string_view  text,
 
 // MSVC spells std::array's iterator as a class type where libstdc++ and libc++ make
 // it a raw pointer, so a std::find_if result over the table has no portable spelling.
-inline const utf8_shape *utf8_shape_for(std::uint8_t lead) noexcept
+inline const utf8_shape *utf8_shape_for(std::uint8_t lead)
 {
     for(const utf8_shape &shape : utf8_shapes)
         if(lead >= shape.lead_low && lead <= shape.lead_high)
@@ -103,7 +103,7 @@ inline const utf8_shape *utf8_shape_for(std::uint8_t lead) noexcept
 }
 
 inline std::optional<utf8_code_point> decode_utf8(std::string_view text,
-                                                  std::size_t      offset) noexcept
+                                                  std::size_t      offset)
 {
     const auto              lead  = static_cast<std::uint8_t>(text[offset]);
     const utf8_shape *const shape = utf8_shape_for(lead);
@@ -118,7 +118,7 @@ inline std::optional<utf8_code_point> decode_utf8(std::string_view text,
     return utf8_code_point{decoded.value(), shape->tail_count + 1};
 }
 
-inline bool is_valid_xml_name(std::string_view name) noexcept
+inline bool is_valid_xml_name(std::string_view name)
 {
     for(std::size_t offset = 0; offset < name.size();)
     {
@@ -133,7 +133,7 @@ inline bool is_valid_xml_name(std::string_view name) noexcept
     return !name.empty();
 }
 
-inline bool is_valid_xml_text(std::string_view text) noexcept
+inline bool is_valid_xml_text(std::string_view text)
 {
     for(std::size_t offset = 0; offset < text.size();)
     {
@@ -148,7 +148,7 @@ inline bool is_valid_xml_text(std::string_view text) noexcept
 // A parser normalizes a literal carriage return in character data to a line feed,
 // so a stored value carrying one cannot survive an emit/read round trip even
 // though #xD is itself a legal Char.
-inline bool is_round_trippable_xml_text(std::string_view text) noexcept
+inline bool is_round_trippable_xml_text(std::string_view text)
 {
     return is_valid_xml_text(text) && text.find('\r') == std::string_view::npos;
 }

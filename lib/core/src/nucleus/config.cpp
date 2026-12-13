@@ -74,7 +74,7 @@ expected<config, error> config::from_values(
     return config(std::move(values), std::move(origins));
 }
 
-config_node config::root() const noexcept
+config_node config::root() const
 {
     return config_node{this, std::string{}};
 }
@@ -109,12 +109,12 @@ const origin *config::provenance_of(std::string_view key) const
     return m_provenance.of(std::string(key));
 }
 
-std::size_t config::size() const noexcept
+std::size_t config::size() const
 {
     return m_values.size();
 }
 
-bool config::empty() const noexcept
+bool config::empty() const
 {
     return m_values.empty();
 }
@@ -128,7 +128,7 @@ std::vector<std::string> config::keys() const
     return result;
 }
 
-std::span<const degradation> config::degradations() const noexcept
+std::span<const degradation> config::degradations() const
 {
     return m_degradations;
 }

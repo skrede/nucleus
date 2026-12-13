@@ -28,7 +28,7 @@ struct flat_template_record
     std::string annotation;
 };
 
-inline bool has_flat_line_break(std::string_view text) noexcept
+inline bool has_flat_line_break(std::string_view text)
 {
     return text.find('\n') != std::string_view::npos || text.find('\r') != std::string_view::npos;
 }

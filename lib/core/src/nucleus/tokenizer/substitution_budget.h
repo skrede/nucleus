@@ -25,7 +25,7 @@ struct substitution_budget
     std::size_t cap   = 0;
 
     substitution_budget() = default;
-    explicit substitution_budget(std::size_t budget_cap) noexcept : cap(budget_cap) {}
+    explicit substitution_budget(std::size_t budget_cap) : cap(budget_cap) {}
 
     expected<void, resolve_error> charge()
     {

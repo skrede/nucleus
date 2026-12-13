@@ -35,7 +35,7 @@ class reference_resolution
 public:
     reference_resolution(keyspace &building,
                          const tree_tokenizer_registry &tree_tokenizer,
-                         substitution_budget &budget) noexcept
+                         substitution_budget &budget)
         : m_building(building)
         , m_tree_tokenizer(tree_tokenizer)
         , m_budget(budget)

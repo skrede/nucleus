@@ -39,10 +39,10 @@ public:
     {
     }
 
-    constexpr E &error() & noexcept { return m_error; }
-    constexpr const E &error() const & noexcept { return m_error; }
-    constexpr E &&error() && noexcept { return std::move(m_error); }
-    constexpr const E &&error() const && noexcept { return std::move(m_error); }
+    constexpr E &error() & { return m_error; }
+    constexpr const E &error() const & { return m_error; }
+    constexpr E &&error() && { return std::move(m_error); }
+    constexpr const E &&error() const && { return std::move(m_error); }
 
     constexpr void swap(unexpected &other) noexcept(std::is_nothrow_swappable_v<E>)
     {
@@ -138,16 +138,16 @@ public:
     {
     }
 
-    constexpr bool has_value() const noexcept { return m_data.index() == 0; }
-    constexpr explicit operator bool() const noexcept { return has_value(); }
+    constexpr bool has_value() const { return m_data.index() == 0; }
+    constexpr explicit operator bool() const { return has_value(); }
 
-    constexpr T *operator->() noexcept { return std::addressof(std::get<0>(m_data)); }
-    constexpr const T *operator->() const noexcept { return std::addressof(std::get<0>(m_data)); }
+    constexpr T *operator->() { return std::addressof(std::get<0>(m_data)); }
+    constexpr const T *operator->() const { return std::addressof(std::get<0>(m_data)); }
 
-    constexpr T &operator*() & noexcept { return std::get<0>(m_data); }
-    constexpr const T &operator*() const & noexcept { return std::get<0>(m_data); }
-    constexpr T &&operator*() && noexcept { return std::get<0>(std::move(m_data)); }
-    constexpr const T &&operator*() const && noexcept { return std::get<0>(std::move(m_data)); }
+    constexpr T &operator*() & { return std::get<0>(m_data); }
+    constexpr const T &operator*() const & { return std::get<0>(m_data); }
+    constexpr T &&operator*() && { return std::get<0>(std::move(m_data)); }
+    constexpr const T &&operator*() const && { return std::get<0>(std::move(m_data)); }
 
     constexpr T &value() & { return std::get<0>(m_data); }
     constexpr const T &value() const & { return std::get<0>(m_data); }
@@ -342,7 +342,7 @@ public:
     template <typename U>
     using rebind = expected<U, error_type>;
 
-    constexpr expected() noexcept : m_data(std::in_place_index<0>) {}
+    constexpr expected() : m_data(std::in_place_index<0>) {}
 
     constexpr expected(const expected &) = default;
     constexpr expected(expected &&) = default;
@@ -350,7 +350,7 @@ public:
     constexpr expected &operator=(expected &&) = default;
     ~expected() = default;
 
-    constexpr explicit expected(std::in_place_t) noexcept : m_data(std::in_place_index<0>) {}
+    constexpr explicit expected(std::in_place_t) : m_data(std::in_place_index<0>) {}
 
     template <typename G>
     constexpr explicit(!std::is_convertible_v<const G &, E>) expected(const unexpected<G> &error)
@@ -370,13 +370,13 @@ public:
     {
     }
 
-    constexpr bool has_value() const noexcept { return m_data.index() == 0; }
-    constexpr explicit operator bool() const noexcept { return has_value(); }
+    constexpr bool has_value() const { return m_data.index() == 0; }
+    constexpr explicit operator bool() const { return has_value(); }
 
-    constexpr void operator*() const noexcept {}
+    constexpr void operator*() const {}
     constexpr void value() const & { (void)std::get<0>(m_data); }
     constexpr void value() && { (void)std::get<0>(m_data); }
-    constexpr void emplace() noexcept { m_data.template emplace<0>(); }
+    constexpr void emplace() { m_data.template emplace<0>(); }
 
     constexpr E &error() & { return std::get<1>(m_data); }
     constexpr const E &error() const & { return std::get<1>(m_data); }

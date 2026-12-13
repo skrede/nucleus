@@ -46,7 +46,7 @@ public:
                    const keyed_merge_state               &keyed,
                    const std::vector<ranked_disposition> &dispositions,
                    std::vector<std::string>              &keyed_satisfied,
-                   const displaced_values                &displaced) noexcept
+                   const displaced_values                &displaced)
             : m_schema(schema)
             , m_keyed_satisfied(keyed_satisfied)
             , m_compaction(building, prov, schema, keyed)

@@ -99,19 +99,19 @@ public:
             return *this;
         }
 
-        space_view &policy(unknown_key_policy p) noexcept
+        space_view &policy(unknown_key_policy p)
         {
             m_policy = p;
             return *this;
         }
 
-        space_view &log_to(log_sink &sink) noexcept
+        space_view &log_to(log_sink &sink)
         {
             m_log = &sink;
             return *this;
         }
 
-        static capability_descriptor descriptor() noexcept
+        static capability_descriptor descriptor()
         {
             return capability_descriptor{capability::nesting, capability::duplicate_keys};
         }

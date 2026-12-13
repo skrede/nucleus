@@ -66,7 +66,7 @@ class config_node
 {
 public:
     // Default: invalid / null-view node.
-    config_node() noexcept
+    config_node()
         : m_config(nullptr)
         , m_path()
     {}
@@ -92,13 +92,13 @@ public:
     config_node operator[](std::size_t index) const;
 
     // True when the node corresponds to a path that exists in the config.
-    bool exists() const noexcept;
+    bool exists() const;
 
     // Structural classification of this node.
-    node_kind kind() const noexcept;
+    node_kind kind() const;
 
     // Number of instances for a repeated node; 1 for scalars/containers; 0 for absent.
-    std::size_t count() const noexcept;
+    std::size_t count() const;
 
     // Direct children of this node, in ordinal (repeated) or canonical (container) order.
     // For repeated nodes: one config_node per distinct ordinal, sorted numerically.
@@ -107,7 +107,7 @@ public:
     std::vector<config_node> children() const;
 
     // The key path that identifies this node in the resolved keyspace.
-    std::string_view path() const noexcept { return m_path; }
+    std::string_view path() const { return m_path; }
 
     // The raw string value for a scalar node, or nullopt for containers/absent.
     std::optional<std::string> value() const;

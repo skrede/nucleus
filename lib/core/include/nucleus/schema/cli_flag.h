@@ -40,15 +40,15 @@ public:
         return unexpected(std::string("CLI delimiter '") + escaped_text(text) + "' " + reason);
     }
 
-    const std::string &str() const noexcept { return m_text; }
+    const std::string &str() const { return m_text; }
 
     // True for the `/` delimiter, where flag body and key path are one string.
-    bool is_separator() const noexcept
+    bool is_separator() const
     {
         return m_text.size() == 1 && m_text.front() == key_path::separator;
     }
 
-    friend bool operator==(const cli_delimiter &a, const cli_delimiter &b) noexcept
+    friend bool operator==(const cli_delimiter &a, const cli_delimiter &b)
     {
         return a.m_text == b.m_text;
     }

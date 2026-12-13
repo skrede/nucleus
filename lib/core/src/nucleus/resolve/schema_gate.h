@@ -42,7 +42,7 @@ public:
     schema_gate(const keyspace &building, const schema_registry &schema,
                 const repeated_sweep &sweep,
                 const std::vector<std::string> &keyed_satisfied,
-                config_snapshot_fn snapshot) noexcept
+                config_snapshot_fn snapshot)
         : m_building(building)
         , m_schema(schema)
         , m_sweep(sweep)

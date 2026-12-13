@@ -19,7 +19,7 @@ class value
 {
 public:
     // A view into a retained, externally-owned buffer. Zero-copy.
-    static value view(std::string_view text) noexcept
+    static value view(std::string_view text)
     {
         return value(view_tag{}, text);
     }
@@ -30,12 +30,12 @@ public:
         return value(owned_tag{}, std::move(text));
     }
 
-    bool is_view() const noexcept { return m_data.index() == 0; }
-    bool is_owned() const noexcept { return m_data.index() == 1; }
+    bool is_view() const { return m_data.index() == 0; }
+    bool is_owned() const { return m_data.index() == 1; }
 
     // The text of the value regardless of ownership. For a view this aliases the
     // retained buffer and is only valid while that buffer is alive.
-    std::string_view text() const noexcept
+    std::string_view text() const
     {
         if(is_view())
             return std::get<0>(m_data);

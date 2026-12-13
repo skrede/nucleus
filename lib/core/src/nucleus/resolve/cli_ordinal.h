@@ -51,14 +51,14 @@ class cli_ordinal
 
 public:
     cli_ordinal(keyspace &building, provenance &prov,
-                const schema_registry &schema) noexcept
+                const schema_registry &schema)
         : m_building(building)
         , m_provenance(prov)
         , m_schema(schema)
     {
     }
 
-    void reset() noexcept { m_deferred_cli_overrides.clear(); }
+    void reset() { m_deferred_cli_overrides.clear(); }
 
     // True when the path named a plain CLI ordinal and the write was parked; false leaves the
     // entry to the fold.

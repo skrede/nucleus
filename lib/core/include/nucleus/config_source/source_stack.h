@@ -32,13 +32,13 @@ public:
     }
 
     // Returns the ordered layers; index corresponds to precedence rank.
-    std::span<source_handle> layers() noexcept { return m_layers; }
+    std::span<source_handle> layers() { return m_layers; }
 
-    std::span<const source_handle> layers() const noexcept { return m_layers; }
+    std::span<const source_handle> layers() const { return m_layers; }
 
-    std::size_t size() const noexcept { return m_layers.size(); }
+    std::size_t size() const { return m_layers.size(); }
 
-    bool empty() const noexcept { return m_layers.empty(); }
+    bool empty() const { return m_layers.empty(); }
 
 private:
     // Order == precedence; the fold assigns ascending rank by index.

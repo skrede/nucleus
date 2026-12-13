@@ -147,7 +147,7 @@ env_source();
 explicit env_source(std::vector<std::pair<std::string, std::string>> entries);
 env_source &set(std::string path, std::string text);   // fluent
 
-static capability_descriptor descriptor() noexcept;     // empty
+static capability_descriptor descriptor();              // empty
 static capability_descriptor capabilities();             // == descriptor()
 config_source_result pull();                      // owned values, no retained buffer
 ```
@@ -185,10 +185,10 @@ explicit argv_source(std::vector<std::string> args);
 argv_source &recognize_with(key_recognizer recognizer);   // which keys are admissible
 argv_source &delimit_with(cli_delimiter delimiter);        // flag delimiter, default "-"
 argv_source &anchor_at(key_path anchor);                   // fixed path prefix, default none
-argv_source &policy(unknown_key_policy policy) noexcept;   // strict (default) | lenient
-argv_source &log_to(log_sink &sink) noexcept;
+argv_source &policy(unknown_key_policy policy);            // strict (default) | lenient
+argv_source &log_to(log_sink &sink);
 
-static capability_descriptor descriptor() noexcept;        // { nesting, duplicate_keys }
+static capability_descriptor descriptor();                 // { nesting, duplicate_keys }
 static capability_descriptor capabilities();
 config_source_result pull();                        // owned values
 ```

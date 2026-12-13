@@ -49,8 +49,8 @@ public:
         return m_repeated_containers.contains(std::string(container_path));
     }
 
-    bool empty() const noexcept { return m_keys.empty() && m_repeated_containers.empty(); }
-    std::size_t size() const noexcept { return m_keys.size(); }
+    bool empty() const { return m_keys.empty() && m_repeated_containers.empty(); }
+    std::size_t size() const { return m_keys.size(); }
 
 private:
     std::map<std::string, std::string> m_keys;

@@ -37,7 +37,7 @@ class strain_restoration
 
 public:
     strain_restoration(keyspace &building, provenance &prov, const schema_registry &schema,
-                       const keyed_merge_state &keyed, const displaced_values &displaced) noexcept
+                       const keyed_merge_state &keyed, const displaced_values &displaced)
             : m_building(building)
             , m_provenance(prov)
             , m_schema(schema)

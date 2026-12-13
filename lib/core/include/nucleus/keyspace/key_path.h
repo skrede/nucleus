@@ -69,10 +69,10 @@ public:
         return key_path(std::move(segments));
     }
 
-    bool empty() const noexcept { return m_segments.empty(); }
-    std::size_t size() const noexcept { return m_segments.size(); }
+    bool empty() const { return m_segments.empty(); }
+    std::size_t size() const { return m_segments.size(); }
 
-    const std::vector<std::string> &segments() const noexcept
+    const std::vector<std::string> &segments() const
     {
         return m_segments;
     }
@@ -108,7 +108,7 @@ public:
 
     // True when `prefix` is this path's leading segments (a/b/c starts with a/b,
     // with itself, and with the empty path).
-    bool starts_with(const key_path &prefix) const noexcept
+    bool starts_with(const key_path &prefix) const
     {
         if(prefix.m_segments.size() > m_segments.size())
             return false;
@@ -130,7 +130,7 @@ public:
     static_assert(max_ordinal <= std::numeric_limits<std::size_t>::max(), "max_ordinal must be representable in std::size_t");
 
     // The value of a decimal digit run of at most ten in-domain digits, else nullopt.
-    static std::optional<std::uint64_t> ordinal_in_domain(std::string_view digits) noexcept
+    static std::optional<std::uint64_t> ordinal_in_domain(std::string_view digits)
     {
         if(digits.empty() || digits.size() > 10)
             return std::nullopt;
@@ -146,7 +146,7 @@ public:
 
     // True iff seg is a bracket-indexed token: non-empty base, `[`, an in-domain
     // decimal ordinal with no leading zeros, `]`.
-    static bool is_indexed_segment(std::string_view seg) noexcept
+    static bool is_indexed_segment(std::string_view seg)
     {
         auto lb = seg.find('[');
         if(lb == std::string_view::npos || lb == 0 || seg.back() != ']')
@@ -159,14 +159,14 @@ public:
 
     // The base name of a segment (everything before `[`), or the whole segment
     // when there is no bracket. Returns a view into the caller's `seg`. No allocation.
-    static std::string_view base_name(std::string_view seg) noexcept
+    static std::string_view base_name(std::string_view seg)
     {
         auto lb = seg.find('[');
         return lb == std::string_view::npos ? seg : seg.substr(0, lb);
     }
 
     // The ordinal of a bracket-indexed segment. Precondition: is_indexed_segment(seg).
-    static std::uint64_t ordinal_of(std::string_view seg) noexcept
+    static std::uint64_t ordinal_of(std::string_view seg)
     {
         auto lb = seg.find('[');
         return ordinal_in_domain(seg.substr(lb + 1, seg.size() - lb - 2)).value_or(0);
@@ -186,7 +186,7 @@ public:
         return out;
     }
 
-    friend bool operator==(const key_path &a, const key_path &b) noexcept
+    friend bool operator==(const key_path &a, const key_path &b)
     {
         return a.m_segments == b.m_segments;
     }

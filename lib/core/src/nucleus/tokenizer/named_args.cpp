@@ -9,7 +9,7 @@
 
 namespace nucleus {
 
-const named_args::bound_arg *named_args::find(std::string_view name) const noexcept
+const named_args::bound_arg *named_args::find(std::string_view name) const
 {
     for(const auto &arg : m_args)
         if(arg.name == name)
@@ -26,7 +26,7 @@ const std::string &named_args::string(std::string_view name) const
     return empty;
 }
 
-long long named_args::integer(std::string_view name) const noexcept
+long long named_args::integer(std::string_view name) const
 {
     if(const bound_arg *a = find(name); a && !a->values.empty())
         if(const auto *v = std::get_if<long long>(&a->values.front()))
@@ -34,7 +34,7 @@ long long named_args::integer(std::string_view name) const noexcept
     return 0;
 }
 
-double named_args::real(std::string_view name) const noexcept
+double named_args::real(std::string_view name) const
 {
     if(const bound_arg *a = find(name); a && !a->values.empty())
         if(const auto *v = std::get_if<double>(&a->values.front()))
@@ -42,7 +42,7 @@ double named_args::real(std::string_view name) const noexcept
     return 0.0;
 }
 
-bool named_args::boolean(std::string_view name) const noexcept
+bool named_args::boolean(std::string_view name) const
 {
     if(const bound_arg *a = find(name); a && !a->values.empty())
         if(const auto *v = std::get_if<bool>(&a->values.front()))

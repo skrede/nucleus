@@ -99,7 +99,7 @@ struct schema_element
     // True when this element is its parent container's primary key OR is declared
     // unique -- i.e. its value must be distinct across sibling instances. A
     // primary key is uniqueness-bearing even without the `unique` flag set.
-    bool enforces_uniqueness() const noexcept
+    bool enforces_uniqueness() const
     {
         return identity || unique;
     }

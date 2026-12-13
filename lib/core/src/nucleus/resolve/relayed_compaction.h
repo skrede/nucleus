@@ -39,7 +39,7 @@ class relayed_compaction
 public:
     relayed_compaction(keyspace &building, provenance &prov,
                        const schema_registry &schema,
-                       const keyed_merge_state &keyed) noexcept
+                       const keyed_merge_state &keyed)
         : m_move(building, prov)
         , m_building(building)
         , m_schema(schema)

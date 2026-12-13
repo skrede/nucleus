@@ -61,6 +61,20 @@ additions. Entries describe behavior, not internals.
   longer allocates, and a move leaves an empty space behind without allocating
   and still cannot throw. Copies stay deep.
 
+### Exception specifications
+
+- **Only move operations, `swap` and destructors are still `noexcept`.** Every
+  other public function, accessor and constructor dropped the specifier: among
+  them the `config_space` and `config_space_builder` counts and `space_name()`,
+  `config::root()`, `size()`, `empty()` and `degradations()`, the `config_node`
+  queries, the `key_path` accessors, every `to_string`, `make_error_code`,
+  `errc_category()`, `version()` and the observers of `nucleus::expected`. Since
+  C++17 the specifier is part of the function type, so this is an API change:
+  `noexcept(f())` now yields `false` for these, and binding one to a `noexcept`
+  function pointer no longer compiles. Nothing else changes; no function throws
+  where it did not before. An owner token still requires a `noexcept`-comparable
+  payload.
+
 ### Building and consuming nucleus
 
 - **`NUCLEUS_WERROR` now defaults off on a compiler newer than the newest one

@@ -34,7 +34,7 @@ public:
     };
 
     relayed_addressing(keyspace &building, repeated_sweep &sweep, provenance &prov,
-                       const schema_registry &schema) noexcept
+                       const schema_registry &schema)
         : m_building(building)
         , m_sweep(sweep)
         , m_provenance(prov)

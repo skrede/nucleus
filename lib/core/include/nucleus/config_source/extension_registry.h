@@ -110,7 +110,7 @@ public:
         return keys;
     }
 
-    std::size_t size() const noexcept { return m_parsers.size(); }
+    std::size_t size() const { return m_parsers.size(); }
 
     // Normalizes an extension to a leading-dot, lower-effort canonical form. An
     // empty string maps to "" (no extension). Exposed so discovery shares the

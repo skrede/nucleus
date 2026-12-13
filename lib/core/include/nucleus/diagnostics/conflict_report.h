@@ -37,14 +37,14 @@ public:
         return *this;
     }
 
-    const std::string &key_path() const noexcept { return m_key; }
+    const std::string &key_path() const { return m_key; }
 
-    const std::vector<claimant> &claimants() const noexcept
+    const std::vector<claimant> &claimants() const
     {
         return m_claimants;
     }
 
-    std::size_t size() const noexcept { return m_claimants.size(); }
+    std::size_t size() const { return m_claimants.size(); }
 
     // A non-adjudicating, human-readable rendering: it names the colliding key and
     // every claimant's location, explicitly stating that no winner is chosen. The
