@@ -50,3 +50,11 @@ if(NUCLEUS_BUILD_SOURCE_XML)
 endif()
 nucleus_warnings(public_header_self_containment_test)
 add_test(NAME public_header_self_containment_test COMMAND public_header_self_containment_test)
+
+# A public header its module's tidy anchor leaves out is never analyzed by clang-tidy.
+add_test(
+    NAME tidy_anchor_check
+    COMMAND ${CMAKE_COMMAND}
+        -DNUCLEUS_ROOT=${CMAKE_SOURCE_DIR}
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/check_tidy_anchors.cmake
+)

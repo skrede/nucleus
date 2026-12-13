@@ -61,7 +61,7 @@ public:
         {
             for(const std::string &ext : extensions)
             {
-                std::filesystem::path candidate = dir / (std::string(base_name) + ext);
+                const std::filesystem::path candidate = dir / (std::string(base_name) + ext);
                 std::error_code ec;
                 // A filesystem error (e.g. permission-denied) reports the
                 // ec-overload as not-a-regular-file, so the candidate is treated

@@ -6,3 +6,6 @@
 #include "nucleus/argv/cli_surface.h"
 #include "nucleus/argv/argv_emitter.h"
 #include "nucleus/argv/multispace_argv_source.h"
+
+#include "nucleus/argv/detail/argv_key_render.h"
+#include "nucleus/argv/detail/multispace_routing.h"

@@ -298,7 +298,7 @@ instead, each into a second source of the same test executable, so none of them 
 
 | File | Lines |
 |---|---|
-| `lib/CMakeLists.txt` | 272 |
+| `lib/CMakeLists.txt` | 270 |
 
 A CMake unit carries the line ceiling only. The gate measures function spans by running ctags
 restricted to C++, which yields nothing for a CMake script, so there is no function column to

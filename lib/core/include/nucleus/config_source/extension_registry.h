@@ -58,16 +58,15 @@ public:
             return unexpected(extension_error{errc::rejected_registration, "parser factory is empty; claiming an extension needs a callable that builds its source"});
         std::vector<std::string> normalized;
         normalized.reserve(extensions.size());
-        for(std::string_view ext : extensions)
+        for(const std::string_view ext : extensions)
         {
             std::string key = normalize(ext);
             if(auto it = m_parsers.find(key); it != m_parsers.end())
             {
-                const bool same_owner = it->second.owner == owner;
                 return unexpected(extension_error{errc::rejected_registration,
                     nucleus::format(
                         "extension '{}' is already claimed by {} parser",
-                        key, same_owner ? "the same" : "another")});
+                        key, it->second.owner == owner ? "the same" : "another")});
             }
             // A double claim within one call would make the map silently drop the second emplace, so it is refused
             // here, before anything is committed.
@@ -78,8 +77,9 @@ public:
             normalized.push_back(std::move(key));
         }
 
+        const entry claimed{std::move(factory), std::move(owner)};
         for(std::string &key : normalized)
-            m_parsers.emplace(std::move(key), entry{factory, owner});
+            m_parsers.emplace(std::move(key), claimed);
         return extension_result();
     }
 
@@ -137,11 +137,11 @@ public:
     // segment. No dot (or a leading-dot dotfile) yields "".
     static std::string extension_of(std::string_view path)
     {
-        std::size_t slash = path.find_last_of("/\\");
-        std::string_view name = slash == std::string_view::npos
-                                    ? path
-                                    : path.substr(slash + 1);
-        std::size_t dot = name.find_last_of('.');
+        const std::size_t slash = path.find_last_of("/\\");
+        const std::string_view name = slash == std::string_view::npos
+                                          ? path
+                                          : path.substr(slash + 1);
+        const std::size_t dot = name.find_last_of('.');
         if(dot == std::string_view::npos || dot == 0)
             return std::string{};
         return std::string(name.substr(dot));
