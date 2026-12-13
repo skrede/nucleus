@@ -4,6 +4,8 @@
 #
 # Usage: cmake -DNUCLEUS_ROOT=<repo> -P tests/cmake/check_tidy_anchors.cmake
 
+cmake_minimum_required(VERSION 3.25)
+
 if(NOT DEFINED NUCLEUS_ROOT)
     get_filename_component(NUCLEUS_ROOT "${CMAKE_CURRENT_LIST_DIR}/../.." ABSOLUTE)
 endif()
