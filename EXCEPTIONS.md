@@ -194,7 +194,7 @@ None.
 
 | File | Lines |
 |---|---|
-| `lib/core/src/nucleus/resolve/configuration_space.cpp` | 665 |
+| `lib/core/src/nucleus/resolve/configuration_space.cpp` | 664 |
 | `lib/xml/src/nucleus/xml/xml_source.cpp` | 636 |
 | `lib/core/include/nucleus/detail/expected.h` | 543 |
 | `lib/core/include/nucleus/config.h` | 495 |

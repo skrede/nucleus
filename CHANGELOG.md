@@ -72,8 +72,11 @@ additions. Entries describe behavior, not internals.
   C++17 the specifier is part of the function type, so this is an API change:
   `noexcept(f())` now yields `false` for these, and binding one to a `noexcept`
   function pointer no longer compiles. Nothing else changes; no function throws
-  where it did not before. An owner token still requires a `noexcept`-comparable
-  payload.
+  where it did not before.
+- **An owner token no longer requires a `noexcept`-comparable payload.** The
+  requirement 0.4.2 introduced is lifted: a payload whose `operator==` may throw is
+  accepted, and an exception it throws propagates out of the token comparison.
+  Existing code is unaffected.
 
 ### Building and consuming nucleus
 

@@ -80,8 +80,6 @@ Checks: >
   -modernize-return-braced-init-list,
   # naming the return type in the return expression is clearer than a bare braced-init-list,
   -performance-enum-size,
-  # pinning small public enums to a 1-byte base is an ABI commitment with negligible benefit that couples forward declarations,
-  -bugprone-exception-escape,
-  # flags noexcept accessors and internal frame-pop callbacks whose no-throw guarantee is hidden behind std::function and std::variant type erasure the analyzer cannot see through
+  # pinning small public enums to a 1-byte base is an ABI commitment with negligible benefit that couples forward declarations
 WarningsAsErrors: '*'
 HeaderFilterRegex: 'lib/(core|xml|env|argv|runtime)/(include|src)/nucleus/'

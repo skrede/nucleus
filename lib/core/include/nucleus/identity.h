@@ -25,15 +25,12 @@ public:
     // value, so has_value() stays false.
     owner_token() : m_identity(std::make_shared<int>()) {}
 
-    // The noexcept requirement is load-bearing: model::equals is a noexcept
-    // override calling held == other.held, so a throwing operator== would risk
-    // std::terminate. equality_comparable is added only for a legible failure.
+    // equality_comparable rejects a payload model::equals could not compare here,
+    // at the constructor call, rather than deep inside the model.
     template <typename T>
     explicit owner_token(T value)
         requires (!std::is_same_v<std::decay_t<T>, owner_token>
-                  && std::equality_comparable<std::decay_t<T>>
-                  && noexcept(std::declval<const std::decay_t<T> &>()
-                              == std::declval<const std::decay_t<T> &>()))
+                  && std::equality_comparable<std::decay_t<T>>)
         : m_payload(std::make_shared<model<std::decay_t<T>>>(std::move(value)))
     {
     }
@@ -67,7 +64,7 @@ private:
         concept_base &operator=(concept_base &&) = default;
         virtual ~concept_base() = default;
         virtual const void *type_key() const = 0;
-        virtual bool equals(const concept_base &other) const noexcept = 0;
+        virtual bool equals(const concept_base &other) const = 0;
     };
 
     template <typename T>
@@ -77,7 +74,7 @@ private:
 
         const void *type_key() const override { return &type_tag<T>; }
 
-        bool equals(const concept_base &other) const noexcept override
+        bool equals(const concept_base &other) const override
         {
             if(other.type_key() != type_key())
                 return false;

@@ -511,7 +511,7 @@ std::span<const schema_element> schema_elements() const;  // the declared schema
 config_space_builder expand() const;  // a NEW builder seeded with a deep copy of this space
 ```
 
-Two free functions derive from a sealed space:
+One free function derives from a sealed space:
 
 ```cpp
 key_recognizer recognizer_of(const config_space &space);

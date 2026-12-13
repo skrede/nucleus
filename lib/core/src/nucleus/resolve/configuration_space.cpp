@@ -560,10 +560,9 @@ schema_query_context config_space::query_context() const
 
 config_space_builder config_space::expand() const
 {
-    // Deep copy: all three registries + ledger are value-copied into a fresh builder
-    // (the policy shared_ptr is shared host-owned behavior). NO shared_ptr links the
-    // base and the derived builder, so building or mutating one never affects the
-    // other.
+    // Deep copy: all three registries + ledger are value-copied into a fresh builder,
+    // so building or mutating one never affects the other's registries. Only the
+    // policy shared_ptr is shared, by design: it is host-owned behavior, not state.
     config_space_builder builder;
     static_cast<space_core &>(*builder.m_impl) = static_cast<const space_core &>(*m_impl);
     builder.m_impl->built = false;

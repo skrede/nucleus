@@ -10,28 +10,24 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <string>
-#include <type_traits>
+#include <cstdint>
+#include <stdexcept>
 
 namespace {
 
-struct noexcept_comparable
-{
-    [[maybe_unused]] bool operator==(const noexcept_comparable &) const noexcept { return true; }
-};
-
 struct throwing_comparable
 {
-    [[maybe_unused]] bool operator==(const throwing_comparable &) const { return true; }
+    int32_t value;
+
+    bool operator==(const throwing_comparable &other) const
+    {
+        if(value != other.value)
+            throw std::runtime_error("compare");
+        return true;
+    }
 };
 
 }
-
-// owner_token::model<T>::equals is noexcept but forwards to T::operator==; a
-// throwing comparator would std::terminate inside the noexcept virtual. The ctor
-// is constrained to noexcept-comparable payloads, so a throwing comparator is a
-// compile-time break rather than a runtime hazard.
-static_assert(std::is_constructible_v<nucleus::owner_token, noexcept_comparable>);
-static_assert(!std::is_constructible_v<nucleus::owner_token, throwing_comparable>);
 
 TEST_CASE("tokens wrapping equal payloads compare equal", "[identity]")
 {
@@ -52,6 +48,13 @@ TEST_CASE("tokens of different payload types are never equal", "[identity]")
     nucleus::owner_token text(std::string("7"));
     nucleus::owner_token number(7);
     REQUIRE(text != number);
+}
+
+TEST_CASE("a payload comparison that throws propagates out of the token comparison", "[identity]")
+{
+    nucleus::owner_token a(throwing_comparable{1});
+    nucleus::owner_token b(throwing_comparable{2});
+    REQUIRE_THROWS_AS(a == b, std::runtime_error);
 }
 
 TEST_CASE("anonymous tokens are distinct identities", "[identity]")
