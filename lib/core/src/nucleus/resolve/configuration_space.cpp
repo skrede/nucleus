@@ -65,8 +65,7 @@ namespace nucleus {
 // another. Value-copyable: all three registries copy their entries and the ledger is
 // plain maps, so a member-wise copy is a deep copy. The policy is a shared_ptr to
 // host-owned behavior (not mutable state that can diverge), so sharing it across a
-// base and its expand()-derived builder is intentional -- NO shared_ptr links the
-// config_space objects themselves.
+// base and its expand()-derived builder is intentional.
 // NOLINTNEXTLINE(misc-use-internal-linkage): base of the externally-linked config_space::impl / config_space_builder::impl defined in this translation unit; an anonymous namespace would give it internal linkage that mismatches the derived types.
 struct space_core
 {
@@ -476,36 +475,42 @@ expected<config_space, error> config_space_builder::build()
         m_impl->tree_tokenizer.add(make_pkey_tree_tokenizer(el), core);
     }
 
-    // The registries and ledger are deep-copied; the policy shared_ptr is host-owned behavior both share.
+    // The empty state is created before any sealed space exists, so no later move can be the one to allocate it.
+    config_space::empty_impl();
     m_impl->built = true;
-    auto sealed = std::make_unique<config_space::impl>(
-        static_cast<const space_core &>(*m_impl));
-    return config_space(std::move(sealed));
+    return config_space(std::make_shared<const config_space::impl>(static_cast<const space_core &>(*m_impl)));
 }
 
 // --- config_space (sealed) ------------------------------------------
 
-config_space::config_space() : m_impl(std::make_unique<impl>()) {}
+const std::shared_ptr<const config_space::impl> &config_space::empty_impl()
+{
+    static const std::shared_ptr<const impl> empty = std::make_shared<const impl>();
+    return empty;
+}
 
-config_space::config_space(std::unique_ptr<impl> sealed) : m_impl(std::move(sealed)) {}
+config_space::config_space() : m_impl(empty_impl()) {}
+
+config_space::config_space(std::shared_ptr<const impl> sealed) : m_impl(std::move(sealed)) {}
 
 config_space::~config_space() = default;
 
-config_space::config_space(const config_space &other)
-    : m_impl(other.m_impl ? std::make_unique<impl>(*other.m_impl) : nullptr)
-{
-}
+config_space::config_space(const config_space &other) : m_impl(std::make_shared<const impl>(*other.m_impl)) {}
 
 config_space &config_space::operator=(const config_space &other)
 {
     if(this != &other)
-        m_impl = other.m_impl ? std::make_unique<impl>(*other.m_impl) : nullptr;
+        m_impl = std::make_shared<const impl>(*other.m_impl);
     return *this;
 }
 
-config_space::config_space(config_space &&) noexcept = default;
+config_space::config_space(config_space &&other) noexcept : m_impl(std::exchange(other.m_impl, empty_impl())) {}
 
-config_space &config_space::operator=(config_space &&) noexcept = default;
+config_space &config_space::operator=(config_space &&other) noexcept
+{
+    m_impl = std::exchange(other.m_impl, empty_impl());
+    return *this;
+}
 
 std::size_t config_space::schema_count() const noexcept { return m_impl->schema.size(); }
 
@@ -522,8 +527,6 @@ expected<std::string, error> config_space::generate_completion(shell which, std:
                                                      const key_path &anchor,
                                                      std::string_view space_name) const
 {
-    // Project the sealed schema through the free generator. Only the script string
-    // or its refusal crosses the boundary; the registry stays encapsulated.
     return nucleus::generate_completion(which, m_impl->schema, prog, delimiter, anchor, space_name);
 }
 
@@ -531,15 +534,11 @@ std::string config_space::generate_help(std::string_view prog,
                                                     const cli_delimiter &delimiter,
                                                     const key_path &anchor) const
 {
-    // Project the sealed schema through the free generator. Only the help string
-    // crosses the boundary; the registry stays encapsulated.
     return nucleus::generate_help(m_impl->schema, prog, delimiter, anchor);
 }
 
 std::span<const schema_element> config_space::schema_elements() const
 {
-    // Project the sealed schema's declared elements as a read-only view; the
-    // registry stays encapsulated and no format knowledge enters core.
     return m_impl->schema.elements();
 }
 

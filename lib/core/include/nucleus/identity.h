@@ -45,7 +45,8 @@ public:
         // Host-tagged tokens compare by wrapped type + value. Anonymous tokens
         // (no payload) compare by per-instance identity, so two un-tagged
         // registrations are never conflated. A tagged and an anonymous token
-        // are never equal.
+        // are never equal. A moved-from token holds neither, so any two moved-from
+        // tokens compare equal, whether they were tagged or anonymous.
         if(a.m_payload && b.m_payload)
             return a.m_payload->equals(*b.m_payload);
         if(!a.m_payload && !b.m_payload)

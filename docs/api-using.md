@@ -489,9 +489,13 @@ pattern for composing relative filesystem paths (e.g.
 `#include "nucleus/config_space.h"`
 
 The immutable product of `build()`. Its surface is read-only — registration on a
-sealed space is impossible by construction. It is copyable (a deep copy; no
-shared state links two spaces) and freely thread-readable: `load_config()` borrows it
-by const reference.
+sealed space is impossible by construction. It is copyable (a deep copy; only the
+immutable empty state is shared between spaces) and freely thread-readable:
+`load_config()` borrows it by const reference.
+
+A moved-from `config_space` equals `config_space{}`: an empty sealed space that
+still has the core tokenizers installed. Every empty space shares one immutable
+empty state, so a move never allocates or throws.
 
 ```cpp
 std::size_t schema_count() const noexcept;

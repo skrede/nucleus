@@ -4,6 +4,7 @@ nucleus_add_test(named_args_test)
 nucleus_add_test(token_cycle_test)
 nucleus_add_test(builder_lifecycle_test)
 nucleus_add_test(builder_moved_from_test)
+nucleus_add_test(space_moved_from_test)
 nucleus_add_test(reference_resolution_test
     SOURCES reference_resolution_test.cpp reference_resolution_quoting_test.cpp
     LINK nucleus::runtime)

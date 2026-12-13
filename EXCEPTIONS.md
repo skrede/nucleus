@@ -94,7 +94,7 @@ current working branch.
 | | Over the line ceiling | Over the function ceiling |
 |---|---|---|
 | Before the resolution-context and schema-registry decomposition | 46 units | 62 functions in 25 files |
-| Now | 47 units | 40 functions in 21 files |
+| Now | 47 units | 38 functions in 20 files |
 
 Two units left the register: `resolution_context.h` fell from 1890 lines to 196, and
 `schema_registry.h` from 534 to 178. The twenty-nine units split out of them are all inside both
@@ -102,6 +102,10 @@ ceilings, so none joined. The fifteen over-ceiling functions those two files hel
 are gone with them. The figure has since fallen by two more: `config.h` and
 `configuration_space.cpp` each measure one fewer over-ceiling function than the register had
 recorded.
+
+It has since fallen by two again. `multispace_argv_source.h` left the function table when its
+view's pull was rewritten to read shared state, which also took the file from 238 lines to 205, and
+`configuration_space.cpp` measures one over-ceiling function fewer and 665 lines where it had 671.
 
 Three units have since joined, all of them contract tests that rename the example entry point they
 include. Declaring that renamed entry point is one line each, and each of the three was within a
@@ -190,7 +194,7 @@ None.
 
 | File | Lines |
 |---|---|
-| `lib/core/src/nucleus/resolve/configuration_space.cpp` | 671 |
+| `lib/core/src/nucleus/resolve/configuration_space.cpp` | 665 |
 | `lib/xml/src/nucleus/xml/xml_source.cpp` | 636 |
 | `lib/core/include/nucleus/detail/expected.h` | 543 |
 | `lib/core/include/nucleus/config.h` | 495 |
@@ -200,7 +204,7 @@ None.
 | `lib/core/src/nucleus/tokenizer/resolver_scope.cpp` | 285 |
 | `lib/core/src/nucleus/tokenizer/tree_resolver_scope.cpp` | 280 |
 | `lib/core/src/nucleus/tokenizer/token_lexer.cpp` | 276 |
-| `lib/argv/include/nucleus/argv/multispace_argv_source.h` | 238 |
+| `lib/argv/include/nucleus/argv/multispace_argv_source.h` | 205 |
 | `lib/core/include/nucleus/schema/schema.h` | 218 |
 
 ## Carried — test files over the 200-line ceiling
@@ -318,14 +322,13 @@ example's output, so a shorter walkthrough would mean editing the gate that chec
 
 ## Carried — library functions over the 25-line ceiling
 
-40 functions across 21 files. Listed per file, since a file's largest function is the one that
+38 functions across 20 files. Listed per file, since a file's largest function is the one that
 sets the decomposition problem.
 
 | File | Functions over ceiling | Longest |
 |---|---|---|
 | `lib/xml/src/nucleus/xml/xml_source.cpp` | 3 | 203 |
 | `lib/core/src/nucleus/resolve/chain_walker.h` | 2 | 94 |
-| `lib/argv/include/nucleus/argv/multispace_argv_source.h` | 1 | 86 |
 | `lib/core/src/nucleus/tokenizer/resolver_scope.cpp` | 3 | 69 |
 | `lib/core/src/nucleus/tokenizer/tree_resolver_scope.cpp` | 4 | 66 |
 | `lib/core/include/nucleus/schema/converters.h` | 2 | 65 |
@@ -337,7 +340,7 @@ sets the decomposition problem.
 | `lib/core/include/nucleus/config_source/feature_gate.h` | 2 | 47 |
 | `lib/core/src/nucleus/tokenizer/token_lexer.cpp` | 4 | 46 |
 | `lib/argv/include/nucleus/argv/argv_source.h` | 1 | 42 |
-| `lib/core/src/nucleus/resolve/configuration_space.cpp` | 5 | 41 |
+| `lib/core/src/nucleus/resolve/configuration_space.cpp` | 4 | 41 |
 | `lib/core/include/nucleus/diagnostics/key_suggester.h` | 2 | 33 |
 | `lib/core/src/nucleus/query/query.cpp` | 1 | 33 |
 | `lib/core/include/nucleus/config_source/extension_registry.h` | 1 | 32 |

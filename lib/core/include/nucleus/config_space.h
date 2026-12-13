@@ -192,12 +192,10 @@ private:
     std::unique_ptr<impl> m_impl;
 };
 
-// The sealed, immutable product of a build(): holds the three BUILT registries plus
-// the policy and claim/conflict ledger. Its surface is read-only -- registration on
-// a sealed space is impossible by construction. It is COPYABLE (a deep copy of the
-// value-copyable registries + ledger; NO shared_ptr links two spaces) so expand()
-// can clone it, and freely thread-readable: load_config() borrows it by const reference
-// and owns all mutable resolve state on its own stack.
+// The sealed, immutable product of a build(): holds the three BUILT registries plus the policy and claim/conflict
+// ledger. Its surface is read-only -- registration on a sealed space is impossible by construction. It is COPYABLE (a
+// deep copy; only the immutable empty state is shared between spaces) so expand() can clone it, and freely
+// thread-readable: load_config() borrows it by const reference and owns all mutable resolve state on its own stack.
 class config_space
 {
 public:
@@ -207,14 +205,15 @@ public:
     config_space(const config_space &);
     config_space &operator=(const config_space &);
 
-    config_space(config_space &&) noexcept;
-    config_space &operator=(config_space &&) noexcept;
+    // A moved-from space is an empty sealed space equal to config_space{}. Every empty space shares
+    // one immutable empty state, so a move never allocates.
+    config_space(config_space &&other) noexcept;
+    config_space &operator=(config_space &&other) noexcept;
 
     std::size_t schema_count() const noexcept;
     std::size_t tokenizer_count() const noexcept;
     std::size_t converter_count() const noexcept;
 
-    // The name set via config_space_builder::name(); empty for unnamed spaces.
     std::string_view space_name() const noexcept;
 
     // Key-path collisions recorded during the originating builder's registrations.
@@ -242,14 +241,12 @@ public:
     // a template. A pure read of the sealed schema; the registry stays encapsulated.
     std::span<const schema_element> schema_elements() const;
 
-    // Builds a schema_query_context snapshot for use with query(). The returned
-    // context is an owned snapshot the caller may keep past this space's lifetime.
+    // The returned context is an owned snapshot the caller may keep past this space's lifetime.
     schema_query_context query_context() const;
 
     // Returns a NEW builder pre-populated with a DEEP COPY of this sealed space's
     // three registries + policy + claim/conflict ledger. Base and derived are fully
-    // independent: building or mutating one never affects the other, and no
-    // shared_ptr base pointer links them.
+    // independent: building or mutating one never affects the other.
     config_space_builder expand() const;
 
 private:
@@ -258,8 +255,11 @@ private:
     friend gate_result   check_capabilities(const config_space &, const source_stack &, const load_options &);
     friend key_recognizer recognizer_of(const config_space &);
     class impl;
-    explicit config_space(std::unique_ptr<impl> sealed);
-    std::unique_ptr<impl> m_impl;
+    std::shared_ptr<const impl> m_impl;
+
+    explicit config_space(std::shared_ptr<const impl> sealed);
+
+    static const std::shared_ptr<const impl> &empty_impl();
 };
 
 // The load_config entry point: folds the explicitly-composed source_stack against the

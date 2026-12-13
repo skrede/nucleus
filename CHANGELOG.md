@@ -51,6 +51,15 @@ additions. Entries describe behavior, not internals.
   `errc::rejected_registration` and claims nothing. 0.4.2 accepted it, and opening a
   matching file later threw `std::bad_function_call`. This turns a previously
   accepted registration into a failure.
+- **A moved-from `config_space` now behaves as an empty space.** Every member
+  returns what `config_space{}` returns, and `load_config`, `check_capabilities`
+  and `recognizer_of` accept it. Under 0.4.2 each of these dereferenced a null
+  pointer. This turns a crash into defined behavior.
+- **`config_space` now holds its state through a shared pointer.** Its size and
+  layout change, so this is an ABI change: rebuild against 0.4.3. Every empty
+  space shares one immutable empty state, so a default-constructed space no
+  longer allocates, and a move leaves an empty space behind without allocating
+  and still cannot throw. Copies stay deep.
 
 ### Building and consuming nucleus
 
