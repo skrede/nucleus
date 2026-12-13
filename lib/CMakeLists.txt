@@ -175,10 +175,9 @@ nucleus_add_module(argv
 # reaches, so a header no module source includes (every header of a header-only
 # module) escapes it. One OBJECT TU per module includes all of its public headers
 # under lib/<module>/src/nucleus/<module>/, which the tidy file filter matches;
-# tidy_anchor_check keeps those lists complete. Plain OBJECT targets, never routed
-# through nucleus_add_module (which installs and exports); they are internal-only and
-# gated to the dev/test configure so a downstream add_subdirectory consumer never
-# compiles them, while CI (configured with tests on) still lands the DB entries.
+# tidy_anchor_check keeps those lists complete. Plain OBJECT targets, not routed through
+# nucleus_add_module (which installs and exports), gated to the dev/test configure so
+# a downstream add_subdirectory consumer never compiles them.
 if(NUCLEUS_BUILD_TESTS)
     set(tidy_anchored_modules core runtime env argv)
     if(NUCLEUS_BUILD_SOURCE_XML)
@@ -188,6 +187,7 @@ if(NUCLEUS_BUILD_TESTS)
         add_library(nucleus_${module}_tidy_anchor OBJECT
             ${module}/src/nucleus/${module}/tidy_anchor.cpp)
         target_link_libraries(nucleus_${module}_tidy_anchor PRIVATE nucleus::${module})
+        nucleus_warnings(nucleus_${module}_tidy_anchor)
     endforeach()
 endif()
 

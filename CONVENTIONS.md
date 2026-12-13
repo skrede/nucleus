@@ -78,6 +78,9 @@ encodes:
 * The core is format-agnostic: nothing under `lib/core/` may name a document
   format or include a module adapter header. Enforced: `core_purity_check`
   (CTest gate and `scripts/core_purity_check.sh` in CI).
+* Every public header is analyzed by clang-tidy: each module's
+  `lib/<module>/src/nucleus/<module>/tidy_anchor.cpp` includes all of its public
+  headers, built with the project's warning flags. Enforced: `tidy_anchor_check`.
 
 ## Comments
 
