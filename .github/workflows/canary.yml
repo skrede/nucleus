@@ -57,7 +57,7 @@ jobs:
       - name: Test
         run: cd build && ctest --output-on-failure --timeout 300
 
-  # Drift detection against apt.llvm.org's current stable clang; advisory because it is never a required check.
+  # Drift detection against apt.llvm.org's development clang, which is ahead of every gating leg; advisory because it is never a required check.
   canary-clang:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -79,7 +79,8 @@ jobs:
         run: |
           wget https://apt.llvm.org/llvm.sh
           chmod +x llvm.sh
-          sudo ./llvm.sh
+          # Without a version llvm.sh installs the stable release, which can be older than the gating clang.
+          sudo ./llvm.sh "$(grep -oP 'LLVM_VERSION_PATTERNS\[\K[0-9]+' llvm.sh | sort -n | tail -1)"
           LLVM_VER=$(ls /usr/bin/clang-* | grep -oE '[0-9]+$' | sort -n | tail -1)
           echo "CC=clang-${LLVM_VER}" >> "$GITHUB_ENV"
           echo "CXX=clang++-${LLVM_VER}" >> "$GITHUB_ENV"
