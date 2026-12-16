@@ -1,0 +1,59 @@
+#ifndef HPP_GUARD_NUCLEUS_TESTS_FEATURE_MATRIX_ROUND_TRIP_ROUND_TRIP_H
+#define HPP_GUARD_NUCLEUS_TESTS_FEATURE_MATRIX_ROUND_TRIP_ROUND_TRIP_H
+
+#include "feature_matrix/round_trip/artifact.h"
+
+#include "feature_matrix/axes.h"
+#include "feature_matrix/verdict.h"
+#include "feature_matrix/cell_load.h"
+#include "feature_matrix/schema_factory.h"
+
+#include "nucleus/error.h"
+#include "nucleus/config.h"
+#include "nucleus/expected.h"
+#include "nucleus/config_space.h"
+
+#include <set>
+#include <string>
+#include <vector>
+
+namespace nucleus::feature_matrix {
+
+inline std::string value_text(const config &loaded, const std::string &key)
+{
+    const auto value = loaded.get(key);
+    return value ? "'" + *value + "'" : "nothing";
+}
+
+inline verdict same_content(const config &original, const config &reloaded)
+{
+    const std::vector<std::string> kept    = original.keys();
+    const std::vector<std::string> arrived = reloaded.keys();
+    std::set<std::string>          keys(kept.begin(), kept.end());
+    keys.insert(arrived.begin(), arrived.end());
+    for(const std::string &key : keys)
+        if(original.get(key) != reloaded.get(key))
+            return violated(key + " held " + value_text(original, key) + " and reloads as " + value_text(reloaded, key));
+    return holds();
+}
+
+inline verdict survives_the_round_trip(const cell &at)
+{
+    const expected<config_space, error> space = space_of(at);
+    if(!space)
+        return refused(outcome::refused_schema, space.error());
+    const load_result loaded = load_cell(at, *space);
+    if(!loaded)
+        return refused(outcome::refused_load, loaded.error());
+    const expected<std::string, error> artifact = emit_artifact(at, *loaded, *space);
+    if(!artifact)
+        return refused(outcome::refused_emit, artifact.error());
+    const load_result reloaded = reload_artifact(at, *artifact, *space);
+    if(!reloaded)
+        return refused(outcome::refused_reload, reloaded.error());
+    return same_content(*loaded, *reloaded);
+}
+
+}
+
+#endif
