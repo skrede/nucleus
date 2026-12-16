@@ -1,21 +1,14 @@
 name: Linux
 
+# No paths filter: clang-23 is a required check, and a skipped run would leave it pending forever.
 on:
   push:
     branches:
       - master
       - develop
       - milestone/**
-    paths-ignore:
-      - "**.md"
-      - "docs/**"
-      - ".gitignore"
   pull_request:
     branches: [ develop, master ]
-    paths-ignore:
-      - "**.md"
-      - "docs/**"
-      - ".gitignore"
   workflow_dispatch:
 
 # One run per branch per workflow: a push to develop and an open develop->master
