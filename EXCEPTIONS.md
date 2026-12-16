@@ -176,7 +176,7 @@ example grant reaches line counts and nothing else.
 
 It exists because ctags emits no function tag for a macro-introduced body, so until the gate was
 taught to walk them by brace depth it had measured none of the lines holding nearly all the test
-logic. Of the 840 bodies under `tests/` the median is 16 lines and the longest is 60, so 60 refuses
+logic. Of the 1138 bodies under `tests/` the median is 15 lines and the longest is 60, so 60 refuses
 what no readable scenario needs while leaving setup-heavy integration cases room.
 
 The test-case-body exemption moves no figure in "Where the count stands". Those count registered
@@ -204,12 +204,12 @@ None.
 | `lib/core/src/nucleus/tokenizer/resolver_scope.cpp` | 285 |
 | `lib/core/src/nucleus/tokenizer/tree_resolver_scope.cpp` | 280 |
 | `lib/core/src/nucleus/tokenizer/token_lexer.cpp` | 276 |
-| `lib/argv/include/nucleus/argv/multispace_argv_source.h` | 205 |
 | `lib/core/include/nucleus/schema/schema.h` | 218 |
+| `lib/argv/include/nucleus/argv/multispace_argv_source.h` | 205 |
 
 ## Carried — test files over the 200-line ceiling
 
-33 of 215 units. Test units are held to the same ceiling.
+33 of 220 units. Test units are held to the same ceiling.
 
 Two rows here rose to close the pathname expansion the generated bash completion performed
 over its own candidates, and one of the two rose again for the zsh description escaper.
@@ -294,7 +294,7 @@ instead, each into a second source of the same test executable, so none of them 
 
 ## Carried — CMake units over the 200-line ceiling
 
-1 of 54 units.
+1 of 60 units.
 
 | File | Lines |
 |---|---|

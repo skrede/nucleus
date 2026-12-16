@@ -31,6 +31,7 @@ jobs:
   # Drift detection against the newest packaged GCC; advisory because it is never a required check.
   canary-gcc:
     runs-on: ubuntu-24.04
+    timeout-minutes: 45
     container: gcc:latest
     strategy:
       fail-fast: false
@@ -59,6 +60,7 @@ jobs:
   # Drift detection against apt.llvm.org's current stable clang; advisory because it is never a required check.
   canary-clang:
     runs-on: ubuntu-24.04
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:

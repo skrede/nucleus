@@ -1,15 +1,16 @@
 name: Register
 
 # Every gate here reads a markdown file: the exception register, the README or
-# the release notes. The '**.md' ignore every build workflow carries would skip
-# precisely the edit that can turn these gates red: a register row added, a
-# ledger count that no longer matches the tree, a README call or pin changed, a
-# release heading renamed. So this workflow carries no path filter of any kind.
-# The build workflows keep theirs, because none of their jobs reads a markdown
-# file -- a workflow's triggers are derived from what its own jobs read, and the
-# divergence here is deliberate. Do not align this block with the sibling
-# workflows. A pushed release tag runs it too, and on that run a README tag pin
-# passes only if the remote has published the tag.
+# the release notes. The '**.md' ignore the macOS, Windows and Canary workflows
+# carry would skip precisely the edit that can turn these gates red: a register
+# row added, a ledger count that no longer matches the tree, a README call or pin
+# changed, a release heading renamed. So this workflow carries no path filter of
+# any kind. Those three keep theirs, because none of their jobs reads a markdown
+# file and none is a required check. The Linux workflow carries no filter either:
+# its clang-23 job is a required check, which a skipped run would leave pending.
+# Each divergence is deliberate, so do not align these blocks. A pushed release
+# tag runs this workflow too, and on that run a README tag pin passes only if the
+# remote has published the tag.
 #
 # The size-ceiling gate below measures the whole tree rather than the units one
 # change touched, and that is what takes the pull request out of the equation.

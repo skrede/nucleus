@@ -45,6 +45,7 @@ jobs:
             llvm: 23
 
     runs-on: ubuntu-24.04
+    timeout-minutes: 75
     name: ${{ matrix.compiler }}
 
     steps:
@@ -126,6 +127,16 @@ jobs:
           fi
           if ! grep -qF 'install gate check: NUCLEUS_INSTALL resolves OFF for a vendoring consumer, pugixml was populated from source with its install rules off, and its own install prefix carries no nucleus or pugixml files' build/ctest-junit.xml; then
             echo "the install gate ran without its prefix leak check, so a vendoring consumer leaking nucleus files into its prefix would pass" >&2
+            exit 1
+          fi
+
+      # These cases skip wherever assertions are on, and ctest passes a skip, so a Release leg that
+      # changed build type would leave the release-build refusals untested.
+      - name: Assert the release-only source_handle cases ran
+        if: ${{ !matrix.coverage }}
+        run: |
+          if ! grep -qE '<testcase name="source_handle_moved_test"[^>]*status="run"' build/ctest-junit.xml; then
+            echo "source_handle_moved_test did not run on a Release leg; it skips where NDEBUG is not defined, so this leg no longer builds without assertions" >&2
             exit 1
           fi
 
