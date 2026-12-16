@@ -158,7 +158,10 @@ fallback. Options: `NUCLEUS_BUILD_TESTS`, `NUCLEUS_BUILD_EXAMPLES`,
 `NUCLEUS_BUILD_SOURCE_XML` (on by default), `NUCLEUS_BUILD_SANITIZER`,
 `NUCLEUS_COVERAGE`, `NUCLEUS_FETCH_TEST_DEPS` (fetch Catch2 via `FetchContent`, on
 by default), and `NUCLEUS_SANITIZER` (the sanitizer flavor &mdash; `address`,
-`thread`, or `undefined` &mdash; for `NUCLEUS_BUILD_SANITIZER` builds). `NUCLEUS_WERROR`
+`thread`, or `undefined` &mdash; for `NUCLEUS_BUILD_SANITIZER` builds).
+`NUCLEUS_BUILD_FUZZERS`, together with `NUCLEUS_BUILD_TESTS`, builds the libFuzzer
+targets with AddressSanitizer and UBSan; it needs upstream Clang on Linux, and
+configure refuses anything else. `NUCLEUS_WERROR`
 treats warnings as errors on first-party targets; it defaults on only when nucleus
 is the top-level project, so a `FetchContent`/`add_subdirectory` consumer never
 inherits `-Werror` from a vendored nucleus. It also defaults off on a compiler newer

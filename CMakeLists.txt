@@ -40,6 +40,7 @@ if(NUCLEUS_INSTALL_GIT_HOOKS AND EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/.git)
 endif()
 
 include(cmake/buildflags.cmake)
+include(cmake/fuzzing.cmake)
 
 # ---------------------------------------------------------------------------
 # Diagnostic formatting backend

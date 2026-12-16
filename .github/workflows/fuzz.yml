@@ -1,0 +1,69 @@
+name: Fuzz
+
+on:
+  push:
+    branches:
+      - milestone/**
+    paths:
+      - "cmake/fuzzing.cmake"
+      - "tests/fuzz/**"
+      - "scripts/run_fuzz_target.sh"
+      - "lib/core/include/nucleus/keyspace/**"
+      - ".github/workflows/fuzz.yml"
+  workflow_dispatch:
+  # A schedule fires only from the default branch's copy of this file; the ref matrix below reaches develop from there.
+  schedule:
+    - cron: "43 2 * * *"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref_name }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  fuzz:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [ key_path ]
+        ref: ${{ github.event_name == 'schedule' && fromJSON('["master","develop"]') || fromJSON('[""]') }}
+    name: fuzz-${{ matrix.target }} (${{ matrix.ref || github.ref_name }})
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
+
+      - name: Install clang 23 and its sanitizer runtimes (apt.llvm.org)
+        run: |
+          wget https://apt.llvm.org/llvm.sh
+          chmod +x llvm.sh
+          sudo ./llvm.sh 23
+          sudo apt-get install -y libclang-rt-23-dev
+          clang-23 --version
+
+      - name: Configure
+        env:
+          CC: clang-23
+          CXX: clang++-23
+        run: cmake . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DNUCLEUS_BUILD_TESTS=ON -DNUCLEUS_BUILD_FUZZERS=ON
+
+      - name: Build
+        run: cmake --build build --target ${{ matrix.target }}_fuzz
+
+      - name: Fuzz
+        run: >-
+          bash scripts/run_fuzz_target.sh build/tests/${{ matrix.target }}_fuzz tests/fuzz/corpus/${{ matrix.target }}
+          tests/fuzz/${{ matrix.target }}.dict ${{ github.event_name == 'push' && '60' || '600' }} build/fuzz-artifacts
+
+      - name: Upload the failing input
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-${{ matrix.target }}-${{ matrix.ref || 'pushed-ref' }}
+          path: build/fuzz-artifacts
+          if-no-files-found: ignore

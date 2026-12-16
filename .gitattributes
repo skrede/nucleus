@@ -3,3 +3,5 @@
 # trailing carriage return to each expected line and break the line-by-line compare.
 tests/resolve/fixtures/**/expected.txt text eol=lf
 tests/resolve/fixtures/**/*.xml        text eol=lf
+# Each corpus file is one fuzz input, byte for byte.
+tests/fuzz/corpus/** binary

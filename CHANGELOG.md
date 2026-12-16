@@ -105,6 +105,11 @@ additions. Entries describe behavior, not internals.
   older that only printed this warning now fails; `-DNUCLEUS_WERROR=OFF` keeps every
   warning non-fatal. A consumer through `add_subdirectory` or `FetchContent` is
   unaffected.
+- **`NUCLEUS_BUILD_FUZZERS` builds a libFuzzer target for key paths.** The option is
+  off by default, needs `NUCLEUS_BUILD_TESTS=ON` and upstream Clang on Linux, and
+  turns on AddressSanitizer and UBSan for the whole tree. Any other compiler or
+  system, or `NUCLEUS_BUILD_SANITIZER` beside it, stops the configure with the reason.
+  `scripts/run_fuzz_target.sh` runs the target with fixed time and memory limits.
 
 ## 0.4.2
 
