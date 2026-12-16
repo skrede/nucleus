@@ -6,8 +6,8 @@ if(NUCLEUS_FETCH_TEST_DEPS)
     FetchContent_Declare(
         Catch2
         GIT_REPOSITORY https://github.com/catchorg/Catch2.git
-        # v3.15.0, pinned to the commit so a moved tag cannot change the build
-        GIT_TAG 6ee0826dcae55ed1e06b2c5701981221e979e1e6
+        # v3.16.1, pinned to the commit so a moved tag cannot change the build
+        GIT_TAG 08092139210881f01a34e60c5f2fd6afa0ea4024
         # SYSTEM: Catch2's headers are consumed as system includes so their own
         # diagnostics (e.g. the float compare inside the REQUIRE decomposer) do
         # not surface under our curated -Weverything/-Werror in test TUs.
@@ -103,11 +103,28 @@ nucleus_test_fragment(sanitizer_proof)
 nucleus_test_fragment(core_purity)
 nucleus_test_fragment(public_surface)
 nucleus_test_fragment(consumer_surface)
+nucleus_test_fragment(fuzz)
+nucleus_test_fragment(known_failing)
+nucleus_test_fragment(known_failing/process)
+nucleus_test_fragment(known_failing/schema)
+nucleus_test_fragment(known_failing/keyed)
+nucleus_test_fragment(known_failing/strain)
+nucleus_test_fragment(known_failing/xml)
+nucleus_test_fragment(known_failing/token)
+nucleus_test_fragment(known_failing/emit)
+nucleus_test_fragment(known_failing/diagnostics)
 
 if(NUCLEUS_BUILD_SOURCE_XML)
     nucleus_test_fragment(system)
     nucleus_test_fragment(collection_shapes)
     nucleus_test_fragment(xml)
+    nucleus_test_fragment(feature_matrix)
+    nucleus_test_fragment(feature_matrix/conservation)
+    nucleus_test_fragment(feature_matrix/single_layer)
+    nucleus_test_fragment(feature_matrix/scope_freeze)
+    nucleus_test_fragment(feature_matrix/round_trip)
+    nucleus_test_fragment(feature_matrix/typo_rejection)
+    nucleus_test_fragment(feature_matrix/diagnostic_shape)
 endif()
 
 # Last on purpose: every statement in this fragment names a target an earlier fragment registered.
