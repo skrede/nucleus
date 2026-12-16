@@ -51,6 +51,17 @@ endif()
 nucleus_warnings(public_header_self_containment_test)
 add_test(NAME public_header_self_containment_test COMMAND public_header_self_containment_test)
 
+# clang-tidy reads compile_commands.json, so an anchor no target compiles covers nothing.
+file(GLOB module_include_roots RELATIVE ${CMAKE_SOURCE_DIR}/lib CONFIGURE_DEPENDS
+    ${CMAKE_SOURCE_DIR}/lib/*/include)
+foreach(module_include_root IN LISTS module_include_roots)
+    get_filename_component(module ${module_include_root} DIRECTORY)
+    if(TARGET nucleus_${module} AND NOT TARGET nucleus_${module}_tidy_anchor)
+        message(FATAL_ERROR "module '${module}' has no nucleus_${module}_tidy_anchor target, so clang-tidy "
+                            "never analyzes the headers only its anchor reaches")
+    endif()
+endforeach()
+
 # A public header its module's tidy anchor leaves out is never analyzed by clang-tidy.
 add_test(
     NAME tidy_anchor_check

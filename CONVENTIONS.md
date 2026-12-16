@@ -80,7 +80,9 @@ encodes:
   (CTest gate and `scripts/core_purity_check.sh` in CI).
 * Every public header is analyzed by clang-tidy: each module's
   `lib/<module>/src/nucleus/<module>/tidy_anchor.cpp` includes all of its public
-  headers, built with the project's warning flags. Enforced: `tidy_anchor_check`.
+  headers, unconditionally and built with the project's warning flags. Enforced:
+  `tidy_anchor_check`, and a test configure fails on a module without an anchor
+  target.
 
 ## Comments
 

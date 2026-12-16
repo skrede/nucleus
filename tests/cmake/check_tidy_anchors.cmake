@@ -1,6 +1,7 @@
 # clang-tidy analyzes only the headers a compiled translation unit reaches, so every module keeps one
 # anchor unit, lib/<module>/src/nucleus/<module>/tidy_anchor.cpp, that includes each of its public
-# headers. This check fails, naming every public header its module's anchor does not include.
+# headers. This check fails, naming every public header its module's anchor does not include, and
+# refuses an anchor holding any other directive, under which a listed include might not compile.
 #
 # Usage: cmake -DNUCLEUS_ROOT=<repo> -P tests/cmake/check_tidy_anchors.cmake
 
@@ -22,15 +23,32 @@ function(anchored_headers out anchor)
     set(${out} "${headers}" PARENT_SCOPE)
 endfunction()
 
+function(conditional_directives out anchor)
+    set(conditional "")
+    if(EXISTS "${anchor}")
+        file(STRINGS "${anchor}" directives REGEX "^[ \t]*#|/\\*")
+        foreach(line IN LISTS directives)
+            if(NOT line MATCHES "^#include \"[^\"]+\"$")
+                list(APPEND conditional "${anchor}: ${line}")
+            endif()
+        endforeach()
+    endif()
+    set(${out} "${conditional}" PARENT_SCOPE)
+endfunction()
+
 set(checked 0)
 set(unanchored "")
+set(conditional "")
 file(GLOB modules RELATIVE "${NUCLEUS_ROOT}/lib" "${NUCLEUS_ROOT}/lib/*/include")
 foreach(module_include IN LISTS modules)
     get_filename_component(module "${module_include}" DIRECTORY)
     set(include_root "${NUCLEUS_ROOT}/lib/${module}/include")
     file(GLOB_RECURSE headers RELATIVE "${include_root}" "${include_root}/nucleus/*.h")
     list(SORT headers)
-    anchored_headers(included "${NUCLEUS_ROOT}/lib/${module}/src/nucleus/${module}/tidy_anchor.cpp")
+    set(anchor "${NUCLEUS_ROOT}/lib/${module}/src/nucleus/${module}/tidy_anchor.cpp")
+    anchored_headers(included "${anchor}")
+    conditional_directives(found "${anchor}")
+    list(APPEND conditional ${found})
     foreach(header IN LISTS headers)
         math(EXPR checked "${checked} + 1")
         if(NOT header IN_LIST included)
@@ -46,5 +64,9 @@ if(unanchored)
     list(JOIN unanchored "\n  " listing)
     message(FATAL_ERROR "clang-tidy never analyzes these public headers; include each in "
                         "lib/<module>/src/nucleus/<module>/tidy_anchor.cpp:\n  ${listing}")
+endif()
+if(conditional)
+    list(JOIN conditional "\n  " listing)
+    message(FATAL_ERROR "a tidy anchor may hold only unconditional quoted includes and line comments:\n  ${listing}")
 endif()
 message(STATUS "all ${checked} public headers are included by their module's tidy anchor")

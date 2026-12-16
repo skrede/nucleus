@@ -51,8 +51,8 @@ target_include_directories(source_concept_unsatisfied_fixture PRIVATE
 # once slipped through non-fatally, so an unrelated compile break cannot pass the test for the wrong
 # reason. Routing it through nucleus_warnings() is the point rather than boilerplate -- it puts the
 # fixture under the same centralized -Werror a developer hits locally. Clang-gated because GCC has no
-# such diagnostic, so there the fixture compiles clean.
-if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+# such diagnostic, and NUCLEUS_WERROR-gated because without -Werror the fixture only warns.
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND NUCLEUS_WERROR)
     add_test(
         NAME reintroduced_warning_negative_compile
         COMMAND ${CMAKE_COMMAND}

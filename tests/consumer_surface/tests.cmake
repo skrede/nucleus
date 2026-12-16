@@ -70,7 +70,7 @@ nucleus_werror_ceiling_case(clang_at_vetted_on ON Clang ${nucleus_clang}.1.4 ON)
 nucleus_werror_ceiling_case(appleclang_at_vetted_on ON AppleClang ${nucleus_apple}.0.0.${nucleus_apple}000101 ON)
 nucleus_werror_ceiling_case(explicit_on_wins ON GNU ${nucleus_gnu_above}.0.0 ON -DNUCLEUS_WERROR=ON)
 nucleus_werror_ceiling_case(explicit_off_wins OFF GNU ${nucleus_gnu}.2.0 ON -DNUCLEUS_WERROR=OFF)
-nucleus_werror_ceiling_case(nested_above_off OFF GNU ${nucleus_gnu_above}.0.0 OFF)
+nucleus_werror_ceiling_case(nested_at_vetted_off OFF GNU ${nucleus_gnu}.2.0 OFF)
 nucleus_werror_ceiling_case(nested_explicit_on ON GNU ${nucleus_gnu_above}.0.0 OFF -DNUCLEUS_WERROR=ON)
 nucleus_werror_ceiling_case(unvetted_id_default ON MSVC 19.44.35207 ON)
 
