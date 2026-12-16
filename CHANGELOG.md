@@ -42,11 +42,12 @@ additions. Entries describe behavior, not internals.
   descriptor, `inheritance()` a default declaration, and `apply_projection()` does
   nothing. Debug builds still assert. Under 0.4.2 a release build dereferenced
   null. This turns a crash into a failure.
-- **A recognizer from `recognizer_of(space)` now follows its space when the space is
-  reassigned.** It reads the space on every call; under 0.4.2 it kept reading the
-  schema the assignment had freed, which was undefined behavior. This changes
-  recognition silently, with no diagnostic: after reassignment the recognizer
-  accepts the new schema's keys.
+- **A recognizer from `recognizer_of(space)` no longer reads freed memory when its
+  space is reassigned or destroyed.** It shares the state of the space it was taken
+  from, keeps that state alive and always answers for that schema; under 0.4.2 using
+  it after either was undefined behavior. It does not follow a reassignment: take a
+  new recognizer from the space afterwards. A recognizer taken before its space is
+  moved keeps answering for the moved schema, as it did under 0.4.2.
 - **`extension_registry::claim` now refuses an empty parser factory.** It returns
   `errc::rejected_registration` and claims nothing. 0.4.2 accepted it, and opening a
   matching file later threw `std::bad_function_call`. This turns a previously

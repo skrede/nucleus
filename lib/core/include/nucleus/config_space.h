@@ -290,9 +290,9 @@ gate_result check_capabilities(const config_space &space,
                                              const source_stack &stack,
                                              const load_options &options = {});
 
-// Derives a key recognizer from the sealed space's schema surface. The returned
-// closure is valid for as long as the space outlives it; it captures the space by
-// reference. Used to wire argv_source schema-coupled recognition at compose time.
+// Derives a key recognizer from the sealed space's schema surface, to wire argv_source's schema-coupled recognition
+// at compose time. The closure shares the space's immutable state, so it stays valid after the space is moved,
+// reassigned or destroyed, and it keeps answering for the schema it was taken from.
 key_recognizer recognizer_of(const config_space &space);
 
 }

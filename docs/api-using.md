@@ -518,8 +518,10 @@ key_recognizer recognizer_of(const config_space &space);
 ```
 
 returns the schema-surface predicate an `argv_source` uses to reject undeclared
-flags (the closure borrows the space; keep the space alive). It reads the space
-on every call, so after the space is reassigned it answers for the new schema. See
+flags. The closure shares the space's immutable state and keeps it alive, so it
+stays valid after the space is moved, reassigned or destroyed. It always answers
+for the schema it was taken from; after reassigning the space, take a new
+recognizer. See
 [`examples/cli/argv_recognizer.cpp`](../examples/cli/argv_recognizer.cpp).
 
 ---

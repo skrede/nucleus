@@ -573,10 +573,9 @@ config_space_builder config_space::expand() const
 
 key_recognizer recognizer_of(const config_space &space)
 {
-    // Borrows the space, which must outlive it, and reads its registry per call so a reassigned space is followed.
     // Plain CLI ordinals count: "cluster/node/0/port" matches "cluster/node/port" when "cluster/node" repeats.
-    return [&space](const key_path &path)
-    { return space.m_impl->schema.recognizes_with_ordinal(path); };
+    return [state = space.m_impl](const key_path &path)
+    { return state->schema.recognizes_with_ordinal(path); };
 }
 
 // --- load(space, source_stack, load_options) --------------------------------

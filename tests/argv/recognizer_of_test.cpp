@@ -15,6 +15,20 @@
 
 #include <string>
 #include <vector>
+#include <utility>
+#include <optional>
+#include <string_view>
+
+namespace {
+
+nucleus::config_space space_declaring(std::string_view path)
+{
+    nucleus::config_space_builder builder;
+    REQUIRE(builder.register_schema(std::string(path)));
+    return nucleus::builder_result_test::built(builder);
+}
+
+}
 
 // Isolated coverage for recognizer_of(space): proves the returned key_recognizer
 // answers correctly for known vs unknown paths, and that an explicitly-composed
@@ -142,20 +156,38 @@ TEST_CASE("recognizer_of distinguishes multiple declared paths from non-declared
     REQUIRE_FALSE(rec(nucleus::key_path::parse("logging/level").value()));
 }
 
-TEST_CASE("a recognizer follows its space when the space is reassigned", "[recognizer_of]")
+TEST_CASE("a recognizer keeps answering after its space is moved", "[recognizer_of]")
 {
-    nucleus::config_space_builder first;
-    REQUIRE(first.register_schema("logging/level"));
-    nucleus::config_space         space = nucleus::builder_result_test::built(first);
-    nucleus::config_space_builder second;
-    REQUIRE(second.register_schema("server/host"));
-    const nucleus::config_space replacement = nucleus::builder_result_test::built(second);
+    nucleus::config_space         space = space_declaring("logging/level");
+    const nucleus::key_recognizer rec   = nucleus::recognizer_of(space);
+    const nucleus::config_space   taken(std::move(space));
 
-    const nucleus::key_recognizer rec = nucleus::recognizer_of(space);
-    space                             = replacement;
-    CHECK(rec(nucleus::key_path::parse("server/host").value()));
-    CHECK_FALSE(rec(nucleus::key_path::parse("logging/level").value()));
-
-    space = nucleus::builder_result_test::built(nucleus::config_space_builder{});
+    CHECK(rec(nucleus::key_path::parse("logging/level").value()));
     CHECK_FALSE(rec(nucleus::key_path::parse("server/host").value()));
+}
+
+TEST_CASE("a recognizer keeps answering after its space is destroyed", "[recognizer_of]")
+{
+    std::optional<nucleus::config_space> space(space_declaring("logging/level"));
+    const nucleus::key_recognizer        rec = nucleus::recognizer_of(*space);
+    space.reset();
+
+    CHECK(rec(nucleus::key_path::parse("logging/level").value()));
+    CHECK_FALSE(rec(nucleus::key_path::parse("server/host").value()));
+}
+
+TEST_CASE("a recognizer keeps its own schema when its space is reassigned", "[recognizer_of]")
+{
+    nucleus::config_space         space = space_declaring("logging/level");
+    const nucleus::key_recognizer rec   = nucleus::recognizer_of(space);
+
+    const nucleus::config_space replacement = space_declaring("server/host");
+    space                                   = replacement;
+    CHECK(rec(nucleus::key_path::parse("logging/level").value()));
+    CHECK_FALSE(rec(nucleus::key_path::parse("server/host").value()));
+    CHECK(nucleus::recognizer_of(space)(nucleus::key_path::parse("server/host").value()));
+
+    space = space_declaring("auth/token");
+    CHECK(rec(nucleus::key_path::parse("logging/level").value()));
+    CHECK_FALSE(rec(nucleus::key_path::parse("auth/token").value()));
 }

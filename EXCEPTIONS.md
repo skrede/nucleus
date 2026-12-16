@@ -105,7 +105,7 @@ recorded.
 
 It has since fallen by two again. `multispace_argv_source.h` left the function table when its
 view's pull was rewritten to read shared state, which also took the file from 238 lines to 205, and
-`configuration_space.cpp` measures one over-ceiling function fewer and 665 lines where it had 671.
+`configuration_space.cpp` measures one over-ceiling function fewer and 663 lines where it had 671.
 
 Three units have since joined, all of them contract tests that rename the example entry point they
 include. Declaring that renamed entry point is one line each, and each of the three was within a
@@ -190,11 +190,11 @@ None.
 
 ## Carried — library files over the 200-line ceiling
 
-12 of 174 units.
+12 of 177 units.
 
 | File | Lines |
 |---|---|
-| `lib/core/src/nucleus/resolve/configuration_space.cpp` | 664 |
+| `lib/core/src/nucleus/resolve/configuration_space.cpp` | 663 |
 | `lib/xml/src/nucleus/xml/xml_source.cpp` | 636 |
 | `lib/core/include/nucleus/detail/expected.h` | 543 |
 | `lib/core/include/nucleus/config.h` | 495 |

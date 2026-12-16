@@ -91,13 +91,10 @@ TEST_CASE("a space move-assigned to itself keeps its content", "[space]")
 
 TEST_CASE("a moved-to space still recognizes its keys", "[space]")
 {
-    nucleus::config_space space = named_space();
-    nucleus::config_space taken(std::move(space));
-    const auto            recognizes = nucleus::recognizer_of(taken);
+    nucleus::config_space       space = named_space();
+    const nucleus::config_space taken(std::move(space));
+    const auto                  recognizes = nucleus::recognizer_of(taken);
 
     CHECK(recognizes(nucleus::key_path::parse("server/port").value()));
     CHECK_FALSE(recognizes(nucleus::key_path::parse("server/host").value()));
-
-    taken = named_space();
-    CHECK(recognizes(nucleus::key_path::parse("server/port").value()));
 }
