@@ -5,6 +5,8 @@
 #include "nucleus/config_source/source_concept.h"
 #include "nucleus/config_source/inherit_declaration.h"
 
+#include "nucleus/error.h"
+#include "nucleus/expected.h"
 #include "nucleus/capability.h"
 
 #include <memory>

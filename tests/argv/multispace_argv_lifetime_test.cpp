@@ -98,6 +98,25 @@ TEST_CASE("multispace_argv_source: copy-assignment replaces what existing views 
     require_only_x(view);
 }
 
+TEST_CASE("multispace_argv_source: move-assignment leaves existing views on the tokens they had",
+          "[multispace_argv][argv]")
+{
+    multispace_argv_source target(std::vector<std::string>{"--alpha-x=1"});
+    target.register_space("alpha");
+    auto                   view = view_of(target, "alpha");
+    multispace_argv_source replacement(std::vector<std::string>{"--alpha-y=2", "--beta-z=3"});
+    replacement.register_space("alpha");
+
+    target = std::move(replacement);
+    target.register_space("beta");
+
+    require_only_x(view);
+    auto fresh = view_of(target, "alpha").pull();
+    REQUIRE(fresh);
+    REQUIRE(fresh.value().entries.size() == 1);
+    REQUIRE(fresh.value().entries[0].path == "y");
+}
+
 TEST_CASE("multispace_argv_source: a moved-from source behaves as an empty one",
           "[multispace_argv][argv]")
 {

@@ -205,8 +205,8 @@ public:
     config_space(const config_space &);
     config_space &operator=(const config_space &);
 
-    // A moved-from space is an empty sealed space equal to config_space{}. Every empty space shares
-    // one immutable empty state, so a move never allocates.
+    // A moved-from space is an empty sealed space equal to config_space{}. Every default-constructed or
+    // moved-from space shares one immutable empty state, so a move never allocates.
     config_space(config_space &&other) noexcept;
     config_space &operator=(config_space &&other) noexcept;
 

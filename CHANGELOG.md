@@ -27,6 +27,11 @@ additions. Entries describe behavior, not internals.
   copy-assigning into a source replaces what its existing views read. Pulling from
   a moved-from view, which 0.4.2 allowed, now fails with `errc::unreadable_source`,
   turning a previously clean pull into a failure.
+- **Move-assigning into a source no longer changes what its existing views read.**
+  They keep the tokens and registered spaces the source held before the
+  assignment; under 0.4.2 they read the new ones &mdash; a silent value change. Take
+  new views with `for_space()` after the assignment. Copy-assignment still reaches
+  existing views.
 
 ### Moved-from objects, recognizers and parser factories
 
@@ -57,10 +62,10 @@ additions. Entries describe behavior, not internals.
   and `recognizer_of` accept it. Under 0.4.2 each of these dereferenced a null
   pointer. This turns a crash into defined behavior.
 - **`config_space` now holds its state through a shared pointer.** Its size and
-  layout change, so this is an ABI change: rebuild against 0.4.3. Every empty
-  space shares one immutable empty state, so a default-constructed space no
-  longer allocates, and a move leaves an empty space behind without allocating
-  and still cannot throw. Copies stay deep.
+  layout change, so this is an ABI change: rebuild against 0.4.3. Every
+  default-constructed or moved-from space shares one immutable empty state, so a
+  default-constructed space no longer allocates, and a move leaves an empty space
+  behind without allocating and still cannot throw. Copies stay deep.
 
 ### Exception specifications
 
@@ -95,6 +100,11 @@ additions. Entries describe behavior, not internals.
   invalidation and experimental groups are switched off wherever the compiler has
   them, and every other lifetime-safety diagnostic stays an error. A top-level
   build that failed under Clang 23 now succeeds.
+- **A null-dereference warning is now an error on GCC too.** The exemption that kept
+  `-Wnull-dereference` out of `-Werror` is gone, so a top-level build with GCC 14 or
+  older that only printed this warning now fails; `-DNUCLEUS_WERROR=OFF` keeps every
+  warning non-fatal. A consumer through `add_subdirectory` or `FetchContent` is
+  unaffected.
 
 ## 0.4.2
 
