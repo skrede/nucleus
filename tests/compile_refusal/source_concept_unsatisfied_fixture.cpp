@@ -1,7 +1,5 @@
-// Negative compile fixture. This file MUST fail to compile -- CTest asserts the
-// failure via WILL_FAIL. It demonstrates that the source concept is an executable
-// invariant: a struct missing pull() cannot satisfy config_source and cannot
-// be placed inside a source_stack.
+// A source without pull() is refused: it does not satisfy config_source, so it cannot be placed in a
+// source_stack.
 
 #include "nucleus/capability.h"
 
@@ -10,13 +8,11 @@
 
 namespace {
 
-// Structurally incomplete: provides capabilities() but omits the required pull().
 struct missing_pull
 {
     nucleus::capability_descriptor capabilities() const { return {}; }
 };
 
-// This static_assert is FALSE for missing_pull, triggering a compile error.
 static_assert(nucleus::config_source<missing_pull>,
               "a struct missing pull() must not satisfy config_source");
 

@@ -1,4 +1,5 @@
 nucleus_add_test(expected_test)
+nucleus_add_test(code_values_test)
 nucleus_add_test(code_interop_test)
 
 if(NUCLEUS_BUILD_SOURCE_XML)

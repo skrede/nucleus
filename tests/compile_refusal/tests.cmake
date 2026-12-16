@@ -1,75 +1,58 @@
-# These registries must not compile, and inverting each build's result is what makes the
-# flat-ownership invariant executable rather than review-only. Two distinct vectors are covered: a
-# sibling REFERENCE member, which breaks default construction; and a default-constructible registry
-# that still exposes a constructor taking a sibling by pointer, a construction-time hand-off the
-# strengthened pin rejects even though the plain concept would pass it.
-add_test(
-    NAME flat_ownership_negative_compile
-    COMMAND ${CMAKE_COMMAND} --build . --target sibling_member_fixture --config $<CONFIG>
-    WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
-)
-set_tests_properties(flat_ownership_negative_compile PROPERTIES WILL_FAIL TRUE RUN_SERIAL TRUE)
+# Each refusal runs through a wrapper that requires the build to fail with the fixture's own diagnostic, so
+# an unrelated compile break cannot pass for a refusal. RUN_SERIAL because each test builds in this tree.
+set(nucleus_refusal_wrapper ${CMAKE_SOURCE_DIR}/scripts/expect_warning_compile_failure.cmake)
 
-add_executable(sibling_member_fixture EXCLUDE_FROM_ALL
-    ${nucleus_test_dir}/sibling_member_fixture.cpp)
-target_link_libraries(sibling_member_fixture PRIVATE nucleus::nucleus)
-target_include_directories(sibling_member_fixture PRIVATE
-    ${CMAKE_SOURCE_DIR}/lib/core/src
-)
+function(nucleus_add_refusal_fixture fixture)
+    add_executable(${fixture} EXCLUDE_FROM_ALL ${nucleus_test_dir}/${fixture}.cpp)
+    target_link_libraries(${fixture} PRIVATE nucleus::nucleus)
+    target_include_directories(${fixture} PRIVATE ${CMAKE_SOURCE_DIR}/lib/core/src)
+endfunction()
 
-add_test(
-    NAME flat_ownership_entangling_ctor_negative_compile
-    COMMAND ${CMAKE_COMMAND} --build . --target entangling_ctor_fixture --config $<CONFIG>
-    WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
-)
-set_tests_properties(flat_ownership_entangling_ctor_negative_compile PROPERTIES WILL_FAIL TRUE RUN_SERIAL TRUE)
-
-add_executable(entangling_ctor_fixture EXCLUDE_FROM_ALL
-    ${nucleus_test_dir}/entangling_ctor_fixture.cpp)
-target_link_libraries(entangling_ctor_fixture PRIVATE nucleus::nucleus)
-target_include_directories(entangling_ctor_fixture PRIVATE
-    ${CMAKE_SOURCE_DIR}/lib/core/src
-)
-
-add_test(
-    NAME source_concept_unsatisfied_compile
-    COMMAND ${CMAKE_COMMAND} --build . --target source_concept_unsatisfied_fixture --config $<CONFIG>
-    WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
-)
-set_tests_properties(source_concept_unsatisfied_compile PROPERTIES WILL_FAIL TRUE RUN_SERIAL TRUE)
-
-add_executable(source_concept_unsatisfied_fixture EXCLUDE_FROM_ALL
-    ${nucleus_test_dir}/source_concept_unsatisfied_fixture.cpp)
-target_link_libraries(source_concept_unsatisfied_fixture PRIVATE nucleus::nucleus)
-target_include_directories(source_concept_unsatisfied_fixture PRIVATE
-    ${CMAKE_SOURCE_DIR}/lib/core/src
-)
-
-# The reintroduced-warning fixture stores an unread private field, and its compile is driven through
-# a wrapper rather than a bare result inversion, which any nonzero build exit would satisfy: the
-# wrapper asserts the build both fails AND fails on -Wunused-private-field, the exact diagnostic that
-# once slipped through non-fatally, so an unrelated compile break cannot pass the test for the wrong
-# reason. Routing it through nucleus_warnings() is the point rather than boilerplate -- it puts the
-# fixture under the same centralized -Werror a developer hits locally. Clang-gated because GCC has no
-# such diagnostic, and NUCLEUS_WERROR-gated because without -Werror the fixture only warns.
-if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND NUCLEUS_WERROR)
+function(nucleus_add_compile_refusal name fixture diagnostic)
+    nucleus_add_refusal_fixture(${fixture})
     add_test(
-        NAME reintroduced_warning_negative_compile
+        NAME ${name}
         COMMAND ${CMAKE_COMMAND}
             -DNUCLEUS_BUILD_DIR=${CMAKE_BINARY_DIR}
-            -DNUCLEUS_TARGET=reintroduced_warning_fixture
+            -DNUCLEUS_TARGET=${fixture}
             -DNUCLEUS_CONFIG=$<CONFIG>
-            -DNUCLEUS_EXPECT=unused-private-field
-            -P ${CMAKE_SOURCE_DIR}/scripts/expect_warning_compile_failure.cmake
-        WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
-    )
-    set_tests_properties(reintroduced_warning_negative_compile PROPERTIES RUN_SERIAL TRUE)
+            -DNUCLEUS_EXPECT=${diagnostic}
+            -P ${nucleus_refusal_wrapper}
+        WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+    set_tests_properties(${name} PROPERTIES RUN_SERIAL TRUE)
+endfunction()
 
-    add_executable(reintroduced_warning_fixture EXCLUDE_FROM_ALL
-        ${nucleus_test_dir}/reintroduced_warning_fixture.cpp)
+function(nucleus_add_refusal_wrapper_self_test name fixture reason)
+    nucleus_add_refusal_fixture(${fixture})
+    add_test(
+        NAME ${name}
+        COMMAND ${CMAKE_COMMAND}
+            -DNUCLEUS_WRAPPER=${nucleus_refusal_wrapper}
+            -DNUCLEUS_BUILD_DIR=${CMAKE_BINARY_DIR}
+            -DNUCLEUS_TARGET=${fixture}
+            -DNUCLEUS_CONFIG=$<CONFIG>
+            -DNUCLEUS_REASON=${reason}
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/${nucleus_test_dir}/self_test.cmake
+        WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+    set_tests_properties(${name} PROPERTIES RUN_SERIAL TRUE)
+endfunction()
+
+nucleus_add_compile_refusal(flat_ownership_negative_compile sibling_member_fixture
+    "a registry storing a sibling member violates flat ownership")
+nucleus_add_compile_refusal(flat_ownership_entangling_ctor_negative_compile entangling_ctor_fixture
+    "a registry constructible from a sibling violates flat ownership")
+nucleus_add_compile_refusal(source_concept_unsatisfied_compile source_concept_unsatisfied_fixture
+    "a struct missing pull() must not satisfy config_source")
+
+# nucleus_warnings() puts this fixture under the same -Werror a developer hits locally. GCC has no such
+# diagnostic, and without -Werror the fixture only warns.
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND NUCLEUS_WERROR)
+    nucleus_add_compile_refusal(reintroduced_warning_negative_compile reintroduced_warning_fixture
+        unused-private-field)
     nucleus_warnings(reintroduced_warning_fixture)
-    target_link_libraries(reintroduced_warning_fixture PRIVATE nucleus::nucleus)
-    target_include_directories(reintroduced_warning_fixture PRIVATE
-        ${CMAKE_SOURCE_DIR}/lib/core/src
-    )
 endif()
+
+nucleus_add_refusal_wrapper_self_test(refusal_wrapper_rejects_clean_compile compiles_fixture
+    "compiled cleanly")
+nucleus_add_refusal_wrapper_self_test(refusal_wrapper_rejects_unrelated_break unrelated_break_fixture
+    "the build broke for a different reason")
