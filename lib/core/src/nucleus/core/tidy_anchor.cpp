@@ -58,6 +58,7 @@
 #include "nucleus/keyspace/keyspace.h"
 #include "nucleus/keyspace/provenance.h"
 #include "nucleus/keyspace/canonical_path.h"
+#include "nucleus/keyspace/key_value_rule.h"
 #include "nucleus/keyspace/ordinal_sort_key.h"
 
 #include "nucleus/query/query.h"

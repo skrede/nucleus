@@ -339,6 +339,16 @@ shared with an unselected instance refuses the load too. When no such container 
 value can never be compared, and `build()` refuses the schema with
 `errc::rejected_registration`.
 
+A primary-key value names one path segment. A value that holds a `/`, equals a
+declared child of its container (`port` in `cluster/server`) or is shaped like an
+ordinal (`x[0]`) refuses the load with `errc::schema_violation`, from every source. A
+key written in the path has to agree with the key field: `cluster/server/a/name=a`
+loads, `cluster/server/a/name=b` is refused with the same code, naming both. Every value
+a source supplies is checked after token expansion, in unselected instances too. A value
+that still holds a tree reference, such as `${rel:port}`, is checked after the reference
+is resolved, so one in an instance that is not selected, or in a value a higher layer
+replaces, is not checked.
+
 Anonymous instances (no primary-key value) are templates: they compose in
 document order and are inherited by all named instances.
 

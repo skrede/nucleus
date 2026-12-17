@@ -1,6 +1,7 @@
 #include "nucleus/xml/xml_source.h"
 
 #include "xml_reader.h"
+#include "instance_key.h"
 #include "inherit_attr_rule.h"
 
 #include "nucleus/error.h"
@@ -323,12 +324,8 @@ walk(const pugi::xml_node &node, std::string_view path,
             if(std::optional<value> const key_value = keyed_value(child, *key))
             {
                 const std::string_view key_val = key_value->text();
-                if(key_val.empty())
-                    return unexpected(config_source_error{errc::malformed_source,
-                                                          nucleus::format(
-                                                                  "explicit empty primary-key value in container '{}': "
-                                                                  "an empty primary-key value is not a valid identity",
-                                                                  child_path)});
+                if(auto r = check_instance_key(proj, child_path, key_val); !r)
+                    return r;
 
                 // Same-layer duplicate primary-key detection: two instances with
                 // the same key value in one document are an error.

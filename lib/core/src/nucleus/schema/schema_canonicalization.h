@@ -7,12 +7,14 @@
 
 #include "nucleus/keyspace/key_path.h"
 #include "nucleus/keyspace/canonical_path.h"
+#include "nucleus/keyspace/key_value_rule.h"
 
 #include <set>
 #include <span>
 #include <string>
 #include <vector>
 #include <cstddef>
+#include <optional>
 #include <algorithm>
 #include <string_view>
 
@@ -60,6 +62,12 @@ inline canonical_path canonical_in(std::string_view path, std::span<const schema
             { return has_primary_key(declared, container); },
             [&](const std::string &node)
             { return defined.contains_text(node); });
+}
+
+inline std::optional<std::string> key_fault_in(std::string_view container, std::string_view key, const schema_defined_nodes &defined)
+{
+    return key_value_fault(container, key, [&](const std::string &node)
+                           { return defined.contains_text(node); });
 }
 
 // Whether `path` addresses content of a keyed instance of `container`: the

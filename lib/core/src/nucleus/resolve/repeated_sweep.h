@@ -60,23 +60,15 @@ public:
         return sweep_unit_of(path, scope, scope_is_leaf).str();
     }
 
-    // Canonicalizing a violation path lets a concrete instance path be recognized as the element it
-    // names, so it draws no nearest-key suggestion.
-    std::string canonical_of(const std::string &path) const
-    {
-        const auto parsed = key_path::parse(path);
-        return parsed ? m_schema.canonical_text(parsed.value()) : path;
-    }
-
     // A repeated leaf's own segment is never a member of `containers`, so the plain arrival that
     // mints a leaf ordinal is exempt without a second rule.
     std::string unindexed_repeated_container(const std::set<std::string> &containers,
-                                             const key_path &path) const
+                                             const key_path              &path) const
     {
         std::string prefix;
         for(const std::string &segment : path.segments())
         {
-            prefix = join_segment(prefix, segment);
+            prefix            = join_segment(prefix, segment);
             const auto parsed = key_path::parse(prefix);
             if(!parsed || key_path::is_indexed_segment(segment))
                 continue;
@@ -92,7 +84,7 @@ public:
     std::map<std::string, std::vector<key_path>>
     bucket_by_instance(const std::string &scope, bool scope_is_leaf) const
     {
-        const std::string terminated = scope + key_path::separator;
+        const std::string                            terminated = scope + key_path::separator;
         std::map<std::string, std::vector<key_path>> buckets;
         for(const key_path &existing : m_building.paths())
         {
@@ -129,33 +121,32 @@ public:
 
     static expected<key_path, resolve_fold_error>
     mint_leaf_ordinal(const keyspace_entry &entry, const std::string &sweep_key,
-                      const std::string &label,
+                      const std::string                  &label,
                       std::map<std::string, std::size_t> &counters)
     {
-        if(!entry.capabilities.supports(capability::duplicate_keys)
-           && counters.contains(sweep_key))
+        if(!entry.capabilities.supports(capability::duplicate_keys) && counters.contains(sweep_key))
             return unexpected(error{errc::layering_violation,
-                nucleus::format(
-                    "source '{}': repeated field '{}' received multiple "
-                    "values from a source that does not support "
-                    "duplicate_keys; a flat source can supply at most one "
-                    "value per repeated field per layer",
-                    label, entry.path)});
+                                    nucleus::format(
+                                            "source '{}': repeated field '{}' received multiple "
+                                            "values from a source that does not support "
+                                            "duplicate_keys; a flat source can supply at most one "
+                                            "value per repeated field per layer",
+                                            label, entry.path)});
         const std::string indexed =
-            sweep_key + "[" + std::to_string(counters[sweep_key]++) + "]";
+                sweep_key + "[" + std::to_string(counters[sweep_key]++) + "]";
         auto indexed_kp = key_path::parse(indexed);
         if(!indexed_kp)
-            return unexpected(error{errc::malformed_source, nucleus::format(
-                "internal invariant violation: re-parsed path failed to parse "
-                "in fold()'s repeated-leaf re-indexing: '{}'", indexed)});
+            return unexpected(error{errc::malformed_source, nucleus::format("internal invariant violation: re-parsed path failed to parse "
+                                                                            "in fold()'s repeated-leaf re-indexing: '{}'",
+                                                                            indexed)});
         return std::move(indexed_kp).value();
     }
 
 private:
-    keyspace                &m_building;
-    provenance              &m_provenance;
-    const schema_registry   &m_schema;
-    displaced_values        &m_displaced;
+    keyspace              &m_building;
+    provenance            &m_provenance;
+    const schema_registry &m_schema;
+    displaced_values      &m_displaced;
 };
 
 }

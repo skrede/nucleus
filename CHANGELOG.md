@@ -146,6 +146,34 @@ additions. Entries describe behavior, not internals.
   the builder usable. Under 0.4.2 the space was built and the flag did nothing. This
   turns a previously accepted registration into a failure. Declare the field with
   `element`, or make a container above it repeated or keyed.
+- **A primary-key value that cannot name an instance is now refused.** A value that
+  holds a `/`, equals a declared child of its container or is shaped like an ordinal,
+  such as `x[0]`, fails the load with `errc::schema_violation` naming the value and the
+  container. This holds for every source and for both forms, `cluster/server/a/name` and
+  `cluster/server/name`, and is judged after token expansion. Under 0.4.2 such a value
+  loaded from a flat source, and an XML instance named `web/route` or `route` could write
+  its content into another instance without an error. This turns a previously clean load
+  into a failure. Rename the instance.
+- **A primary-key value that disagrees with the key in its path is now refused.**
+  `cluster/server/a/name=b` fails the load with `errc::schema_violation` naming both;
+  `cluster/server/a/name=a` still loads. Under 0.4.2 it loaded, and selecting `a` gave
+  the name `b`. This turns a previously clean load into a failure. Make the two agree, or
+  leave the field out.
+- **A primary-key value that holds a tree reference is judged once it is resolved.**
+  The two refusals above then apply to what `${rel:port}` resolved to, so a reference in
+  an instance that is not selected, or in a value a higher layer replaces, is not judged.
+  This turns a previously clean load into a failure where the resolved value is refused.
+- **An XML primary key whose token text holds a `/` is now refused.** The text as
+  written becomes the path segment, so `name="${rel:auth/user}"` fails with
+  `errc::schema_violation`, whatever it would resolve to. Under 0.4.2 it loaded as the
+  resolved name, so this turns a previously clean load into a failure. Write the key
+  literally, or through a token without a `/`, such as `${rel:port}`.
+- **Two refusals of a primary-key value report another error code.** Overriding the
+  key of the selected instance with an unusable value, such as
+  `--cluster-server-name=port`, returned `errc::layering_violation`, and an XML key equal
+  to the name of a repeated child returned `errc::malformed_source`. Both return
+  `errc::schema_violation` now &mdash; a changed error code. An override with a usable
+  value still returns `errc::layering_violation`.
 
 ### Exception specifications
 

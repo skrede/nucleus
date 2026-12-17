@@ -115,6 +115,11 @@ concept inheriting_source =
   projection by its `declared` form. `set_key` and `set_repeated_container` declare
   the paths they name, so a projection built by hand canonicalizes too; hand any
   other declared path to its constructor, or it is read as a key.
+  A source that puts a primary-key value into a path has to refuse a value that
+  would become path structure itself: the core sees only the joined path and cannot tell
+  a forged one from a genuine child. Ask `schema_projection::key_fault(container, key)`
+  before emitting anything beneath the key. It returns the reason to report, with
+  `errc::schema_violation`, or `nullopt` when the value can name an instance.
 - `inheritance() const` — called by the chain walker after `pull()` completes;
   returns the source's [`inherit_declaration`](#inheritance).
 

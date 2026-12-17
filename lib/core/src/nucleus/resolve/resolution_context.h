@@ -68,7 +68,7 @@ public:
             , m_conversion(m_building, m_provenance, m_schema, m_converters, m_typed)
             , m_merge(m_building, m_provenance, m_keyed)
             , m_references(m_building, m_tree_tokenizer, m_budget)
-            , m_gate(m_building, m_schema, m_sweep, m_keyed_satisfied,
+            , m_gate(m_building, m_schema, m_keyed_satisfied,
                      [this]
                      { return group_snapshot(); })
             , m_divert(m_keyed, m_schema)
@@ -80,14 +80,14 @@ public:
     }
 
     // Every sub-unit below is constructed from this object's own members and one of them captures `this`, so a copy or a move would leave the whole set driving the source.
-    resolution_context(const resolution_context &) = delete;
+    resolution_context(const resolution_context &)            = delete;
     resolution_context &operator=(const resolution_context &) = delete;
-    resolution_context(resolution_context &&) = delete;
-    resolution_context &operator=(resolution_context &&) = delete;
-    ~resolution_context() = default;
+    resolution_context(resolution_context &&)                 = delete;
+    resolution_context &operator=(resolution_context &&)      = delete;
+    ~resolution_context()                                     = default;
 
     // Read-only, so concurrent loads on one shared const configuration space need no synchronization.
-    const schema_registry &schema() const { return m_schema; }
+    const schema_registry    &schema() const { return m_schema; }
     const tokenizer_registry &tokenizer() const { return m_tokenizer; }
     const converter_registry &converters() const { return m_converters; }
 
@@ -100,6 +100,7 @@ public:
         if(auto built = m_keyed.build(m_schema); !built)
             return unexpected(built.error());
         m_cli_ordinal.reset();
+        m_entry.reset();
         for(layered_handle *lh : ordered)
         {
             auto acquired = m_layers.acquire(*lh);
@@ -111,24 +112,27 @@ public:
             m_divert.reset();
             for(const keyspace_entry &entry : batch.entries)
                 if(auto folded = m_entry.fold_one(entry, *lh); !folded)
-                    return unexpected(folded.error());
+                    return m_entry.verdict(std::move(folded));
             m_layers.end_layer(batch, *lh);
         }
-        return {};
+        return m_entry.verdict({});
     }
 
     expected<void, resolve_fold_error> merge_keyed_collections() { return m_merge.merge(); }
 
     expected<void, resolve_fold_error>
     slice(const std::optional<std::string> &selection = std::nullopt,
-          strain_scope_policy policy = strain_scope_policy::space_open_container_closed)
+          strain_scope_policy               policy    = strain_scope_policy::space_open_container_closed)
     {
         return m_slicing.slice(selection, policy);
     }
 
     expected<void, resolve_fold_error> apply_deferred_cli_overrides() { return m_cli_ordinal.apply(); }
 
-    expected<void, resolve_fold_error> resolve_references() { return m_references.resolve(); }
+    expected<void, resolve_fold_error> resolve_references(const std::optional<std::string> &selection = std::nullopt)
+    {
+        return m_entry.settle_keys(m_references.resolve(), selection);
+    }
 
     expected<void, resolve_fold_error> validate() { return m_gate.validate(); }
 
@@ -151,20 +155,20 @@ private:
     // config's snapshot constructor is private with this class as its only friend.
     config group_snapshot() const { return {owned_values(m_building), m_provenance}; }
 
-    const schema_registry           &m_schema;
-    const tokenizer_registry        &m_tokenizer;
-    const converter_registry        &m_converters;
-    const tree_tokenizer_registry   &m_tree_tokenizer;
+    const schema_registry         &m_schema;
+    const tokenizer_registry      &m_tokenizer;
+    const converter_registry      &m_converters;
+    const tree_tokenizer_registry &m_tree_tokenizer;
 
     // Both token passes charge this one count, so work moved from one to the
     // other buys no second allowance.
     substitution_budget m_budget;
 
-    keyspace m_building;
+    keyspace   m_building;
     provenance m_provenance;
     // Keyed by full indexed path.
     std::map<std::string, std::any> m_typed;
-    std::vector<retained_buffer> m_buffers;
+    std::vector<retained_buffer>    m_buffers;
     // Containers whose identity the slice satisfied structurally: the key field was consumed and
     // never appears as a leaf.
     std::vector<std::string> m_keyed_satisfied;
@@ -172,17 +176,17 @@ private:
     std::vector<ranked_disposition> m_dispositions;
     displaced_values                m_displaced;
 
-    layer_fold m_layers;
-    repeated_sweep m_sweep;
-    cli_ordinal m_cli_ordinal;
-    keyed_merge_state m_keyed;
-    typed_conversion m_conversion;
+    layer_fold             m_layers;
+    repeated_sweep         m_sweep;
+    cli_ordinal            m_cli_ordinal;
+    keyed_merge_state      m_keyed;
+    typed_conversion       m_conversion;
     keyed_collection_merge m_merge;
-    reference_resolution m_references;
-    schema_gate m_gate;
-    keyed_divert m_divert;
-    strain_slicing m_slicing;
-    fold_entry m_entry;
+    reference_resolution   m_references;
+    schema_gate            m_gate;
+    keyed_divert           m_divert;
+    strain_slicing         m_slicing;
+    fold_entry             m_entry;
 };
 
 }

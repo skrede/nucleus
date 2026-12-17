@@ -8,6 +8,9 @@ nucleus_add_test(registration_order_test)
 nucleus_add_test(unique_nesting_test LINK nucleus::runtime)
 nucleus_add_test(strain_unique_test LINK nucleus::runtime)
 nucleus_add_test(absent_anchor_test LINK nucleus::runtime)
+nucleus_add_test(key_value_load_test
+    SOURCES key_value_load_test.cpp key_reference_load_test.cpp
+    LINK nucleus::runtime nucleus::env nucleus::argv)
 nucleus_add_test(projection_test)
 nucleus_add_test(cli_bijection_test LINK nucleus::argv)
 nucleus_add_test(constraint_group_test LINK nucleus::runtime)

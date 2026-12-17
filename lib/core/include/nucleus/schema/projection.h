@@ -4,12 +4,14 @@
 #include "nucleus/schema/schema_defined_nodes.h"
 
 #include "nucleus/keyspace/canonical_path.h"
+#include "nucleus/keyspace/key_value_rule.h"
 
 #include <map>
 #include <set>
 #include <string>
 #include <cstddef>
 #include <utility>
+#include <optional>
 #include <string_view>
 
 namespace nucleus {
@@ -73,6 +75,13 @@ public:
                 { return key_of(container) != nullptr; },
                 [this](const std::string &node)
                 { return m_declared.contains_text(node); });
+    }
+
+    // Why `key` cannot name an instance of `container`; nullopt when it can.
+    std::optional<std::string> key_fault(std::string_view container, std::string_view key) const
+    {
+        return key_value_fault(container, key, [this](const std::string &node)
+                               { return m_declared.contains_text(node); });
     }
 
     // Declared nodes alone leave a projection empty: without a key or a repeated

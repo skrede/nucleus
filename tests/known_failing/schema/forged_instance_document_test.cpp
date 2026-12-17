@@ -1,6 +1,7 @@
 #include "known_failing/load_test_support.h"
 #include "known_failing/document_test_support.h"
 
+#include "nucleus/error.h"
 #include "nucleus/config_space.h"
 
 #include "nucleus/schema/anchor.h"
@@ -28,12 +29,13 @@ std::string verdict_on(const std::string &key, const std::string &field)
     const load_result  result = load_document(space, "<cluster><server name=\"web\"><port>80</port></server>" + other + "</cluster>", {.selection = "web"});
     if(result)
         return outcome(result);
-    return result.error().message.find("'" + key + "'") != std::string::npos ? "refused, naming the key value" : result.error().message;
+    const bool named = result.error().code == errc::schema_violation && result.error().message.find("'" + key + "'") != std::string::npos;
+    return named ? "refused, naming the key value" : result.error().message;
 }
 
 }
 
-TEST_CASE("a key value that holds a separator cannot write into another instance", "[known_failing][schema][!shouldfail]")
+TEST_CASE("a key value that holds a separator cannot write into another instance", "[schema]")
 {
     REQUIRE(verdict_on("web/sub", "<label>forged</label>") == "refused, naming the key value");
 }

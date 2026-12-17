@@ -6,6 +6,7 @@
 #include "nucleus/resolve/keyed_divert.h"
 #include "nucleus/resolve/resolve_types.h"
 #include "nucleus/resolve/repeated_sweep.h"
+#include "nucleus/resolve/entry_admission.h"
 #include "nucleus/resolve/displaced_values.h"
 #include "nucleus/resolve/repeated_placement.h"
 
@@ -29,6 +30,7 @@
 
 #include <string>
 #include <utility>
+#include <optional>
 
 namespace nucleus {
 
@@ -52,8 +54,11 @@ public:
             , m_budget(budget)
             , m_displaced(displaced)
             , m_placement(layers, sweep, schema)
+            , m_admission(schema)
     {
     }
+
+    void reset() { m_admission.reset(); }
 
     expected<void, resolve_fold_error>
     fold_one(const keyspace_entry &entry, const layered_handle &layer)
@@ -64,6 +69,8 @@ public:
         auto parsed = parse_path(entry, layer);
         if(!parsed)
             return unexpected(parsed.error());
+        if(!m_admission.admits_key_value(parsed.value(), entry.value.text(), expanded.value()))
+            return {};
         auto claimed = intercept(parsed.value(), entry, expanded.value(), layer);
         if(!claimed)
             return unexpected(claimed.error());
@@ -72,30 +79,36 @@ public:
         return {};
     }
 
+    expected<void, resolve_fold_error> verdict(expected<void, resolve_fold_error> folded) const { return m_admission.verdict(std::move(folded)); }
+
+    expected<void, resolve_fold_error> settle_keys(expected<void, resolve_fold_error> resolved, const std::optional<std::string> &selection)
+    {
+        return m_admission.settle_keys(std::move(resolved), m_building, selection);
+    }
+
 private:
-    cli_ordinal                     &m_cli;
-    layer_fold                      &m_layers;
-    keyspace                        &m_building;
-    keyed_divert                    &m_divert;
-    provenance                      &m_provenance;
-    const tokenizer_registry        &m_tokenizer;
-    const tree_tokenizer_registry   &m_tree_tokenizer;
-    substitution_budget             &m_budget;
-    displaced_values                &m_displaced;
-    repeated_placement               m_placement;
+    cli_ordinal                   &m_cli;
+    layer_fold                    &m_layers;
+    keyspace                      &m_building;
+    keyed_divert                  &m_divert;
+    provenance                    &m_provenance;
+    const tokenizer_registry      &m_tokenizer;
+    const tree_tokenizer_registry &m_tree_tokenizer;
+    substitution_budget           &m_budget;
+    displaced_values              &m_displaced;
+    repeated_placement             m_placement;
+    entry_admission                m_admission;
 
     expected<std::string, resolve_fold_error>
     expand(const keyspace_entry &entry, const layered_handle &layer)
     {
         token_result expanded = layer.origin_file
-            ? resolve_tokens(entry.value.text(), m_tokenizer, *layer.origin_file,
-                             m_budget, &m_tree_tokenizer)
-            : resolve_tokens(entry.value.text(), m_tokenizer, m_budget,
-                             &m_tree_tokenizer);
+                ? resolve_tokens(entry.value.text(), m_tokenizer, *layer.origin_file,
+                                 m_budget, &m_tree_tokenizer)
+                : resolve_tokens(entry.value.text(), m_tokenizer, m_budget,
+                                 &m_tree_tokenizer);
         if(!expanded)
-            return unexpected(error{errc::unresolved_token, nucleus::format(
-                "source '{}': token resolution failed for key '{}': {}",
-                layer.label, entry.path, expanded.error().message)});
+            return unexpected(error{errc::unresolved_token, nucleus::format("source '{}': token resolution failed for key '{}': {}", layer.label, entry.path, expanded.error().message)});
         return std::move(expanded).value();
     }
 
@@ -104,9 +117,7 @@ private:
     {
         auto parsed = key_path::parse(entry.path);
         if(!parsed)
-            return unexpected(error{errc::malformed_source, nucleus::format(
-                "source '{}': malformed key path '{}': {}",
-                layer.label, entry.path, parsed.error())});
+            return unexpected(error{errc::malformed_source, nucleus::format("source '{}': malformed key path '{}': {}", layer.label, entry.path, parsed.error())});
         return std::move(parsed).value();
     }
 
@@ -116,7 +127,7 @@ private:
               const layered_handle &layer)
     {
         auto deferred =
-            m_cli.defer(path, m_layers.repeated_containers(), entry, text, layer);
+                m_cli.defer(path, m_layers.repeated_containers(), entry, text, layer);
         if(!deferred || deferred.value())
             return deferred;
         auto diverted = m_divert.divert(path, entry, text, layer);
@@ -130,8 +141,7 @@ private:
     {
         m_displaced.record(path, m_building, m_provenance, path.str(), layer);
         m_building.set(path, value::owned(std::move(text)));
-        m_provenance.record(entry.path, origin{layer.rank, layer.label, layer.owner,
-                                               layer.inheritance_layer});
+        m_provenance.record(entry.path, origin{layer.rank, layer.label, layer.owner, layer.inheritance_layer});
     }
 };
 

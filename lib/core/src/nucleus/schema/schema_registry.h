@@ -29,6 +29,7 @@
 #include <cstddef>
 #include <utility>
 #include <variant>
+#include <optional>
 #include <string_view>
 
 namespace nucleus {
@@ -128,6 +129,8 @@ public:
     canonical_path canonical(std::string_view path) const { return canonical_in(path, m_elements, m_defined); }
 
     std::string canonical_text(const key_path &path) const { return canonical(path.str()).declared; }
+
+    std::optional<std::string> key_fault(std::string_view container, std::string_view key) const { return key_fault_in(container, key, m_defined); }
 
     bool keyed_instance_path(const key_path &container, const key_path &path) const
     {

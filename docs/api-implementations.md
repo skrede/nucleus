@@ -81,6 +81,11 @@ How it realizes the seams:
   collapsing repeated siblings last-wins. The projection carries the declared nodes
   too, which is how the walk tells a declared child of an anonymous instance from a
   key segment.
+- **Primary keys.** The reader refuses a key that cannot name an instance before it
+  emits an entry: one that holds a `/`, equals a declared child or is shaped like an
+  ordinal is an `errc::schema_violation`, an empty one an `errc::malformed_source`. It
+  reads the key as written, because that text becomes the path segment, so a `/` inside a
+  token counts too: `name="${rel:auth/user}"` is refused, `name="${rel:port}"` is not.
 - **Inheritance.** It is the only shipped source that participates in
   inheritance chains, via two grammar attributes:
   - `inherit=` on the **document root** populates `inheritance()`:
