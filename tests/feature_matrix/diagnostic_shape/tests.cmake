@@ -1,0 +1,2 @@
+nucleus_add_matrix_test(feature_matrix_diagnostic_shape_test
+    SOURCES diagnostic_shape_test.cpp)
