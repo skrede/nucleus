@@ -132,7 +132,7 @@ TEST_CASE("a maximum and a validator look at a present container only", "[schema
 
     int32_t                calls = 0;
     const constraint_group group = validate_group("credentials", anchor::keyspace("server/auth"), [&calls](const config_node &) -> expected<void, std::string>
-                                                  { ++calls; return unexpected(std::string("no")); });
+                                                  { ++calls; return nucleus::unexpected(std::string("no")); });
     const config_space     space = space_with(shape::plain, group);
     CHECK(outcome(load_values(space, {{"server/host", "h"}})) == "loaded server/host=h");
     CHECK(calls == 0);
