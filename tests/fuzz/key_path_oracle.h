@@ -1,6 +1,8 @@
 #ifndef HPP_GUARD_NUCLEUS_TESTS_FUZZ_KEY_PATH_ORACLE_H
 #define HPP_GUARD_NUCLEUS_TESTS_FUZZ_KEY_PATH_ORACLE_H
 
+#include "nucleus/expected.h"
+
 #include "nucleus/keyspace/key_path.h"
 
 #include <string>

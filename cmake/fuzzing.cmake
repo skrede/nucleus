@@ -1,7 +1,7 @@
 option(NUCLEUS_BUILD_FUZZERS "Build the libFuzzer targets and instrument the whole tree (upstream Clang on Linux)" OFF)
 
 # Takes every input as an argument, so a script can check the refusals for compilers the host does not have.
-function(nucleus_fuzzing_refusal out compiler_id system sanitizer)
+function(nucleus_fuzzing_refusal out compiler_id system sanitizer tests)
     set(reason "")
     if(NOT compiler_id STREQUAL "Clang")
         set(reason "the targets need upstream Clang and its libFuzzer runtime, and the compiler is ${compiler_id}")
@@ -9,6 +9,8 @@ function(nucleus_fuzzing_refusal out compiler_id system sanitizer)
         set(reason "the targets are supported on Linux only, and the system is ${system}")
     elseif(sanitizer)
         set(reason "the option already turns on AddressSanitizer and UBSan, so NUCLEUS_BUILD_SANITIZER cannot be combined with it")
+    elseif(NOT tests)
+        set(reason "the targets are registered with the tests, so NUCLEUS_BUILD_TESTS must be on")
     endif()
     if(reason)
         set(reason "NUCLEUS_BUILD_FUZZERS is refused: ${reason}")
@@ -27,7 +29,7 @@ endfunction()
 
 if(NUCLEUS_BUILD_FUZZERS)
     nucleus_fuzzing_refusal(nucleus_fuzzing_reason
-        "${CMAKE_CXX_COMPILER_ID}" "${CMAKE_SYSTEM_NAME}" "${NUCLEUS_BUILD_SANITIZER}")
+        "${CMAKE_CXX_COMPILER_ID}" "${CMAKE_SYSTEM_NAME}" "${NUCLEUS_BUILD_SANITIZER}" "${NUCLEUS_BUILD_TESTS}")
     if(nucleus_fuzzing_reason)
         message(FATAL_ERROR "${nucleus_fuzzing_reason}")
     endif()

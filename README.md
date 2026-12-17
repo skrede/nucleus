@@ -161,7 +161,7 @@ by default), and `NUCLEUS_SANITIZER` (the sanitizer flavor &mdash; `address`,
 `thread`, or `undefined` &mdash; for `NUCLEUS_BUILD_SANITIZER` builds).
 `NUCLEUS_BUILD_FUZZERS`, together with `NUCLEUS_BUILD_TESTS`, builds the libFuzzer
 targets with AddressSanitizer and UBSan; it needs upstream Clang on Linux, and
-configure refuses anything else. `NUCLEUS_WERROR`
+configure refuses anything else, including the option without the tests. `NUCLEUS_WERROR`
 treats warnings as errors on first-party targets; it defaults on only when nucleus
 is the top-level project, so a `FetchContent`/`add_subdirectory` consumer never
 inherits `-Werror` from a vendored nucleus. It also defaults off on a compiler newer
