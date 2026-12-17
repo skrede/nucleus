@@ -34,12 +34,14 @@ nucleus_add_known_failing_process(fallback_scan_is_linear
 nucleus_add_small_twin(fallback_scan_small_input fallback_scan_process 1000 "unresolved_token")
 
 # Both inputs stay below the substitution budget, so only a limit on bytes can refuse them.
-nucleus_add_symptom_child(reference_amplification_process reference_amplification.cpp capped_allocation.cpp)
+nucleus_add_symptom_child(reference_amplification_process
+    reference_amplification.cpp capped_allocation.cpp ../replaced_allocation.cpp)
 nucleus_add_known_failing_process(reference_amplification_is_refused
     CHILD reference_amplification_process ARGUMENT 9999 SYMPTOM ceiling DEADLINE 60)
 nucleus_add_small_twin(reference_amplification_small_input reference_amplification_process 100 "loaded 10000000 bytes")
 
-nucleus_add_symptom_child(tokenizer_amplification_process tokenizer_amplification.cpp capped_allocation.cpp)
+nucleus_add_symptom_child(tokenizer_amplification_process
+    tokenizer_amplification.cpp capped_allocation.cpp ../replaced_allocation.cpp)
 nucleus_add_known_failing_process(tokenizer_amplification_is_refused
     CHILD tokenizer_amplification_process ARGUMENT 12 SYMPTOM ceiling DEADLINE 60)
 nucleus_add_small_twin(tokenizer_amplification_small_input tokenizer_amplification_process 3 "loaded 1500000 bytes")
