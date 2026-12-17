@@ -27,7 +27,7 @@ config_space keyed_server_space()
 
 }
 
-TEST_CASE("the query context canonicalizes a path as the schema does", "[known_failing][schema][!shouldfail]")
+TEST_CASE("the query context canonicalizes a path as the schema does", "[schema]")
 {
     REQUIRE(keyed_server_space().query_context().canonicalize("cluster/server/meta") == "cluster/server/meta");
 }

@@ -11,7 +11,8 @@
 
 namespace nucleus::feature_matrix {
 
-// An undeclared segment directly beneath the key is dropped, and what follows it lands on the declared path.
+// An undeclared segment directly beneath the key outlives the key, and the gate then reads it as the key of a declared
+// path. The content loads beneath that segment.
 inline constexpr mechanism strain_key_hides_an_undeclared_segment{
         strained, outcome::violated, reason_fragments{"only directly beneath the strain key:"}};
 

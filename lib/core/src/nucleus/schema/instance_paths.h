@@ -5,6 +5,7 @@
 #include "nucleus/schema/schema_registry.h"
 
 #include "nucleus/keyspace/key_path.h"
+#include "nucleus/keyspace/canonical_path.h"
 
 #include <set>
 #include <span>
@@ -16,7 +17,7 @@ namespace nucleus {
 
 inline std::string join_segment(const std::string &a, const std::string &b)
 {
-    return a.empty() ? b : a + key_path::separator + b;
+    return extended_path(a, b);
 }
 
 // Declared paths of every repeated element, leaves and containers alike.
@@ -36,14 +37,13 @@ inline std::set<std::string> repeated_declared_paths(const schema_registry &sche
 // Matching leaves as well as containers is what stops a repeated leaf nested in a
 // repeated container from widening its scope to the container enclosing it.
 inline std::string repeated_scope_of(const std::set<std::string> &repeated_declared,
-                                     const std::string &canonical)
+                                     const std::string           &canonical)
 {
     std::string scope;
     for(const std::string &declared : repeated_declared)
     {
         const std::string terminated = declared + key_path::separator;
-        if((canonical == declared || canonical.starts_with(terminated))
-           && declared.size() > scope.size())
+        if((canonical == declared || canonical.starts_with(terminated)) && declared.size() > scope.size())
             scope = declared;
     }
     return scope;
@@ -60,7 +60,7 @@ inline std::string instance_prefix(const schema_registry &schema, const key_path
     std::string prefix;
     for(const std::string &segment : actual.segments())
     {
-        prefix = join_segment(prefix, segment);
+        prefix            = join_segment(prefix, segment);
         const auto parsed = key_path::parse(prefix);
         if(parsed && schema.canonical_text(parsed.value()) == declared_scope)
             return prefix;
@@ -125,9 +125,7 @@ inline bool names_member_instance(const std::string &key,
 {
     if(key == member_path)
         return true;
-    if(key.size() < member_path.size() + 3
-       || !key.starts_with(member_path)
-       || key[member_path.size()] != '[' || key.back() != ']')
+    if(key.size() < member_path.size() + 3 || !key.starts_with(member_path) || key[member_path.size()] != '[' || key.back() != ']')
         return false;
     for(std::size_t i = member_path.size() + 1; i + 1 < key.size(); ++i)
         if(key[i] < '0' || key[i] > '9')

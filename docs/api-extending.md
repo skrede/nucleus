@@ -108,6 +108,13 @@ concept inheriting_source =
   (`"nucleus/schema/projection.h"`: container path → primary-key field name) just
   before `pull()`, so the source can emit one sub-tree per named instance
   instead of collapsing repeated siblings last-wins. Flat sources ignore it.
+  `schema_projection::canonical(path)` answers where a path the source is about to
+  emit belongs in the schema: `declared` is the path without ordinals and without
+  the key segment, `unified` drops the key segment alone, `key` is that segment,
+  and `ends_in_key` says that the path stops at it. Look a path up in the
+  projection by its `declared` form. `set_key` and `set_repeated_container` declare
+  the paths they name, so a projection built by hand canonicalizes too; hand any
+  other declared path to its constructor, or it is read as a key.
 - `inheritance() const` — called by the chain walker after `pull()` completes;
   returns the source's [`inherit_declaration`](#inheritance).
 

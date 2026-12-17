@@ -1,6 +1,10 @@
 #ifndef HPP_GUARD_NUCLEUS_SCHEMA_PROJECTION_H
 #define HPP_GUARD_NUCLEUS_SCHEMA_PROJECTION_H
 
+#include "nucleus/schema/schema_defined_nodes.h"
+
+#include "nucleus/keyspace/canonical_path.h"
+
 #include <map>
 #include <set>
 #include <string>
@@ -12,20 +16,32 @@ namespace nucleus {
 
 // A schema-derived view the load fold hands a source (via apply_projection) just
 // before pulling, so a document source can distinguish container instances instead
-// of collapsing repeated siblings last-wins. It carries one fact per container path:
-// the name of its PRIMARY KEY field, so a source emits cluster/server/<name>/... per
+// of collapsing repeated siblings last-wins. Beside the declared nodes it carries one
+// fact per container path: the name of its PRIMARY KEY field, so a source emits cluster/server/<name>/... per
 // instance rather than overwriting one cluster/server/.... Domain-neutral: only
 // keyspace paths and declared field names; an empty projection leaves the default
 // structural walk unchanged.
 class schema_projection
 {
 public:
+    schema_projection() = default;
+
+    explicit schema_projection(schema_defined_nodes declared)
+            : m_declared(std::move(declared))
+    {
+    }
+
     // Declares that the container at `container_path` is keyed by the field named
     // `key_field`. The first declaration for a container wins; a container has at
-    // most one primary key (the schema enforces this at attach).
-    void set_key(std::string container_path, std::string key_field)
+    // most one primary key (the schema enforces this at attach). Both paths count as
+    // declared from then on.
+    void set_key(std::string container_path, const std::string &key_field)
     {
-        m_keys.emplace(std::move(container_path), std::move(key_field));
+        if(!m_keys.emplace(container_path, key_field).second)
+            return;
+        m_declared.insert(extended_path(container_path, key_field));
+        if(!container_path.empty())
+            m_declared.insert(std::move(container_path));
     }
 
     // The primary-key field name for a container path, or nullptr when the
@@ -37,9 +53,10 @@ public:
     }
 
     // Marks a container path as repeated; a source's walk assigns ordinals to
-    // sibling elements at this path.
+    // sibling elements at this path. The path counts as declared from then on.
     void set_repeated_container(std::string container_path)
     {
+        m_declared.insert(container_path);
         m_repeated_containers.insert(std::move(container_path));
     }
 
@@ -49,12 +66,25 @@ public:
         return m_repeated_containers.contains(std::string(container_path));
     }
 
+    canonical_path canonical(std::string_view path) const
+    {
+        return canonical_path_of(
+                path, [this](const std::string &container)
+                { return key_of(container) != nullptr; },
+                [this](const std::string &node)
+                { return m_declared.contains_text(node); });
+    }
+
+    // Declared nodes alone leave a projection empty: without a key or a repeated
+    // container there is nothing for a source to tell apart.
     bool empty() const { return m_keys.empty() && m_repeated_containers.empty(); }
+
     std::size_t size() const { return m_keys.size(); }
 
 private:
+    schema_defined_nodes               m_declared;
     std::map<std::string, std::string> m_keys;
-    std::set<std::string> m_repeated_containers;
+    std::set<std::string>              m_repeated_containers;
 };
 
 }

@@ -76,9 +76,11 @@ How it realizes the seams:
   model to copy for any arena-backed parser.
 - **Capabilities:** `{ nesting, duplicate_keys, comments, ordering }`. Not
   `typed_scalars` — XML text is untyped until a schema interprets it.
-- **Projection.** `apply_projection` retains the schema's keyed-container map so
-  the walk renders one instance per primary-key value instead of collapsing
-  repeated siblings last-wins.
+- **Projection.** `apply_projection` retains the schema's keyed and repeated
+  containers so the walk renders one instance per primary-key value instead of
+  collapsing repeated siblings last-wins. The projection carries the declared nodes
+  too, which is how the walk tells a declared child of an anonymous instance from a
+  key segment.
 - **Inheritance.** It is the only shipped source that participates in
   inheritance chains, via two grammar attributes:
   - `inherit=` on the **document root** populates `inheritance()`:

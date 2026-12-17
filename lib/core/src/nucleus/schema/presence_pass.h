@@ -8,6 +8,7 @@
 #include "nucleus/format.h"
 
 #include "nucleus/keyspace/key_path.h"
+#include "nucleus/keyspace/canonical_path.h"
 
 #include <string>
 #include <vector>
@@ -21,15 +22,14 @@ public:
     // The schema is the authority over what may exist. An indexed path
     // (cluster/node[0]/port) is validated against its canonical form
     // (cluster/node/port) so repeated-container instances pass the gate.
-    static void check_unknown_paths(const validation_input &in,
+    static void check_unknown_paths(const validation_input        &in,
                                     std::vector<schema_violation> &out)
     {
         for(const key_path &path : in.paths)
         {
-            const std::string canonical = in.schema.canonical_text(path);
-            if(!in.schema.recognizes_text(canonical))
-                out.push_back(schema_violation{path.str(), nucleus::format(
-                    "path '{}' is not declared by the schema", path.str())});
+            const canonical_path at = in.schema.canonical(path.str());
+            if(at.ends_in_key || !in.schema.recognizes_text(at.declared))
+                out.push_back(schema_violation{path.str(), nucleus::format("path '{}' is not declared by the schema", path.str())});
         }
     }
 
@@ -42,16 +42,15 @@ public:
     static void
     check_required(const validation_input &in, const schema_element &el,
                    const std::vector<std::string> &keyed_satisfied,
-                   std::vector<schema_violation> &out)
+                   std::vector<schema_violation>  &out)
     {
         if(!el.required)
             return;
         const std::string container = el.container().str();
-        if(el.identity && std::ranges::find(keyed_satisfied, container)
-                              != keyed_satisfied.end())
+        if(el.identity && std::ranges::find(keyed_satisfied, container) != keyed_satisfied.end())
             return;
         const std::string declared = el.declared_path().str();
-        const std::string scope = repeated_scope_of(in.repeated_declared, container);
+        const std::string scope    = repeated_scope_of(in.repeated_declared, container);
         if(scope.empty())
         {
             if(!present_at(in, declared))
@@ -94,9 +93,10 @@ private:
         const std::string relative = declared.substr(scope.size() + 1);
         for(const std::string &instance : instances_of(in.schema, in.keys, *scope_path))
         {
-            const std::string member = join_segment(instance, relative);
-            const bool carried = std::ranges::any_of(in.keys,
-                [&](const std::string &key) { return names_member_instance(key, member); });
+            const std::string member  = join_segment(instance, relative);
+            const bool        carried = std::ranges::any_of(in.keys,
+                                                            [&](const std::string &key)
+                                                            { return names_member_instance(key, member); });
             if(!carried)
                 out.push_back(missing(member));
         }

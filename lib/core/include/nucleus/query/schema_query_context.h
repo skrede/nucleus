@@ -6,9 +6,8 @@
 #include "nucleus/identity.h"
 
 #include "nucleus/schema/schema.h"
+#include "nucleus/schema/projection.h"
 #include "nucleus/schema/identity_group.h"
-
-#include "nucleus/keyspace/key_path.h"
 
 #include <map>
 #include <set>
@@ -30,10 +29,12 @@ public:
     // Constructed by config_space::query_context() — the sole caller with access
     // to the claim ledger. Elements span is borrowed only for construction;
     // owner_by_canonical_path is moved in.
-    schema_query_context(std::span<const schema_element> elements,
+    schema_query_context(std::span<const schema_element>                 elements,
                          std::map<std::string, owner_token, std::less<>> owner_by_canonical_path,
-                         std::span<const identity_group_spec> identity_groups = {})
-        : m_owners(std::move(owner_by_canonical_path))
+                         schema_projection                               projection,
+                         std::span<const identity_group_spec>            identity_groups = {})
+            : m_projection(std::move(projection))
+            , m_owners(std::move(owner_by_canonical_path))
     {
         for(const identity_group_spec &g : identity_groups)
             m_namespaces.emplace(g.name, g);
@@ -50,15 +51,12 @@ public:
 
             if(el.identity)
             {
-                m_roles[dp]     = node_role::primary_key;
-                m_pkey_field    = el.name;
+                m_roles[dp]      = node_role::primary_key;
+                m_pkey_field     = el.name;
                 m_pkey_container = cp;
-                m_keyed_containers.insert(cp);
             }
             else if(el.repeated)
             {
-                // Classify as repeated_container or leaf depending on whether
-                // any other element is anchored under this path.
                 bool has_children = false;
                 for(const schema_element &other : elements)
                 {
@@ -129,70 +127,18 @@ public:
     // The container path that holds the primary key (e.g. "cluster/server").
     std::string_view primary_key_container() const { return m_pkey_container; }
 
-    // Canonicalizes a resolved concrete path by stripping ordinal suffixes ([N])
-    // and transient pkey-value segments, replicating schema_registry::canonical_text()
-    // using the keyed-containers set built at construction.
-    std::string canonicalize(std::string_view resolved_path) const
-    {
-        std::string canonical;
-        std::string_view remaining = resolved_path;
-
-        while(!remaining.empty())
-        {
-            auto sep = remaining.find(key_path::separator);
-            std::string_view const segment = (sep == std::string_view::npos)
-                ? remaining
-                : remaining.substr(0, sep);
-
-            // Strip ordinal suffix from bracket-indexed segments.
-            std::string base_seg;
-            if(key_path::is_indexed_segment(segment))
-            {
-                base_seg = std::string(key_path::base_name(segment));
-                std::string candidate = canonical;
-                if(!candidate.empty())
-                    candidate += key_path::separator;
-                candidate += base_seg;
-                canonical = std::move(candidate);
-            }
-            else
-            {
-                // If parent is a keyed container and this segment is not a
-                // declared node, it is a transient pkey-value segment — skip it.
-                std::string extended = canonical;
-                if(!extended.empty())
-                    extended += key_path::separator;
-                extended += std::string(segment);
-
-                bool const parent_is_keyed = m_keyed_containers.contains(canonical);
-                bool const is_declared = m_roles.contains(extended);
-                if(parent_is_keyed && !is_declared)
-                {
-                    // Transient key-value segment: skip without advancing canonical.
-                }
-                else
-                {
-                    canonical = std::move(extended);
-                }
-            }
-
-            if(sep == std::string_view::npos)
-                break;
-            remaining = remaining.substr(sep + 1);
-        }
-        return canonical;
-    }
+    std::string canonicalize(std::string_view resolved_path) const { return m_projection.canonical(resolved_path).declared; }
 
 private:
-    std::map<std::string, node_role, std::less<>> m_roles;
+    schema_projection                               m_projection;
+    std::map<std::string, node_role, std::less<>>   m_roles;
     std::map<std::string, owner_token, std::less<>> m_owners;
-    std::set<std::string> m_repeated_containers;
-    std::set<std::string> m_keyed_containers;
+    std::set<std::string>                           m_repeated_containers;
     // Identity namespaces by name, and keyref canonical declared path -> namespace name.
     std::map<std::string, identity_group_spec, std::less<>> m_namespaces;
-    std::map<std::string, std::string, std::less<>> m_keyref_into;
-    std::string m_pkey_field;
-    std::string m_pkey_container;
+    std::map<std::string, std::string, std::less<>>         m_keyref_into;
+    std::string                                             m_pkey_field;
+    std::string                                             m_pkey_container;
 };
 
 }

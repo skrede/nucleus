@@ -37,8 +37,6 @@ inline constexpr mechanism argv_restates_the_strain_name{
 
 inline constexpr std::array round_trip_mechanisms{
         identity_group_at_the_root,
-        anonymous_server_loses_the_ordinals_of_a_container,
-        anonymous_server_loses_the_ordinals_of_a_hop,
         keyed_merge_drops_the_ordinals_of_a_leaf,
         flat_grouping_splits_a_repeated_leaf,
         xml_refuses_a_leaf_stored_without_ordinals,

@@ -57,6 +57,7 @@
 #include "nucleus/keyspace/key_path.h"
 #include "nucleus/keyspace/keyspace.h"
 #include "nucleus/keyspace/provenance.h"
+#include "nucleus/keyspace/canonical_path.h"
 #include "nucleus/keyspace/ordinal_sort_key.h"
 
 #include "nucleus/query/query.h"
@@ -70,6 +71,7 @@
 #include "nucleus/schema/projection.h"
 #include "nucleus/schema/identity_group.h"
 #include "nucleus/schema/constraint_group.h"
+#include "nucleus/schema/schema_defined_nodes.h"
 #include "nucleus/schema/capability_requirements.h"
 
 #include "nucleus/tokenizer/tokenizer.h"

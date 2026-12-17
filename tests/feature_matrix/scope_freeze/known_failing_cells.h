@@ -18,8 +18,6 @@ inline constexpr mechanism ignored_strain_scope_admits_routes{
 
 inline constexpr std::array scope_freeze_mechanisms{
         identity_group_at_the_root,
-        anonymous_server_loses_the_ordinals_of_a_container,
-        anonymous_server_loses_the_ordinals_of_a_hop,
         keyed_merge_drops_the_ordinals_of_a_leaf,
         flat_grouping_splits_a_repeated_leaf,
         ignored_strain_scope_admits_routes};

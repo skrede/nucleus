@@ -22,13 +22,11 @@
 #include "nucleus/schema/cli_flag.h"
 #include "nucleus/schema/projection.h"
 #include "nucleus/schema/identity_group.h"
-#include "nucleus/schema/schema_enforcer.h"
 #include "nucleus/schema/schema_registry.h"
 #include "nucleus/schema/constraint_group.h"
 #include "nucleus/schema/converter_registry.h"
 #include "nucleus/schema/capability_requirements.h"
 
-#include "nucleus/diagnostics/key_suggester.h"
 #include "nucleus/diagnostics/conflict_report.h"
 
 #include "nucleus/tokenizer/builtin_tokenizers.h"
@@ -83,7 +81,7 @@ struct space_core
     registration_result review(registration_kind kind, const owner_token &owner) const
     {
         registration_request const request{kind, owner};
-        policy_verdict const verdict = m_policy->review(request);
+        policy_verdict const       verdict = m_policy->review(request);
         if(!verdict.accepted())
             return unexpected(error{errc::rejected_registration, verdict.reason()});
         return registration_ok();
@@ -96,7 +94,7 @@ struct space_core
     {
         std::vector<claimant> &claims = m_claims[key_path];
         claims.push_back(claimant{
-            nucleus::format("{} registration of '{}'", to_string(kind), key_path), owner});
+                nucleus::format("{} registration of '{}'", to_string(kind), key_path), owner});
         if(claims.size() < 2)
             return;
 
@@ -115,17 +113,17 @@ struct space_core
         return out;
     }
 
-    std::string name;
-    schema_registry schema;
-    tokenizer_registry tokenizer;
-    tree_tokenizer_registry tree_tokenizer;
-    converter_registry converters;
+    std::string                          name;
+    schema_registry                      schema;
+    tokenizer_registry                   tokenizer;
+    tree_tokenizer_registry              tree_tokenizer;
+    converter_registry                   converters;
     std::shared_ptr<registration_policy> m_policy = std::make_shared<registration_policy>();
 
     // Per-path claim ledger and the conflict reports it produces. Keyed by claimed
     // key path so a third claim extends the same report. Surfaced, never adjudicated.
     std::map<std::string, std::vector<claimant>> m_claims;
-    std::map<std::string, conflict_report> m_conflicts;
+    std::map<std::string, conflict_report>       m_conflicts;
 };
 
 class config_space_builder::impl : public space_core
@@ -141,24 +139,31 @@ public:
         {
             naming.emplace("the space name");
             naming->add(claimant{
-                nucleus::format("build() sealed the space as '{}'", escaped_text(name)),
-                owner_token{}});
+                    nucleus::format("build() sealed the space as '{}'", escaped_text(name)),
+                    owner_token{}});
         }
         naming->add(claimant{
-            nucleus::format("name('{}') refused: the builder is already sealed",
-                escaped_text(space_name)),
-            owner_token{}});
+                nucleus::format("name('{}') refused: the builder is already sealed",
+                                escaped_text(space_name)),
+                owner_token{}});
     }
 
-    bool built = false;
+    bool                           built = false;
     std::optional<conflict_report> naming;
 };
 
 class config_space::impl : public space_core
 {
 public:
-    explicit impl(bool is_moved_from) : moved_from(is_moved_from) {}
-    explicit impl(const space_core &state) : space_core(state), moved_from(false) {}
+    explicit impl(bool is_moved_from)
+            : moved_from(is_moved_from)
+    {
+    }
+    explicit impl(const space_core &state)
+            : space_core(state)
+            , moved_from(false)
+    {
+    }
 
     bool moved_from;
 };
@@ -175,10 +180,7 @@ namespace {
 // A collision is a loud build-time error — the schema author renames the element.
 inline bool is_reserved_tree_tokenizer_name(std::string_view name)
 {
-    return name == "env"  || name == "string"
-        || name == "abs"  || name == "rel"
-        || name == "scope"|| name == "file"
-        || name == "dir"  || name == "self";
+    return name == "env" || name == "string" || name == "abs" || name == "rel" || name == "scope" || name == "file" || name == "dir" || name == "self";
 }
 
 // A malformed anchor path (from anchor::keyspace(string)) never attaches: reject it
@@ -198,8 +200,7 @@ registration_result reject_if_built(const State *state, std::string_view what)
     if(!state)
         return unexpected(error{errc::sealed_builder, nucleus::format("{} is not allowed: the builder was moved from", what)});
     if(state->built)
-        return unexpected(error{errc::sealed_builder, nucleus::format(
-            "{} is not allowed: the builder has already been built", what)});
+        return unexpected(error{errc::sealed_builder, nucleus::format("{} is not allowed: the builder has already been built", what)});
     return registration_ok();
 }
 
@@ -219,8 +220,8 @@ registration_result expand_document_chain(const space_core &state, const load_op
     if(auto usable = reject_missing_document_factory(options); !usable)
         return usable;
     const schema_projection projection = state.schema.projection();
-    auto expanded = chain_walker::expand(options.document_paths, options.make_document,
-                                         projection, options.inherit);
+    auto                    expanded   = chain_walker::expand(options.document_paths, options.make_document,
+                                                              projection, options.inherit);
     if(!expanded)
         return unexpected(std::move(expanded).error());
     entries = std::move(expanded).value();
@@ -230,9 +231,9 @@ registration_result expand_document_chain(const space_core &state, const load_op
 // The inheritance chain takes the lowest ranks, base first, and every source_stack handle ranks above all of it.
 // The slice step keys its re-open rules on the chain index. The caller owns `entries`, which must outlive the fold.
 expected<std::vector<resolution_context::layered_handle>, error>
-assemble_handles(const space_core &state,
-                 source_stack &stack,
-                 const load_options &options,
+assemble_handles(const space_core                       &state,
+                 source_stack                           &stack,
+                 const load_options                     &options,
                  std::vector<chain_walker::chain_entry> &entries)
 {
     if(auto expanded = expand_document_chain(state, options, entries); !expanded)
@@ -244,17 +245,12 @@ assemble_handles(const space_core &state,
     handles.reserve(entries.size() + layers.size());
 
     for(std::size_t i = 0; i < entries.size(); ++i)
-        handles.push_back({&entries[i].src, i,
-                           nucleus::format("path:{}", entries[i].path), {}, i,
-                           std::filesystem::path(entries[i].path),
-                           &entries[i].cached_batch});
+        handles.push_back({&entries[i].src, i, nucleus::format("path:{}", entries[i].path), {}, i, std::filesystem::path(entries[i].path), &entries[i].cached_batch});
 
     // The label keeps the bare stack index, so provenance reads stack[N].
     const std::size_t base_offset = entries.size();
     for(std::size_t i = 0; i < layers.size(); ++i)
-        handles.push_back({&layers[i], base_offset + i,
-                           nucleus::format("stack[{}]", i), {}, std::nullopt,
-                           std::nullopt, nullptr});
+        handles.push_back({&layers[i], base_offset + i, nucleus::format("stack[{}]", i), {}, std::nullopt, std::nullopt, nullptr});
 
     return handles;
 }
@@ -262,9 +258,9 @@ assemble_handles(const space_core &state,
 // Gate for the handle-based fold path. Reads capabilities from each
 // layered_handle without pulling; consistent with the gate for the pointer-based path.
 gate_result gate_assembled_handles(
-    const schema_registry &schema,
-    std::span<resolution_context::layered_handle> layers,
-    log_sink &log)
+        const schema_registry                        &schema,
+        std::span<resolution_context::layered_handle> layers,
+        log_sink                                     &log)
 {
     std::vector<std::pair<std::string, capability_descriptor>> descriptors;
     descriptors.reserve(layers.size());
@@ -275,10 +271,8 @@ gate_result gate_assembled_handles(
 
 }
 
-// --- config_space_builder -------------------------------------------
-
 config_space_builder::config_space_builder()
-    : m_impl(std::make_unique<impl>())
+        : m_impl(std::make_unique<impl>())
 {
 }
 
@@ -312,7 +306,7 @@ registration_result config_space_builder::register_schema(std::string key_path, 
     return registration_ok();
 }
 
-registration_result config_space_builder::register_element(schema_element element, const owner_token& owner)
+registration_result config_space_builder::register_element(schema_element element, const owner_token &owner)
 {
     if(auto guard = reject_if_built(m_impl.get(), "register_element"); !guard)
         return guard;
@@ -328,8 +322,9 @@ registration_result config_space_builder::register_element(schema_element elemen
         std::string category = std::string(key_path::base_name(element.container().leaf()));
         if(is_reserved_tree_tokenizer_name(category))
             return unexpected(error{errc::rejected_registration,
-                nucleus::format("tree tokenizer category '{}' collides with a reserved name; "
-                                "rename the schema element", category)});
+                                    nucleus::format("tree tokenizer category '{}' collides with a reserved name; "
+                                                    "rename the schema element",
+                                                    category)});
     }
     // The element's declared path is the key it claims; record it for conflict
     // surfacing before attach consumes the element.
@@ -340,8 +335,8 @@ registration_result config_space_builder::register_element(schema_element elemen
     return registration_ok();
 }
 
-registration_result config_space_builder::register_constraint_group(constraint_group group,
-                                                                     const owner_token& owner)
+registration_result config_space_builder::register_constraint_group(constraint_group   group,
+                                                                    const owner_token &owner)
 {
     if(auto guard = reject_if_built(m_impl.get(), "register_constraint_group"); !guard)
         return guard;
@@ -355,7 +350,7 @@ registration_result config_space_builder::register_constraint_group(constraint_g
 }
 
 registration_result config_space_builder::register_identity_group(identity_group_spec group,
-                                                                  const owner_token& owner)
+                                                                  const owner_token  &owner)
 {
     if(auto guard = reject_if_built(m_impl.get(), "register_identity_group"); !guard)
         return guard;
@@ -397,14 +392,15 @@ registration_result config_space_builder::install_tokenizer(tokenizer tok, owner
 }
 
 registration_result config_space_builder::install_tree_tokenizer(tree_tokenizer tok,
-                                                                   owner_token owner)
+                                                                 owner_token    owner)
 {
     if(auto guard = reject_if_built(m_impl.get(), "install_tree_tokenizer"); !guard)
         return guard;
     if(is_reserved_tree_tokenizer_name(tok.category()))
         return unexpected(error{errc::rejected_registration,
-            nucleus::format("tree tokenizer category '{}' collides with a reserved name; "
-                            "rename the schema element", tok.category())});
+                                nucleus::format("tree tokenizer category '{}' collides with a reserved name; "
+                                                "rename the schema element",
+                                                tok.category())});
     if(auto verdict = m_impl->review(registration_kind::tokenizer, owner); !verdict)
         return verdict;
     if(auto usable = reject_empty_tree_resolver(tok); !usable)
@@ -416,9 +412,9 @@ registration_result config_space_builder::install_tree_tokenizer(tree_tokenizer 
 }
 
 registration_result config_space_builder::register_converter(
-    std::type_index id,
-    std::function<expected<std::any, std::string>(std::string_view)> conv,
-    const owner_token& owner)
+        std::type_index                                                  id,
+        std::function<expected<std::any, std::string>(std::string_view)> conv,
+        const owner_token                                               &owner)
 {
     if(auto guard = reject_if_built(m_impl.get(), "register_converter"); !guard)
         return guard;
@@ -480,21 +476,28 @@ expected<config_space, error> config_space_builder::build()
     return config_space(std::make_shared<const config_space::impl>(static_cast<const space_core &>(*m_impl)));
 }
 
-// --- config_space (sealed) ------------------------------------------
-
 const config_space::blank_states &config_space::blanks()
 {
     static const blank_states states{std::make_shared<const impl>(false), std::make_shared<const impl>(true)};
     return states;
 }
 
-config_space::config_space() : m_impl(blanks().fresh) {}
+config_space::config_space()
+        : m_impl(blanks().fresh)
+{
+}
 
-config_space::config_space(std::shared_ptr<const impl> sealed) : m_impl(std::move(sealed)) {}
+config_space::config_space(std::shared_ptr<const impl> sealed)
+        : m_impl(std::move(sealed))
+{
+}
 
 config_space::~config_space() = default;
 
-config_space::config_space(const config_space &other) : m_impl(std::make_shared<const impl>(*other.m_impl)) {}
+config_space::config_space(const config_space &other)
+        : m_impl(std::make_shared<const impl>(*other.m_impl))
+{
+}
 
 config_space &config_space::operator=(const config_space &other)
 {
@@ -503,7 +506,10 @@ config_space &config_space::operator=(const config_space &other)
     return *this;
 }
 
-config_space::config_space(config_space &&other) noexcept : m_impl(std::exchange(other.m_impl, blanks().moved_from)) {}
+config_space::config_space(config_space &&other) noexcept
+        : m_impl(std::exchange(other.m_impl, blanks().moved_from))
+{
+}
 
 config_space &config_space::operator=(config_space &&other) noexcept
 {
@@ -522,16 +528,16 @@ std::vector<conflict_report> config_space::conflicts() const { return m_impl->co
 std::string_view config_space::space_name() const { return m_impl->name; }
 
 expected<std::string, error> config_space::generate_completion(shell which, std::string_view prog,
-                                                     const cli_delimiter &delimiter,
-                                                     const key_path &anchor,
-                                                     std::string_view space_name) const
+                                                               const cli_delimiter &delimiter,
+                                                               const key_path      &anchor,
+                                                               std::string_view     space_name) const
 {
     return nucleus::generate_completion(which, m_impl->schema, prog, delimiter, anchor, space_name);
 }
 
-std::string config_space::generate_help(std::string_view prog,
-                                                    const cli_delimiter &delimiter,
-                                                    const key_path &anchor) const
+std::string config_space::generate_help(std::string_view     prog,
+                                        const cli_delimiter &delimiter,
+                                        const key_path      &anchor) const
 {
     return nucleus::generate_help(m_impl->schema, prog, delimiter, anchor);
 }
@@ -549,12 +555,12 @@ schema_query_context config_space::query_context() const
     for(const schema_element &el : m_impl->schema.elements())
     {
         const std::string dp = el.declared_path().str();
-        auto it = m_impl->m_claims.find(dp);
+        auto              it = m_impl->m_claims.find(dp);
         if(it != m_impl->m_claims.end() && !it->second.empty())
             owner_map.emplace(dp, it->second[0].owner);
     }
     return schema_query_context{m_impl->schema.elements(), std::move(owner_map),
-                                m_impl->schema.identity_groups()};
+                                m_impl->schema.projection(), m_impl->schema.identity_groups()};
 }
 
 config_space_builder config_space::expand() const
@@ -567,11 +573,9 @@ config_space_builder config_space::expand() const
         return builder;
     }
     static_cast<space_core &>(*builder.m_impl) = static_cast<const space_core &>(*m_impl);
-    builder.m_impl->built = false;
+    builder.m_impl->built                      = false;
     return builder;
 }
-
-// --- recognizer_of ----------------------------------------------------------
 
 key_recognizer recognizer_of(const config_space &space)
 {
@@ -580,11 +584,9 @@ key_recognizer recognizer_of(const config_space &space)
     { return state->schema.recognizes_with_ordinal(path); };
 }
 
-// --- load(space, source_stack, load_options) --------------------------------
-
 load_result load_config(const config_space &space,
-                 source_stack &stack,
-                 const load_options &options)
+                        source_stack       &stack,
+                        const load_options &options)
 {
     if(auto usable = reject_if_moved_from(space.m_impl->moved_from, "load_config()"); !usable)
         return unexpected(std::move(usable).error());
@@ -592,14 +594,14 @@ load_result load_config(const config_space &space,
 
     // Chain entries own the folded document sources; they must outlive the fold.
     std::vector<chain_walker::chain_entry> entries;
-    auto assembled = assemble_handles(state, stack, options, entries);
+    auto                                   assembled = assemble_handles(state, stack, options, entries);
     if(!assembled)
         return unexpected(std::move(assembled).error());
     std::vector<resolution_context::layered_handle> handles = std::move(assembled).value();
 
-    log_sink default_log;
-    log_sink &log = options.log ? *options.log : default_log;
-    auto gated = gate_assembled_handles(state.schema, handles, log);
+    log_sink  default_log;
+    log_sink &log   = options.log ? *options.log : default_log;
+    auto      gated = gate_assembled_handles(state.schema, handles, log);
     if(!gated)
         return unexpected(std::move(gated).error());
     std::vector<degradation> degraded = std::move(gated.value().degraded);
@@ -625,17 +627,15 @@ load_result load_config(const config_space &space,
 }
 
 load_result load_config(const config_space &space,
-                 source_stack &&stack,  // NOLINT(cppcoreguidelines-rvalue-reference-param-not-moved): the rvalue overload exists only to bind a temporary stack and delegate to the lvalue overload which consumes it in place; no move is needed.
-                 const load_options &options)
+                        source_stack      &&stack, // NOLINT(cppcoreguidelines-rvalue-reference-param-not-moved): the rvalue overload exists only to bind a temporary stack and delegate to the lvalue overload which consumes it in place; no move is needed.
+                        const load_options &options)
 {
     return load_config(space, stack, options);
 }
 
-// --- check_capabilities(space, source_stack, load_options) ------------------
-
 gate_result check_capabilities(const config_space &space,
-                                const source_stack &stack,
-                                const load_options &options)
+                               const source_stack &stack,
+                               const load_options &options)
 {
     if(auto usable = reject_if_moved_from(space.m_impl->moved_from, "check_capabilities()"); !usable)
         return unexpected(std::move(usable).error());
@@ -646,7 +646,7 @@ gate_result check_capabilities(const config_space &space,
         return unexpected(std::move(expanded).error());
 
     std::vector<std::pair<std::string, capability_descriptor>> descriptors;
-    const std::span<const source_handle> layers = stack.layers();
+    const std::span<const source_handle>                       layers = stack.layers();
     descriptors.reserve(entries.size() + layers.size());
     for(const chain_walker::chain_entry &entry : entries)
         descriptors.emplace_back(nucleus::format("path:{}", entry.path),
@@ -654,7 +654,7 @@ gate_result check_capabilities(const config_space &space,
     for(std::size_t i = 0; i < layers.size(); ++i)
         descriptors.emplace_back(nucleus::format("stack[{}]", i), layers[i].capabilities());
 
-    log_sink default_log;
+    log_sink  default_log;
     log_sink &log = options.log ? *options.log : default_log;
     return gate_stack("schema", descriptors,
                       derive_capability_requirements(state.schema.elements()), log);

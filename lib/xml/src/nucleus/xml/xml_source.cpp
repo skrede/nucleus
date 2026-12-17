@@ -14,7 +14,6 @@
 
 #include "nucleus/keyspace/entry.h"
 #include "nucleus/keyspace/value.h"
-#include "nucleus/keyspace/key_path.h"
 
 #include <pugixml.hpp>
 
@@ -32,55 +31,6 @@ namespace nucleus {
 using xml::document_arena;
 
 namespace {
-
-// Computes the declared (schema-registered) path from a walk-time path that may
-// contain both ordinal suffixes ("node[0]") and transient key-value segments
-// inserted by the keyed-instance walk (e.g. "primary" in "cluster/server/primary/route").
-// Strips ordinal suffixes from every segment AND skips key-value segments:
-// a segment is a key value when the previous declared segment is a keyed container.
-// After skipping a key value, the key container remains the current context so
-// subsequent segments are appended under it (key values are purely transient).
-std::string declared_path(std::string_view path, const schema_projection &proj)
-{
-    std::vector<std::string_view> raw_segs;
-    std::size_t start = 0;
-    for(std::size_t i = 0; i <= path.size(); ++i)
-    {
-        if(i == path.size() || path[i] == key_path::separator)
-        {
-            raw_segs.push_back(path.substr(start, i - start));
-            start = i + 1;
-        }
-    }
-
-    std::string result;
-    std::string current;  // declared path built so far (for projection key lookups)
-    bool skip_next = false; // true when the immediately next segment is a key value
-    for(std::string_view const seg : raw_segs)
-    {
-        if(skip_next)
-        {
-            // This segment is the key value; discard it. current stays unchanged
-            // so subsequent segments attach directly under the keyed container.
-            skip_next = false;
-            continue;
-        }
-
-        const std::string_view base = key_path::base_name(seg); // strips "[N]" suffix
-        if(!result.empty())
-            result.push_back(key_path::separator);
-        result.append(base);
-
-        if(!current.empty())
-            current.push_back(key_path::separator);
-        current.append(base);
-
-        // If the declared path we just added is a keyed container, the immediately
-        // following segment is its key value and must be skipped.
-        skip_next = (proj.key_of(current) != nullptr);
-    }
-    return result;
-}
 
 // Joins a parent path and a child segment with the keyspace separator. The empty
 // parent (document root) yields the bare segment.
@@ -122,9 +72,7 @@ bool is_content_node(const pugi::xml_node &node)
 {
     if(node.type() == pugi::node_cdata)
         return true;
-    return node.type() == pugi::node_pcdata
-           && std::string_view(node.value()).find_first_not_of(" \t\r\n")
-                  != std::string_view::npos;
+    return node.type() == pugi::node_pcdata && std::string_view(node.value()).find_first_not_of(" \t\r\n") != std::string_view::npos;
 }
 
 // True when a node carries character data of its own (plain text or a CDATA section
@@ -161,13 +109,11 @@ value read_leaf_value(const pugi::xml_node &node)
 // momentarily empty). Such a node carries its own text; the structural walk reads
 // only a node's attributes and its leaf children, never the walked node's own text,
 // so a leaf must be read directly by whoever holds it. `node_path` is the raw
-// walk-time path (ordinal/key-value segments intact); the declared path is derived
-// here for the repeated-container lookup.
+// walk-time path, with ordinals and the key segment.
 bool is_leaf_element(const pugi::xml_node &node, std::string_view node_path,
                      const schema_projection &proj)
 {
-    return node.attributes().empty() && !has_element_child(node)
-           && !proj.is_repeated_container(declared_path(node_path, proj));
+    return node.attributes().empty() && !has_element_child(node) && !proj.is_repeated_container(proj.canonical(node_path).declared);
 }
 
 // The value of an element's primary-key field: the attribute named `key_field`,
@@ -201,18 +147,18 @@ validate_root_attrs(const pugi::xml_node &root)
         auto const name = std::string_view(attr.name());
         if(!seen_attrs.insert(name).second)
             return unexpected(config_source_error{errc::malformed_source,
-                nucleus::format(
-                    "duplicate attribute '{}' on element '{}': "
-                    "the same attribute appears more than once on this element",
-                    name, root.name())});
+                                                  nucleus::format(
+                                                          "duplicate attribute '{}' on element '{}': "
+                                                          "the same attribute appears more than once on this element",
+                                                          name, root.name())});
         if(auto r = check_inherit_attr(name, attr.value(), root.name()); !r)
             return unexpected(r.error());
         if(name == "extend")
             return unexpected(config_source_error{errc::malformed_source,
-                nucleus::format(
-                    "extend attribute is not permitted on element '{}'; "
-                    "it is only valid on a primary-keyed container instance",
-                    root.name())});
+                                                  nucleus::format(
+                                                          "extend attribute is not permitted on element '{}'; "
+                                                          "it is only valid on a primary-keyed container instance",
+                                                          root.name())});
     }
     return {};
 }
@@ -227,7 +173,7 @@ expected<void, config_source_error>
 reject_mixed_content(const pugi::xml_node &node)
 {
     bool has_child_element = false;
-    bool has_text = false;
+    bool has_text          = false;
     for(const pugi::xml_node &content : node.children())
     {
         if(content.type() == pugi::node_element)
@@ -237,11 +183,11 @@ reject_mixed_content(const pugi::xml_node &node)
     }
     if(has_text && (has_child_element || !node.attributes().empty()))
         return unexpected(config_source_error{errc::malformed_source,
-            nucleus::format(
-                "element '{}' mixes character data with {}; "
-                "mixed content is not a supported configuration shape",
-                node.name(),
-                has_child_element ? "child elements" : "attributes")});
+                                              nucleus::format(
+                                                      "element '{}' mixes character data with {}; "
+                                                      "mixed content is not a supported configuration shape",
+                                                      node.name(),
+                                                      has_child_element ? "child elements" : "attributes")});
     return {};
 }
 
@@ -279,14 +225,14 @@ walk(const pugi::xml_node &node, std::string_view path,
      const capability_descriptor &caps, const schema_projection &proj,
      config_source_batch &batch, std::string_view skip,
      std::map<std::string, std::set<std::string>> &seen_keys,
-     std::map<std::string, std::size_t> &ordinal_counters,
+     std::map<std::string, std::size_t>           &ordinal_counters,
      bool is_root, std::size_t depth)
 {
     if(depth > max_element_depth)
         return unexpected(config_source_error{errc::malformed_source,
-            nucleus::format(
-                "element nesting exceeds the depth cap ({}) at '{}'",
-                max_element_depth, path)});
+                                              nucleus::format(
+                                                      "element nesting exceeds the depth cap ({}) at '{}'",
+                                                      max_element_depth, path)});
 
     if(auto r = reject_mixed_content(node); !r)
         return r;
@@ -299,9 +245,7 @@ walk(const pugi::xml_node &node, std::string_view path,
     // child or attribute; what remains here is a container carrying ONLY text (e.g. a
     // declared repeated container written as `<node>oops</node>`). Reject it loudly.
     if(!has_element_child(node) && node.attributes().empty() && has_text_content(node))
-        return unexpected(config_source_error{errc::malformed_source, nucleus::format(
-            "element '{}' is a declared container but carries only character data",
-            path)});
+        return unexpected(config_source_error{errc::malformed_source, nucleus::format("element '{}' is a declared container but carries only character data", path)});
 
     std::set<std::string_view> seen_attrs;
     for(const pugi::xml_attribute &attr : node.attributes())
@@ -310,19 +254,19 @@ walk(const pugi::xml_node &node, std::string_view path,
 
         if(!seen_attrs.insert(attr_name).second)
             return unexpected(config_source_error{errc::malformed_source,
-                nucleus::format(
-                    "duplicate attribute '{}' on element '{}': "
-                    "the same attribute appears more than once on this element",
-                    attr_name, node.name())});
+                                                  nucleus::format(
+                                                          "duplicate attribute '{}' on element '{}': "
+                                                          "the same attribute appears more than once on this element",
+                                                          attr_name, node.name())});
 
         if(attr_name == "inherit")
         {
             if(!is_root)
                 return unexpected(config_source_error{errc::malformed_source,
-                    nucleus::format(
-                        "inherit attribute is not permitted on element '{}'; "
-                        "it is only valid on the document root element",
-                        node.name())});
+                                                      nucleus::format(
+                                                              "inherit attribute is not permitted on element '{}'; "
+                                                              "it is only valid on the document root element",
+                                                              node.name())});
             if(auto r = check_inherit_attr(attr_name, attr.value(), node.name()); !r)
                 return unexpected(r.error());
             continue; // consumed by inheritance(), which reads m_arena
@@ -338,10 +282,10 @@ walk(const pugi::xml_node &node, std::string_view path,
         {
             if(skip.empty())
                 return unexpected(config_source_error{errc::malformed_source,
-                    nucleus::format(
-                        "extend attribute is not permitted on element '{}'; "
-                        "it is only valid on a primary-keyed container instance",
-                        node.name())});
+                                                      nucleus::format(
+                                                              "extend attribute is not permitted on element '{}'; "
+                                                              "it is only valid on a primary-keyed container instance",
+                                                              node.name())});
             continue; // keyed instance: suppress from entries (already consumed by caller)
         }
 
@@ -374,16 +318,6 @@ walk(const pugi::xml_node &node, std::string_view path,
             continue;
         }
 
-        // A keyed container: distinguish this instance by its primary-key value
-        // and consume the key field; a keyless instance (no key field at all)
-        // falls through to the plain structural walk. The lookup uses the raw
-        // child_path: the schema admits exactly one primary key and forbids it
-        // beneath a repeated or keyed ancestor, so a keyed container's path never
-        // carries an ordinal or an enclosing key-value segment. (declared_path is
-        // deliberately NOT used here -- under an anonymous instance the walk emits
-        // no key-value segment, so declared_path would over-strip a real nested
-        // child, e.g. "cluster/server/logger" -> "cluster/server", and mistake
-        // that child for a keyed container.)
         if(const std::string *key = proj.key_of(child_path))
         {
             if(std::optional<value> const key_value = keyed_value(child, *key))
@@ -391,20 +325,20 @@ walk(const pugi::xml_node &node, std::string_view path,
                 const std::string_view key_val = key_value->text();
                 if(key_val.empty())
                     return unexpected(config_source_error{errc::malformed_source,
-                        nucleus::format(
-                            "explicit empty primary-key value in container '{}': "
-                            "an empty primary-key value is not a valid identity",
-                            child_path)});
+                                                          nucleus::format(
+                                                                  "explicit empty primary-key value in container '{}': "
+                                                                  "an empty primary-key value is not a valid identity",
+                                                                  child_path)});
 
                 // Same-layer duplicate primary-key detection: two instances with
                 // the same key value in one document are an error.
                 auto &seen = seen_keys[child_path];
                 if(seen.contains(std::string(key_val)))
                     return unexpected(config_source_error{errc::malformed_source,
-                        nucleus::format(
-                            "duplicate primary-key value '{}' in container '{}': "
-                            "the same key value appears more than once in this document",
-                            key_val, child_path)});
+                                                          nucleus::format(
+                                                                  "duplicate primary-key value '{}' in container '{}': "
+                                                                  "the same key value appears more than once in this document",
+                                                                  key_val, child_path)});
                 seen.insert(std::string(key_val));
 
                 // extend= on this instance element: parse the disposition.
@@ -421,34 +355,34 @@ walk(const pugi::xml_node &node, std::string_view path,
                                                       extend_strength::wide});
                     else
                         return unexpected(config_source_error{errc::malformed_source,
-                            nucleus::format(
-                                "unknown extend value '{}' on element '{}'; "
-                                "expected \"narrow\" or \"wide\"",
-                                ext_val, child.name())});
+                                                              nucleus::format(
+                                                                      "unknown extend value '{}' on element '{}'; "
+                                                                      "expected \"narrow\" or \"wide\"",
+                                                                      ext_val, child.name())});
                 }
 
                 // Emit the pkey field as an ordinary leaf so it survives slice.
                 // The recursive walk will still suppress it via skip, but
                 // this entry is already recorded before suppression fires.
                 batch.entries.push_back(make_entry(
-                    join(join(child_path, key_val), *key),
-                    *key_value, caps));
+                        join(join(child_path, key_val), *key),
+                        *key_value, caps));
 
                 if(auto r = walk(child, join(child_path, key_val), caps, proj,
                                  batch, *key, seen_keys, ordinal_counters,
-                                 false, depth + 1); !r)
+                                 false, depth + 1);
+                   !r)
                     return r;
                 continue;
             }
         }
 
         // Repeated container: assign a zero-based ordinal per sibling occurrence
-        // in document order. Strips ordinal suffixes and key-value segments from
-        // child_path for the projection lookup since the schema stores declared paths.
+        // in document order.
         // extend= on a repeated container is recorded as a disposition (the fold
         // will reject it as a layering_violation); it must not surface as an
         // attribute entry in the keyspace.
-        if(proj.is_repeated_container(declared_path(child_path, proj)))
+        if(proj.is_repeated_container(proj.canonical(child_path).declared))
         {
             static constexpr const char *kExtend = "extend";
             if(pugi::xml_attribute const ext_attr = child.attribute(kExtend))
@@ -456,23 +390,25 @@ walk(const pugi::xml_node &node, std::string_view path,
                 // Record a sentinel disposition using the declared path (key segments
                 // stripped) so fold() can match it against repeated_container_prefixes.
                 batch.dispositions.push_back(
-                    {declared_path(child_path, proj), {}, extend_strength::narrow});
+                        {proj.canonical(child_path).declared, {}, extend_strength::narrow});
                 (void)ext_attr; // value ignored; fold rejects all extend= on repeated
             }
-            std::size_t &ordinal = ordinal_counters[child_path];
+            std::size_t      &ordinal = ordinal_counters[child_path];
             std::string const indexed_path =
-                child_path + "[" + std::to_string(ordinal++) + "]";
+                    child_path + "[" + std::to_string(ordinal++) + "]";
             // Pass "extend" as skip so the recursive walk suppresses the grammar
             // attribute rather than treating it as an unknown entry.
             if(auto r = walk(child, indexed_path, caps, proj, batch,
                              kExtend, seen_keys, ordinal_counters,
-                             false, depth + 1); !r)
+                             false, depth + 1);
+               !r)
                 return r;
             continue;
         }
 
         if(auto r = walk(child, child_path, caps, proj, batch, {}, seen_keys,
-                         ordinal_counters, false, depth + 1); !r)
+                         ordinal_counters, false, depth + 1);
+           !r)
             return r;
     }
 
@@ -481,7 +417,7 @@ walk(const pugi::xml_node &node, std::string_view path,
 
 }
 
-capability_descriptor xml_source::capabilities() 
+capability_descriptor xml_source::capabilities()
 {
     // XML is tree-structured, preserves document order, allows repeated sibling
     // elements, and carries comments. It does not, on its own, type its scalars
@@ -501,28 +437,27 @@ config_source_result xml_source::pull()
     {
         m_arena = std::make_shared<document_arena>();
         const pugi::xml_parse_result parsed =
-            m_kind == kind::file ? m_arena->load_file(m_input)
-                                 : m_arena->load_string(m_input);
+                m_kind == kind::file ? m_arena->load_file(m_input)
+                                     : m_arena->load_string(m_input);
         if(parsed.status != pugi::status_ok)
         {
             m_arena.reset();
-            if(parsed.status == pugi::status_file_not_found
-               || parsed.status == pugi::status_io_error)
+            if(parsed.status == pugi::status_file_not_found || parsed.status == pugi::status_io_error)
                 return unexpected(config_source_error{errc::unreadable_source,
-                    nucleus::format(
-                        "xml source: cannot read file '{}': {}", m_input,
-                        parsed.description())});
+                                                      nucleus::format(
+                                                              "xml source: cannot read file '{}': {}", m_input,
+                                                              parsed.description())});
             return unexpected(config_source_error{errc::malformed_source,
-                nucleus::format(
-                    "xml source: failed to parse input: {} (at offset {})",
-                    parsed.description(), parsed.offset)});
+                                                  nucleus::format(
+                                                          "xml source: failed to parse input: {} (at offset {})",
+                                                          parsed.description(), parsed.offset)});
         }
     }
 
     pugi::xml_node const root = m_arena->root();
     if(!root)
         return unexpected(config_source_error{errc::malformed_source,
-            std::string("xml source: document has no root element")});
+                                              std::string("xml source: document has no root element")});
 
     // XML 1.0 permits exactly one root element and no character data on either
     // side of it. pugixml is lenient: it parses sibling elements into the document
@@ -538,22 +473,21 @@ config_source_result xml_source::pull()
             continue;
         if(sib.type() == pugi::node_element)
             return unexpected(config_source_error{errc::malformed_source,
-                nucleus::format(
-                    "xml source: document has more than one root element "
-                    "(a second root element '{}' follows the root element '{}')",
-                    sib.name(), root.name())});
-        if(is_value_node(sib)
-           && std::string_view(sib.value()).find_first_not_of(" \t\r\n")
-                  != std::string_view::npos)
+                                                  nucleus::format(
+                                                          "xml source: document has more than one root element "
+                                                          "(a second root element '{}' follows the root element '{}')",
+                                                          sib.name(), root.name())});
+        if(is_value_node(sib) && std::string_view(sib.value()).find_first_not_of(" \t\r\n") != std::string_view::npos)
             return unexpected(config_source_error{errc::malformed_source,
-                nucleus::format(
-                    "xml source: character data outside the root element '{}' "
-                    "is not permitted", root.name())});
+                                                  nucleus::format(
+                                                          "xml source: character data outside the root element '{}' "
+                                                          "is not permitted",
+                                                          root.name())});
     }
 
-    config_source_batch batch;
+    config_source_batch                          batch;
     std::map<std::string, std::set<std::string>> seen_keys;
-    std::map<std::string, std::size_t> ordinal_counters;
+    std::map<std::string, std::size_t>           ordinal_counters;
 
     if(!m_space_name.empty())
     {
@@ -563,8 +497,8 @@ config_source_result xml_source::pull()
         // element's children.
         if(std::string_view(root.name()) != m_space_name)
             return unexpected(config_source_error{errc::malformed_source,
-                nucleus::format("xml source: expected root element '{}', found '{}'",
-                    m_space_name, root.name())});
+                                                  nucleus::format("xml source: expected root element '{}', found '{}'",
+                                                                  m_space_name, root.name())});
 
         // Validate root grammar attributes (inherit= suppressed, anything else
         // that is not a known grammar attr is a walk error) without emitting entries.
@@ -578,12 +512,14 @@ config_source_result xml_source::pull()
         // an attribute is mixed content and stays with the walk's entry check.
         if(!has_element_child(root) && root.attributes().empty() && has_text_content(root))
             return unexpected(config_source_error{errc::malformed_source,
-                nucleus::format(
-                    "xml source: named-space root element '{}' carries character "
-                    "data with no representable key", root.name())});
+                                                  nucleus::format(
+                                                          "xml source: named-space root element '{}' carries character "
+                                                          "data with no representable key",
+                                                          root.name())});
 
         if(auto r = walk(root, std::string_view{}, capabilities(), m_projection,
-                         batch, {}, seen_keys, ordinal_counters, true, 0); !r)
+                         batch, {}, seen_keys, ordinal_counters, true, 0);
+           !r)
             return unexpected(r.error());
     }
     else
@@ -596,10 +532,11 @@ config_source_result xml_source::pull()
         const std::string root_path(root.name());
         if(is_leaf_element(root, root_path, m_projection))
             batch.entries.push_back(
-                make_entry(root_path, read_leaf_value(root), capabilities()));
+                    make_entry(root_path, read_leaf_value(root), capabilities()));
         else if(auto r = walk(root, std::string_view(root.name()), capabilities(),
                               m_projection, batch, {}, seen_keys, ordinal_counters,
-                              true, 0); !r)
+                              true, 0);
+                !r)
             return unexpected(r.error());
     }
 
@@ -629,7 +566,7 @@ inherit_declaration xml_source::inheritance() const
     }
     inherit_declaration d;
     d.which = inherit_declaration::kind::parent_path;
-    d.path = std::string(val);
+    d.path  = std::string(val);
     return d;
 }
 

@@ -35,11 +35,11 @@ public:
 
     relayed_addressing(keyspace &building, repeated_sweep &sweep, provenance &prov,
                        const schema_registry &schema)
-        : m_building(building)
-        , m_sweep(sweep)
-        , m_provenance(prov)
-        , m_schema(schema)
-        , m_relay_open(false)
+            : m_building(building)
+            , m_sweep(sweep)
+            , m_provenance(prov)
+            , m_schema(schema)
+            , m_relay_open(false)
     {
     }
 
@@ -54,7 +54,7 @@ public:
     expected<unified_target, resolve_fold_error>
     unified_path(const key_path &keyed) const
     {
-        const std::string text = relay_canonical(keyed);
+        const std::string text = m_schema.canonical(keyed.str()).unified;
         auto              path = key_path::parse(text);
         if(!path)
             return unexpected(error{errc::malformed_source, nucleus::format("internal invariant violation: re-parsed path failed to parse "
@@ -95,7 +95,7 @@ private:
     std::set<std::string>  m_repeated_containers;
     // Kept apart from the cached sets, which a schema declaring no repeated container leaves
     // legitimately empty after begin_relay().
-    bool                   m_relay_open;
+    bool m_relay_open;
 
     bool instance_displaced(const key_path &unified, const std::string &unit,
                             const std::string &scope, bool scope_is_leaf,
@@ -107,41 +107,13 @@ private:
                     m_sweep.sweep_key_of(candidate, scope, scope_is_leaf);
             if(candidate_unit.empty() || candidate_unit != unit)
                 continue;
-            if(!scope_is_leaf && relay_canonical(candidate) != unified.str())
+            if(!scope_is_leaf && m_schema.canonical(candidate.str()).unified != unified.str())
                 continue;
             const origin *from = m_provenance.of(candidate.str());
             if(from != nullptr && from->rank > entry_rank)
                 return true;
         }
         return false;
-    }
-
-    std::string relay_canonical(const key_path &path) const
-    {
-        std::string canonical;
-        for(const std::string &segment : path.segments())
-        {
-            std::string extended = canonical;
-            if(!extended.empty())
-                extended += key_path::separator;
-            extended += segment;
-            if(!key_path::is_indexed_segment(segment)
-               && keyed_instance_segment(canonical, extended))
-                continue;
-            canonical = std::move(extended);
-        }
-        return canonical;
-    }
-
-    bool keyed_instance_segment(const std::string &canonical,
-                                const std::string &extended) const
-    {
-        const auto canonical_kp = key_path::parse(canonical);
-        if(!canonical_kp.has_value())
-            return false;
-        const auto ext_kp = key_path::parse(extended);
-        return ext_kp.has_value()
-               && m_schema.keyed_instance_path(canonical_kp.value(), ext_kp.value());
     }
 };
 

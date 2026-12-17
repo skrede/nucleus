@@ -14,23 +14,6 @@ inline constexpr mechanism identity_group_at_the_root{
         { return keyed(at) && at.place == anchor_place::root; },
         outcome::refused_schema, reason_fragments{"has no declared identifier field 'id'"}};
 
-// A document loses every ordinal beneath it.
-inline bool beneath_an_anonymous_server(const cell &at)
-{
-    return strained(at) && at.overlay == overlay_kind::whole && at.place != anchor_place::root;
-}
-
-// The identifier still places a keyed route, unless something else in its path repeats.
-inline constexpr mechanism anonymous_server_loses_the_ordinals_of_a_container{
-        [](const cell &at)
-        { return beneath_an_anonymous_server(at) && (!keyed(at) || at.place == anchor_place::under_repeated); },
-        outcome::refused_load, reason_fragments{"source 'stack[0]'", "repeated container 'cluster/server/", "without naming an instance"}};
-
-inline constexpr mechanism anonymous_server_loses_the_ordinals_of_a_hop{
-        [](const cell &at)
-        { return beneath_an_anonymous_server(at) && keyed(at) && at.leaf != leaf_shape::scalar; },
-        outcome::refused_load, reason_fragments{"field 'hop"}};
-
 // The second value of a repeated leaf is taken for the start of the next instance.
 inline constexpr mechanism flat_grouping_splits_a_repeated_leaf{
         [](const cell &at)
@@ -50,8 +33,6 @@ inline constexpr mechanism keyed_merge_collapses_a_repeated_leaf{
 
 inline constexpr std::array conservation_mechanisms{
         identity_group_at_the_root,
-        anonymous_server_loses_the_ordinals_of_a_container,
-        anonymous_server_loses_the_ordinals_of_a_hop,
         flat_grouping_splits_a_repeated_leaf,
         keyed_merge_collapses_a_repeated_leaf};
 

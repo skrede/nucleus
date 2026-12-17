@@ -1,0 +1,131 @@
+#include "support/builder_result_test_support.h"
+
+#include "nucleus/config_space.h"
+
+#include "nucleus/schema/anchor.h"
+#include "nucleus/schema/schema.h"
+#include "nucleus/schema/projection.h"
+#include "nucleus/schema/schema_registry.h"
+#include "nucleus/schema/schema_defined_nodes.h"
+
+#include "nucleus/keyspace/canonical_path.h"
+
+#include "nucleus/registry/registration.h"
+
+#include "nucleus/query/schema_query_context.h"
+
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+
+#include <string>
+#include <vector>
+
+using namespace nucleus;
+
+namespace {
+
+std::vector<schema_element> keyed_server()
+{
+    return {element("cluster", anchor::root()),
+            element("server", anchor::keyspace("cluster")),
+            primary_key_element("name", anchor::keyspace("cluster/server")),
+            element("port", anchor::keyspace("cluster/server")),
+            repeated_element("route", anchor::keyspace("cluster/server")),
+            element("port", anchor::keyspace("cluster/server/route"))};
+}
+
+schema_registry registry_of(const std::vector<schema_element> &elements)
+{
+    schema_registry registry;
+    for(const schema_element &each : elements)
+        REQUIRE(registry.attach(each));
+    REQUIRE(registry.add(schema_spec{"cluster/server/meta"}, owner_token{}));
+    return registry;
+}
+
+config_space space_of(const std::vector<schema_element> &elements)
+{
+    config_space_builder builder;
+    for(const schema_element &each : elements)
+        REQUIRE(builder.register_element(each));
+    REQUIRE(builder.register_schema("cluster/server/meta"));
+    return builder_result_test::built(builder);
+}
+
+}
+
+TEST_CASE("a projection built by hand canonicalizes the paths it names", "[schema][projection]")
+{
+    schema_projection projection;
+    projection.set_key("cluster/server", "name");
+    projection.set_repeated_container("cluster/server/route");
+
+    CHECK(projection.canonical("cluster/server/a/name").declared == "cluster/server/name");
+    CHECK(projection.canonical("cluster/server/name").declared == "cluster/server/name");
+    CHECK(projection.canonical("cluster/server/a/route[1]").declared == "cluster/server/route");
+    CHECK(projection.canonical("cluster/server/a/route[1]").unified == "cluster/server/route[1]");
+    CHECK(projection.canonical("cluster/server/a").key == "a");
+    CHECK(projection.canonical("cluster/server/a").ends_in_key);
+}
+
+TEST_CASE("a projection keyed at the root declares the key field", "[schema][projection]")
+{
+    schema_projection projection;
+    projection.set_key("", "name");
+
+    CHECK(projection.canonical("name").declared == "name");
+    CHECK(projection.canonical("a/name").declared == "name");
+}
+
+TEST_CASE("the first key of a container stays the only one", "[schema][projection]")
+{
+    schema_projection projection;
+    projection.set_key("cluster/server", "name");
+    projection.set_key("cluster/server", "label");
+
+    const std::string *key = projection.key_of("cluster/server");
+    REQUIRE(key != nullptr);
+    CHECK(*key == "name");
+    CHECK(projection.canonical("cluster/server/label").ends_in_key);
+}
+
+TEST_CASE("declared nodes alone leave a projection empty", "[schema][projection]")
+{
+    schema_defined_nodes declared;
+    declared.insert("cluster/server/port");
+    schema_projection projection(declared);
+
+    CHECK(projection.empty());
+    CHECK(projection.size() == 0);
+
+    projection.set_key("cluster/server", "name");
+    CHECK_FALSE(projection.empty());
+    CHECK(projection.size() == 1);
+    CHECK(projection.canonical("cluster/server/port").declared == "cluster/server/port");
+}
+
+TEST_CASE("the registry, its projection and the query context canonicalize alike", "[schema][projection]")
+{
+    struct expected_path
+    {
+        std::string written;
+        std::string declared;
+    };
+    const expected_path at = GENERATE(
+            expected_path{"cluster/server/port", "cluster/server/port"},
+            expected_path{"cluster/server/a/port", "cluster/server/port"},
+            expected_path{"cluster/server/meta", "cluster/server/meta"},
+            expected_path{"cluster/server/a/meta", "cluster/server/meta"},
+            expected_path{"cluster/server/a/route[2]/port", "cluster/server/route/port"},
+            expected_path{"cluster/server/route[0]/port", "cluster/server/route/port"},
+            expected_path{"cluster/server[0]/port", "cluster/server/port"},
+            expected_path{"cluster/server/a/b/port", "cluster/server/b/port"},
+            expected_path{"cluster/server/a/prot", "cluster/server/prot"},
+            expected_path{"cluster/server/a", "cluster/server"},
+            expected_path{"servr/a/port", "servr/a/port"});
+    const schema_registry registry = registry_of(keyed_server());
+    CAPTURE(at.written);
+    CHECK(registry.canonical(at.written).declared == at.declared);
+    CHECK(registry.projection().canonical(at.written).declared == at.declared);
+    CHECK(space_of(keyed_server()).query_context().canonicalize(at.written) == at.declared);
+}

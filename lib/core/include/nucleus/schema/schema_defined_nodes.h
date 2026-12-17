@@ -29,15 +29,14 @@ public:
         return node.empty() || contains_text(node.str());
     }
 
+    bool contains_text(const std::string &at) const { return m_defined.contains(at) || has_child(at); }
+
     // m_defined is a sorted std::set, so any entry starting with a given prefix
-    // sorts contiguously starting at lower_bound(prefix); checking the single
-    // candidate there is equivalent to the prior any_of prefix scan.
-    bool contains_text(const std::string &at) const
+    // sorts contiguously starting at lower_bound(prefix).
+    bool has_child(const std::string &at) const
     {
-        if(m_defined.contains(at))
-            return true;
         const std::string below = at + key_path::separator;
-        const auto it = m_defined.lower_bound(below);
+        const auto        it    = m_defined.lower_bound(below);
         return it != m_defined.end() && it->starts_with(below);
     }
 

@@ -18,6 +18,7 @@
 #include "nucleus/identity.h"
 
 #include "nucleus/keyspace/key_path.h"
+#include "nucleus/keyspace/canonical_path.h"
 
 #include "nucleus/registry/registration.h"
 
@@ -27,6 +28,7 @@
 #include <cstddef>
 #include <utility>
 #include <variant>
+#include <string_view>
 
 namespace nucleus {
 
@@ -108,7 +110,7 @@ public:
 
     const std::vector<identity_group_spec> &identity_groups() const { return m_identity_groups; }
 
-    schema_projection projection() const { return projection_of(m_elements); }
+    schema_projection projection() const { return projection_of(m_elements, m_defined); }
 
     // Whether a path is a declared element -- the document/CLI target test. The
     // schema is the authority: an undeclared path is not a valid target.
@@ -119,10 +121,9 @@ public:
         return nucleus::recognizes_with_ordinal(path, m_elements, m_defined);
     }
 
-    std::string canonical_text(const key_path &path) const
-    {
-        return nucleus::canonical_text(path, m_elements, m_defined);
-    }
+    canonical_path canonical(std::string_view path) const { return canonical_in(path, m_elements, m_defined); }
+
+    std::string canonical_text(const key_path &path) const { return canonical(path.str()).declared; }
 
     bool keyed_instance_path(const key_path &container, const key_path &path) const
     {
@@ -147,11 +148,11 @@ public:
     std::set<std::string> repeated_container_paths() const { return repeated_containers(m_elements); }
 
 private:
-    schema_defined_nodes m_defined;
-    std::vector<schema_element> m_elements;
+    schema_defined_nodes                   m_defined;
+    std::vector<schema_element>            m_elements;
     std::vector<registration<schema_spec>> m_entries;
-    std::vector<constraint_group> m_constraint_groups;
-    std::vector<identity_group_spec> m_identity_groups;
+    std::vector<constraint_group>          m_constraint_groups;
+    std::vector<identity_group_spec>       m_identity_groups;
 
     // Each rule reads the already-declared elements and groups rather than the
     // registry, which is what keeps the dependency one-way: the rule headers are

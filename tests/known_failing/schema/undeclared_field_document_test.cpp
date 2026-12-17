@@ -31,7 +31,7 @@ std::string server_with(const std::string &field)
 
 }
 
-TEST_CASE("an undeclared field of a keyed instance in a document is refused", "[known_failing][schema][!shouldfail]")
+TEST_CASE("an undeclared field of a keyed instance in a document is refused", "[schema]")
 {
     const load_result result = load_servers(server_with("<prot>80</prot><port>1</port>"), {.selection = "a"});
     REQUIRE(verdict_on_misspelled("prot", result) == "refused, naming prot");

@@ -69,6 +69,34 @@ additions. Entries describe behavior, not internals.
   another, so a default-constructed space no longer allocates, and a move does not
   allocate either and still cannot throw. Copies stay deep.
 
+### Schema gate, keys and constraints
+
+- **An undeclared path beneath a primary-keyed container is now refused.** Exactly
+  one segment beneath such a container is read as the key; what follows it has to be
+  declared, or the load fails with `errc::schema_violation` naming the path. Under
+  0.4.2 every undeclared segment was dropped, so `cluster/server/a/x/y/port` set
+  `cluster/server/port` and the misspelled `cluster/server/a/prot` set
+  `cluster/server`. This turns a previously clean load into a failure. One extra
+  level whose remainder is declared still loads, but beneath that level:
+  `cluster/server/a/x/port` now sets `cluster/server/x/port` &mdash; a silent value
+  change.
+- **Content beneath a primary key anchored at the root is now kept.** `a/name` and
+  `a/port` load as `name` and `port`; under 0.4.2 the load succeeded and the result
+  was empty &mdash; a silent value change.
+- **An XML document whose anonymous instance holds a repeated container now loads.**
+  Every instance keeps its ordinal. Under 0.4.2 the load failed with
+  `errc::malformed_source`, so this turns a failure into a clean load. The routes an
+  anonymous instance supplies to a collection merged by key are still not inherited
+  by the named instances, and no error says so.
+- **The query context canonicalizes a path by the schema's rule.**
+  `schema_query_context::canonicalize` now recognizes a path declared through
+  `register_schema` and keeps an undeclared segment after the key; under 0.4.2 it
+  dropped both &mdash; a silent value change. The constructor takes a
+  `schema_projection` as its third argument, before the identity groups. This is an
+  API change: code that constructs the context itself no longer compiles, while
+  `config_space::query_context()` is unaffected. `schema_projection` gained the
+  matching `canonical()` and a constructor from the declared nodes.
+
 ### Exception specifications
 
 - **Only move operations, `swap` and destructors are still `noexcept`.** Every

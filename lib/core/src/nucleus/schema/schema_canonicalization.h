@@ -6,14 +6,15 @@
 #include "nucleus/schema/schema_defined_nodes.h"
 
 #include "nucleus/keyspace/key_path.h"
+#include "nucleus/keyspace/canonical_path.h"
 
 #include <set>
 #include <span>
 #include <string>
 #include <vector>
 #include <cstddef>
-#include <utility>
 #include <algorithm>
+#include <string_view>
 
 namespace nucleus {
 
@@ -40,8 +41,8 @@ inline std::string instance_under(const key_path &container, const key_path &pat
 // re-laid onto the container as if that segment were a transient key value.
 inline std::string key_stripped(const key_path &container, const key_path &path)
 {
-    const std::vector<std::string> &inner = path.segments();
-    std::string stripped = container.str();
+    const std::vector<std::string> &inner    = path.segments();
+    std::string                     stripped = container.str();
     for(std::size_t i = container.segments().size() + 1; i < inner.size(); ++i)
     {
         if(!stripped.empty())
@@ -51,34 +52,14 @@ inline std::string key_stripped(const key_path &container, const key_path &path)
     return stripped;
 }
 
-// Strips transient key segments from a resolved path: walking root-down, a segment
-// directly under a keyed container that does not extend a declared node is an
-// instance's key value (the projection consumed the key field into it) and is
-// dropped; every other segment is kept. `a/b/<key>/c` with `a/b` keyed therefore
-// canonicalizes to the declared `a/b/c`. The slice step uses this to re-lay a
-// strain's entries onto the unified hierarchy.
-inline std::string canonical_text(const key_path &path,
-                                  std::span<const schema_element> declared,
-                                  const schema_defined_nodes &defined)
+inline canonical_path canonical_in(std::string_view path, std::span<const schema_element> declared,
+                                   const schema_defined_nodes &defined)
 {
-    std::string canonical;
-    for(const std::string &segment : path.segments())
-    {
-        std::string extended = canonical;
-        if(!extended.empty())
-            extended += key_path::separator;
-        // Strip the ordinal suffix from an indexed segment before any other check.
-        if(key_path::is_indexed_segment(segment))
-        {
-            canonical = extended + std::string(key_path::base_name(segment));
-            continue;
-        }
-        extended += segment;
-        if(has_primary_key(declared, canonical) && !defined.contains_text(extended))
-            continue;
-        canonical = std::move(extended);
-    }
-    return canonical;
+    return canonical_path_of(
+            path, [&](const std::string &container)
+            { return has_primary_key(declared, container); },
+            [&](const std::string &node)
+            { return defined.contains_text(node); });
 }
 
 // Whether `path` addresses content of a keyed instance of `container`: the
@@ -88,7 +69,7 @@ inline std::string canonical_text(const key_path &path,
 // not as a leaf.
 inline bool keyed_instance_path(const key_path &container, const key_path &path,
                                 std::span<const schema_element> declared,
-                                const schema_defined_nodes &defined)
+                                const schema_defined_nodes     &defined)
 {
     if(path.size() <= container.size() || !has_primary_key(declared, container.str()))
         return false;
@@ -106,7 +87,7 @@ inline bool keyed_instance_path(const key_path &container, const key_path &path,
 // later with an unrelated unknown-key suggestion.
 inline bool key_value_collision(const key_path &container, const key_path &path,
                                 std::span<const schema_element> declared,
-                                const schema_defined_nodes &defined)
+                                const schema_defined_nodes     &defined)
 {
     if(path.size() <= container.size() + 1 || !has_primary_key(declared, container.str()))
         return false;
@@ -124,22 +105,22 @@ inline bool key_value_collision(const key_path &container, const key_path &path,
 
 inline bool ordinal_segment(const std::string &segment)
 {
-    return !segment.empty()
-        && std::ranges::all_of(segment, [](char c) { return c >= '0' && c <= '9'; });
+    return !segment.empty() && std::ranges::all_of(segment, [](char c)
+                                                   { return c >= '0' && c <= '9'; });
 }
 
 // Recognizes a CLI plain-ordinal path: a path where a digit-only segment following
 // a repeated container prefix stands for an ordinal index.
 // "--cluster-node-0-endpoint-port=90" maps to "cluster/node/0/endpoint/port"; that
 // is recognized here as equivalent to "cluster/node/endpoint/port".
-inline bool recognizes_with_ordinal(const key_path &path,
+inline bool recognizes_with_ordinal(const key_path                 &path,
                                     std::span<const schema_element> declared,
-                                    const schema_defined_nodes &defined)
+                                    const schema_defined_nodes     &defined)
 {
     if(defined.declares(path.str()))
         return true; // already a declared path
     const std::set<std::string> containers = repeated_containers(declared);
-    std::string collapsed;
+    std::string                 collapsed;
     for(const std::string &segment : path.segments())
     {
         // An ordinal segment selects an instance of the repeated container above

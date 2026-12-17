@@ -336,7 +336,11 @@ document order and are inherited by all named instances.
 Resolution always strips the transient key segment: the resolved keyspace
 contains `cluster/server/port`, never `cluster/server/primary/port`. The
 primary-key value names which instance was selected, not a permanent path
-segment.
+segment. Exactly one segment beneath a keyed container is read as the key, and
+only where the schema declares no such child: in `cluster/server/primary/port`
+the key is `primary`, while `cluster/server/port` has none. A second undeclared
+segment is kept, so `cluster/server/primary/prot` resolves to the undeclared
+`cluster/server/prot` and refuses the load.
 
 Selection is a per-load parameter (`load_options::selection`, below). Rules:
 

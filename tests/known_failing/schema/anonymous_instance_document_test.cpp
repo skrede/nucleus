@@ -37,7 +37,7 @@ std::vector<std::string> outcomes_with(const std::string &attribute)
 
 }
 
-TEST_CASE("an anonymous keyed instance keeps its repeated containers", "[known_failing][schema][!shouldfail]")
+TEST_CASE("an anonymous keyed instance keeps its repeated containers", "[schema]")
 {
     REQUIRE(outcomes_with("") ==
             std::vector<std::string>{"loaded cluster/server/route[0]/port=1 cluster/server/route[1]/port=2",

@@ -29,11 +29,10 @@ inline bool awaits_the_unit_a_nested_keyed_route_replaces(const cell &at)
 }
 
 // docs/api-using.md: anonymous instances "are inherited by all named instances", but the load drops their keyed routes
-// without an error. The other leaf shapes are refused before that shows.
+// without an error.
 inline bool supplies_a_keyed_collection_through_an_anonymous_server(const cell &at)
 {
-    return strained(at) && keyed(at) && at.place == anchor_place::nested && at.overlay == overlay_kind::whole &&
-            at.leaf == leaf_shape::scalar;
+    return strained(at) && keyed(at) && at.place != anchor_place::root && at.overlay == overlay_kind::whole;
 }
 
 inline bool gets_no_verdict(const cell &at)
