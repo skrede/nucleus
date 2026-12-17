@@ -35,7 +35,8 @@ function(expect verdict mode symptom deadline reason)
     endif()
 endfunction()
 
-set(hang_deadline 2)
+# Has to outlast the start of the fixture under a sanitizer on a loaded host.
+set(hang_deadline 10)
 set(deadline 30)
 
 expect(accepted hang timeout ${hang_deadline} "accepted: timeout")

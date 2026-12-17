@@ -73,6 +73,20 @@ seed(matrix_rule area/cells.h "inline bool known_failing_lost_host(const cell &a
 expect_marker(matrix_rule
     [[rule area/cells.h "known_failing_lost_host"]] "test 0, rule 1, process 0")
 
+seed_control(rule_in_source)
+seed(rule_in_source area/cells_test.cpp "bool known_failing_lost_host(const cell &at)\n{\n    return false;\n}\n")
+expect_marker(rule_in_source
+    [[rule area/cells_test.cpp "known_failing_lost_host"]] "test 0, rule 1, process 0")
+
+seed_control(test_in_header)
+seed(test_in_header area/shared_cases.h "TEST_CASE(\"a host is kept\", \"[known_failing][!shouldfail]\")\n{\n}\n")
+expect_marker(test_in_header
+    [[test area/shared_cases.h "a host is kept"]] "test 1, rule 0, process 0")
+
+seed_control(untagged_in_header)
+seed(untagged_in_header area/shared_cases.h "TEST_CASE(\"a port is kept\", \"[!shouldfail]\")\n{\n}\n")
+expect(refused untagged_in_header report "!mayfail without the known-failing tag on 'a port is kept'")
+
 seed_control(own_process)
 seed(own_process area/tests.cmake "nucleus_add_known_failing_process(slow_host\n    SYMPTOM timeout)\n")
 expect_marker(own_process
@@ -93,7 +107,7 @@ expect(refused brace_in_name report "2 tags are written but 0 belong to a readab
 seed(no_control area/seeded_test.cpp "TEST_CASE(\"a port is kept\", \"[area]\")\n{\n}\n")
 expect(refused no_control report "the permanent control")
 
-seed(no_test_source area/cells.h "struct cell;\n")
+seed(no_test_source area/tests.cmake "nucleus_add_test(host_test)\n")
 expect(refused no_test_source report "no test source found under")
 
 expect(refused clean count "must be report or refuse, not 'count'")

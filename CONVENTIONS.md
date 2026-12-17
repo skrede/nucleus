@@ -149,7 +149,7 @@ A comment that says what the next line already says is noise: delete it.
   When you add a guarantee, add the check that fails when it stops holding.
 * A known defect is pinned until it is fixed, with one of three markers: a
   `TEST_CASE` tagged `[known_failing]` and `[!shouldfail]` together, a
-  `bool known_failing_<invariant>(` rule in a test header, or a
+  `bool known_failing_<invariant>(` rule in a test source or header, or a
   `nucleus_add_known_failing_process(` entry in a `tests.cmake` for a defect
   that hangs or exhausts memory. The fix deletes the marker in the same change.
   Enforced: `known_failing_markers` refuses either tag without the other, and

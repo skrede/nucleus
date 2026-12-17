@@ -26,7 +26,10 @@ int32_t run(std::string_view mode)
     if(mode == "hang")
         return hang();
     if(mode == "hang_after_finish")
-        return child::finished("but the process stays") + hang();
+    {
+        child::finished("but the process stays");
+        return hang();
+    }
     if(mode == "ceiling")
         return child::ceiling_passed();
     if(mode == "wrong_exit")
