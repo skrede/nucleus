@@ -34,7 +34,7 @@ expected<config_space, error> space_keyed_by(const std::string &key)
     for(const schema_element &each : {element("cluster", anchor::root()), element("server", anchor::keyspace("cluster")),
                                       primary_key_element(key, server), element("port", server)})
         if(const registration_result added = builder.register_element(each); !added)
-            return unexpected(added.error());
+            return nucleus::unexpected(added.error());
     return builder.build();
 }
 
