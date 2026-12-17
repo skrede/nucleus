@@ -44,6 +44,25 @@ jobs:
       - name: Test
         run: cd build && ctest -C Release --output-on-failure --timeout 300
 
+  matrix-debug:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: |
+          cmake . -B build -A x64 `
+            -DNUCLEUS_BUILD_TESTS=ON `
+            -DNUCLEUS_BUILD_EXAMPLES=OFF `
+            -DNUCLEUS_BUILD_SOURCE_XML=ON
+
+      - name: Build
+        run: cmake --build build --config Debug --target feature_matrix
+
+      - name: Test
+        run: ctest --test-dir build -C Debug -L feature_matrix --no-tests=error --output-on-failure --timeout 300
+
   install-test:
     runs-on: windows-2022
     steps:
