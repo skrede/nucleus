@@ -14,6 +14,7 @@
 
 #include <span>
 #include <algorithm>
+#include <string_view>
 
 namespace nucleus {
 
@@ -31,26 +32,29 @@ inline schema_attach_result check_no_key_beneath_repeated(const schema_element  
                                       escaped_text(el.name), escaped_text(key->declared_path().str())));
 }
 
-inline schema_attach_result check_required_has_no_child(const schema_element &el, const schema_defined_nodes &defined)
+// A container carries no value, so an element that has to carry one can never become a container.
+inline schema_attach_result check_valued_has_no_child(const schema_element &el, const schema_defined_nodes &defined)
 {
-    if(!el.required || !defined.has_child(el.declared_path().str()))
+    if((!el.required && !el.identity) || !defined.has_child(el.declared_path().str()))
         return {};
     return unexpected(nucleus::format(
-            "schema element '{}' cannot be required: a path is already declared beneath it, and a container carries no value",
-            escaped_text(el.name)));
+            "schema element '{}' cannot be {}: a path is already declared beneath it, and a container carries no value",
+            escaped_text(el.name), el.identity ? "a primary key" : "required"));
 }
 
-inline schema_attach_result check_path_not_under_required(const key_path                 &path,
-                                                          std::span<const schema_element> declared)
+// `subject` names the new declaration as the message does, such as "element 'port'".
+inline schema_attach_result check_not_under_valued(const key_path &path, std::string_view subject,
+                                                   std::span<const schema_element> declared)
 {
     const key_path container = path.parent();
     const auto     ancestor  = std::ranges::find_if(declared, [&](const schema_element &e)
-                                                    { return e.required && container.starts_with(e.declared_path()); });
+                                                    { return (e.required || e.identity) && container.starts_with(e.declared_path()); });
     if(ancestor == declared.end())
         return {};
     return unexpected(nucleus::format(
-            "schema path '{}' cannot be declared under required element '{}': a container carries no value, so 'required' on it can never be satisfied",
-            escaped_text(path.str()), escaped_text(ancestor->declared_path().str())));
+            "schema {} cannot be declared under {} '{}': a container carries no value, so {}",
+            subject, ancestor->identity ? "primary key" : "required element", escaped_text(ancestor->declared_path().str()),
+            ancestor->identity ? "no instance could state its key" : "'required' on it can never be satisfied"));
 }
 
 // Each rule needs two declarations, so it is judged from whichever of them arrives last.
@@ -60,11 +64,11 @@ inline schema_attach_result check_registration_order(const schema_element       
 {
     if(auto r = check_no_repeated_ancestor(el, declared); !r)
         return r;
-    if(auto r = check_no_child_under_required(el, declared); !r)
+    if(auto r = check_not_under_valued(el.declared_path(), nucleus::format("element '{}'", escaped_text(el.name)), declared); !r)
         return r;
     if(auto r = check_no_key_beneath_repeated(el, declared); !r)
         return r;
-    return check_required_has_no_child(el, defined);
+    return check_valued_has_no_child(el, defined);
 }
 
 }

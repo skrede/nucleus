@@ -1,5 +1,7 @@
 #include "support/builder_result_test_support.h"
 
+#include "known_failing/load_test_support.h"
+
 #include "nucleus/error.h"
 #include "nucleus/config_space.h"
 
@@ -38,6 +40,11 @@ config_space_builder builder_with(const std::vector<schema_element> &elements, c
     for(const schema_element &each : elements)
         REQUIRE(builder.register_element(each));
     return builder;
+}
+
+config_space_builder builder_with_keyed_server()
+{
+    return builder_with({element("server", anchor::root()), primary_key_element("name", anchor::keyspace("server"))});
 }
 
 registration_result register_bound(constraint_group (exclusion_group::*bound)(std::size_t), std::size_t count)
@@ -109,6 +116,57 @@ TEST_CASE("a path refused beneath a required element stays undeclared", "[schema
     CHECK(builder.schema_count() == 0);
     check_refused(builder.register_element(element("name", anchor::keyspace("server/auth"))), {"undefined keyspace 'server/auth'"});
     CHECK(builder.register_schema("servers/port"));
+}
+
+TEST_CASE("a primary key takes no child in either order", "[schema][registration_order]")
+{
+    const schema_element key       = primary_key_element("name", anchor::keyspace("server"));
+    const std::string    under_key = "cannot be declared under primary key 'server/name': a container carries no value, so no instance could state its key";
+
+    SECTION("the key first, then an element")
+    {
+        config_space_builder builder = builder_with_keyed_server();
+        check_refused(builder.register_element(element("first", anchor::keyspace("server/name"))), {"schema element 'first' " + under_key});
+    }
+
+    SECTION("a key that is also required, then an element")
+    {
+        schema_element both          = key;
+        both.required                = true;
+        config_space_builder builder = builder_with({element("server", anchor::root()), both});
+        check_refused(builder.register_element(element("first", anchor::keyspace("server/name"))), {under_key});
+    }
+
+    SECTION("a path beneath it first, then the key")
+    {
+        config_space_builder builder = builder_with({}, {"server/name/first"});
+        check_refused(builder.register_element(key), {"'name' cannot be a primary key", "a path is already declared beneath it"});
+    }
+
+    SECTION("a key at the root, then an element")
+    {
+        config_space_builder builder = builder_with({primary_key_element("name", anchor::root())});
+        check_refused(builder.register_element(element("first", anchor::keyspace("name"))), {"'first'", "primary key 'name'"});
+    }
+}
+
+TEST_CASE("a path refused beneath a primary key stays undeclared", "[schema][registration_order]")
+{
+    config_space_builder builder = builder_with_keyed_server();
+    check_refused(builder.register_schema("server/name/first"), {"schema path 'server/name/first' cannot be declared under primary key 'server/name'"});
+    check_refused(builder.register_schema("server/name/a/b"), {"schema path 'server/name/a/b' cannot be declared under primary key 'server/name'"});
+    CHECK(builder.schema_count() == 0);
+    check_refused(builder.register_element(element("port", anchor::keyspace("server/name/a"))), {"undefined keyspace 'server/name/a'"});
+}
+
+TEST_CASE("a builder that refused a child beneath a primary key stays usable", "[schema][registration_order]")
+{
+    config_space_builder builder = builder_with_keyed_server();
+    CHECK_FALSE(builder.register_element(element("first", anchor::keyspace("server/name"))));
+    CHECK(builder.register_element(element("port", anchor::keyspace("server"))));
+    CHECK(builder.register_schema("server/names/first"));
+    const config_space space = builder_result_test::built(builder);
+    CHECK(known_failing::outcome(known_failing::load_values(space, {{"server/a/name", "a"}, {"server/a/port", "1"}})) == "loaded server/name=a server/port=1");
 }
 
 TEST_CASE("a bound larger than the member count is refused", "[schema][registration_order]")

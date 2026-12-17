@@ -128,6 +128,18 @@ additions. Entries describe behavior, not internals.
   CDATA section is a value, even an empty one, and is refused. An empty element on a leaf
   still stores the empty string. A document source of your own has to leave such an entry
   out too; the new `schema_projection::is_container()` tells it which paths are containers.
+  Constraint groups count such an element as absent. Take `auth` with the containers `tls`
+  and `plain`:
+  - A `validate_group` on `auth/tls` no longer runs for `<tls/>`, so what it refused now
+    loads. `<tls/>` beside a filled `<plain>` satisfies `mutually_exclusive`, `at_most(1)`
+    and `exactly(1)`, where 0.4.2 counted two active members. Each turns a failure into a
+    clean load, and nothing reports it.
+  - `<tls/>` alone no longer satisfies `exactly(1)` or `at_least(1)`. This turns a
+    previously clean load into a failure with `errc::schema_violation`.
+
+  An element without content cannot choose a mode any more. Give the container a field that
+  does, such as `<tls><mode>on</mode></tls>`, or make the group's members plain fields and
+  activate them with `when_value`.
 - **An XML child element named `extend` of a repeated instance is now read like any other
   element.** Under 0.4.2 `<node><extend>x</extend></node>` dropped it without an error;
   only the attribute `extend=` is grammar. It is refused with `errc::schema_violation` when
@@ -185,9 +197,15 @@ additions. Entries describe behavior, not internals.
   `errc::malformed_source`, which turns a previously clean rendering into a failure.
 - **An XML document whose anonymous instance holds a repeated container now loads.**
   Every instance keeps its ordinal. Under 0.4.2 the load failed with
-  `errc::malformed_source`, so this turns a failure into a clean load. The routes an
-  anonymous instance supplies to a collection merged by key are still not inherited
-  by the named instances, and no error says so.
+  `errc::malformed_source`, so this turns a failure into a clean load. What an anonymous
+  instance supplies to a collection merged by key is still lost, without an error, when the
+  named instance supplies to that collection too. When the selected instance holds the same
+  ordinal, the result is one instance with the fields of both, as it already was from a flat
+  source: `<server><node><port>80</port><host>h</host></node></server>` beside
+  `<server name="a"><node><port>81</port></node></server>` loads
+  `cluster/server/node[0]/host` as `h` and `cluster/server/node[0]/port` as `81`, and no
+  error says so. State every field of the node in the named instance, or keep repeated
+  containers out of the anonymous one.
 - **The query context canonicalizes a path by the schema's rule.**
   `schema_query_context::canonicalize` now recognizes a path declared through
   `register_schema` and keeps an undeclared segment after the key; under 0.4.2 it
@@ -213,6 +231,13 @@ additions. Entries describe behavior, not internals.
   never be satisfied once it held only children. This turns a previously accepted
   registration into a failure. Drop `required` from the container and set it on the
   fields beneath it.
+- **A primary key can no longer have a child.** Registering an element or a path beneath a
+  primary key, with `register_element` or `register_schema`, and registering a primary key
+  over a path that already has something beneath it now return
+  `errc::rejected_registration`. A container carries no value, so no instance could state
+  its key. Under 0.4.2 such a schema was accepted and its documents loaded. This turns a
+  previously accepted registration into a failure. Declare the child beside the key,
+  `cluster/server/label` instead of `cluster/server/name/label`.
 - **A constraint group whose bound exceeds its member count is now refused.**
   `register_constraint_group` returns `errc::rejected_registration` when `exactly(n)`
   or `at_least(n)` asks for more members than the group declares; for a `choice` each

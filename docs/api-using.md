@@ -178,8 +178,9 @@ source and whether or not the entry would reach the result: a misspelled key
 refuses the load in an instance that is not selected too. A container carries no
 value of its own, so a value on a path with declared children, the empty string
 included, is refused as well. `required` and `allowed_values` are checked on the
-resolved configuration. A space whose schema declares no elements applies no
-content gate — an empty schema is not a claim that nothing is allowed.
+resolved configuration. A space whose schema declares no elements and no paths
+applies no content gate — an empty schema is not a claim that nothing is allowed.
+One path declared with `register_schema` is enough to have the gate.
 
 ```cpp
 if(!builder.register_element(nucleus::element("server", nucleus::anchor::root())))
@@ -354,6 +355,10 @@ to different values, and one that holds it beside the value it resolves to is no
 such container exists the value can never be compared, and `build()` refuses the schema
 with `errc::rejected_registration` and leaves the builder usable.
 
+The primary key carries a value, so nothing can be declared beneath it, and an element
+that already has a child cannot become the primary key. Either registration returns
+`errc::rejected_registration`.
+
 A primary-key value names one path segment. A value that holds a `/`, equals a
 declared child of its container (`port` in `cluster/server`) or is shaped like an
 ordinal (`x[0]`) refuses the load with `errc::schema_violation`, from every source. A
@@ -365,7 +370,11 @@ is resolved, so one in an instance that is not selected, or in a value a higher 
 replaces, is not checked.
 
 Anonymous instances (no primary-key value) are templates: they compose in
-document order and are inherited by all named instances.
+document order and are inherited by all named instances. Inheritance goes field by
+field inside a repeated container too. When the anonymous and the selected instance
+both hold `node[0]`, the result is one `node[0]` with the fields of both, and the
+selected instance wins where both set one; the anonymous node is not replaced as a
+whole.
 
 Resolution always strips the transient key segment: the resolved keyspace
 contains `cluster/server/port`, never `cluster/server/primary/port`. The

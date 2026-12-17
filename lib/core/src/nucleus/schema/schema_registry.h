@@ -23,6 +23,8 @@
 
 #include "nucleus/registry/registration.h"
 
+#include "nucleus/utility/escaped_text.h"
+
 #include <set>
 #include <string>
 #include <vector>
@@ -69,7 +71,8 @@ public:
     {
         if(auto rejected = check_schema_path(spec.key_path); !rejected)
             return rejected;
-        if(auto rejected = check_path_not_under_required(key_path::parse(spec.key_path).value(), m_elements); !rejected)
+        const std::string subject = nucleus::format("path '{}'", escaped_text(spec.key_path));
+        if(auto rejected = check_not_under_valued(key_path::parse(spec.key_path).value(), subject, m_elements); !rejected)
             return rejected;
         m_defined.insert(spec.key_path);
         m_entries.push_back(make_registration(std::move(spec), std::move(owner)));

@@ -79,17 +79,17 @@ class config_space;
 // and the resolution parameters; the sources themselves live in the source_stack.
 struct load_options
 {
-    std::optional<std::string>                          selection;
-    strain_scope_policy                                 scope = strain_scope_policy::space_open_container_closed;
-    inherit_policy                                      inherit;
-    std::vector<std::string>                            document_paths;
-    std::function<source_handle(const std::string &)>   make_document;
+    std::optional<std::string>                        selection;
+    strain_scope_policy                               scope = strain_scope_policy::space_open_container_closed;
+    inherit_policy                                    inherit;
+    std::vector<std::string>                          document_paths;
+    std::function<source_handle(const std::string &)> make_document;
     // Maximum token substitutions in one load, spanning both token passes.
     // 0 = engine default (10000).
-    std::size_t                                         expansion_budget = 0;
+    std::size_t expansion_budget = 0;
     // Optional host sink for load-time warnings (soft-capability degradations).
     // nullptr = no logging; degradations are still recorded on config::degradations().
-    log_sink*                                           log = nullptr;
+    log_sink *log = nullptr;
 };
 
 // The mutable, free-standing builder: sole owner of the three flat sibling
@@ -107,7 +107,7 @@ public:
     config_space_builder(config_space_builder &&) noexcept;
     config_space_builder &operator=(config_space_builder &&) noexcept;
 
-    config_space_builder(const config_space_builder &) = delete;
+    config_space_builder(const config_space_builder &)            = delete;
     config_space_builder &operator=(const config_space_builder &) = delete;
 
     // Installs a host registration policy. The default policy accepts every
@@ -120,19 +120,19 @@ public:
     // identity), making the schema authoritative over content: the load_config path
     // validates the resolved keyspace against these elements and enforces
     // referential integrity at attach time. Same state-machine/policy seam as above.
-    registration_result register_element(schema_element element, const owner_token& owner = {});
+    registration_result register_element(schema_element element, const owner_token &owner = {});
 
     // Registers a container-scoped exclusion/choice constraint group (cardinality
     // over the active members of one container instance, or a host validator).
     // Enforced on the resolved/sliced tree by load_config; a violation is loud.
     // Same state-machine/policy seam as register_element.
-    registration_result register_constraint_group(constraint_group group, const owner_token& owner = {});
+    registration_result register_constraint_group(constraint_group group, const owner_token &owner = {});
 
     // Registers an identity (key) group: a namespace pooling one identifier field
     // across the instances of several member element-types under a parent container,
     // required present and unique within a slice. The identifier is a handle (the
     // keyed-composition merge key and the keyref target), never a slice selector.
-    registration_result register_identity_group(identity_group_spec group, const owner_token& owner = {});
+    registration_result register_identity_group(identity_group_spec group, const owner_token &owner = {});
 
     registration_result register_tokenizer(std::string name, owner_token owner = {});
 
@@ -153,14 +153,14 @@ public:
     // a typed element with no per-element converter uses the converter registered
     // here for its type; a per-element converter on the element overrides it. Same
     // state-machine/policy seam as the other registrations.
-    registration_result register_converter(std::type_index id,
-        std::function<expected<std::any, std::string>(std::string_view)> conv,
-        const owner_token& owner = {});
+    registration_result register_converter(std::type_index                                                  id,
+                                           std::function<expected<std::any, std::string>(std::string_view)> conv,
+                                           const owner_token                                               &owner = {});
 
     template<typename T>
     registration_result register_converter(
-        std::function<expected<std::any, std::string>(std::string_view)> conv,
-        const owner_token &owner = {})
+            std::function<expected<std::any, std::string>(std::string_view)> conv,
+            const owner_token                                               &owner = {})
     {
         return register_converter(std::type_index(typeid(T)), std::move(conv), owner);
     }
@@ -178,12 +178,10 @@ public:
     // (document root element, env prefix, argv first segment). Empty = unnamed.
     config_space_builder &name(std::string space_name);
 
-    // Seals the builder into an immutable config_space: the first build() succeeds,
-    // copying the three registries + policy + ledger into the sealed product and
-    // marking the builder spent. After build(), every register_* / install_* /
-    // set_registration_policy is a LOUD state-machine error, a second build() reports
-    // sealed_builder, and a name() refused meanwhile is recorded in conflicts() --
-    // never a silent no-op.
+    // A refused schema (rejected_registration) leaves the builder usable. A successful
+    // build() marks it spent: every later register_* / install_* / build() and
+    // set_registration_policy returns sealed_builder, and a refused name() is recorded
+    // in conflicts().
     expected<config_space, error> build();
 
 private:
@@ -224,18 +222,18 @@ public:
     // Refused with errc::malformed_source, emitting no script: a `prog` outside the bare-command-token grammar (letters, digits,
     // '.', '_', '-'), a space_name that is not a path of such tokens, and an `anchor` ordinal on a segment naming no repeated container.
     expected<std::string, error> generate_completion(shell which, std::string_view prog,
-                                                  const cli_delimiter &delimiter = {},
-                                                  const key_path &anchor = {},
-                                                  std::string_view space_name = {}) const;
+                                                     const cli_delimiter &delimiter  = {},
+                                                     const key_path      &anchor     = {},
+                                                     std::string_view     space_name = {}) const;
 
     // Generates plain --help text projected from the sealed schema and bound to
     // `prog`: one line per flag with its description, allowed-values, and a
     // required marker, grouped by top-level keyspace. Flags render under
     // `delimiter` and relative to `anchor`. Only the string crosses the boundary;
     // the host owns how it is surfaced.
-    std::string generate_help(std::string_view prog,
-                                            const cli_delimiter &delimiter = {},
-                                            const key_path &anchor = {}) const;
+    std::string generate_help(std::string_view     prog,
+                              const cli_delimiter &delimiter = {},
+                              const key_path      &anchor    = {}) const;
 
     // The neutral data a format emitter projects into a template.
     std::span<const schema_element> schema_elements() const;
@@ -250,8 +248,8 @@ public:
 
 private:
     friend class config_space_builder;
-    friend load_result   load_config(const config_space &, source_stack &, const load_options &);
-    friend gate_result   check_capabilities(const config_space &, const source_stack &, const load_options &);
+    friend load_result    load_config(const config_space &, source_stack &, const load_options &);
+    friend gate_result    check_capabilities(const config_space &, const source_stack &, const load_options &);
     friend key_recognizer recognizer_of(const config_space &);
     class impl;
     struct blank_states;
@@ -272,14 +270,14 @@ private:
 // stack can pre-flight via check_capabilities() and then load_config, or load_config
 // more than once (sources are pulled again; a document source reuses its cached parse).
 load_result load_config(const config_space &space,
-                               source_stack &stack,
-                               const load_options &options = {});
+                        source_stack       &stack,
+                        const load_options &options = {});
 
 // Convenience overload for inline composition: load_config(space, source_stack{...}).
 // The temporary lives for the full call; nothing dangles.
 load_result load_config(const config_space &space,
-                               source_stack &&stack,
-                               const load_options &options = {});
+                        source_stack      &&stack,
+                        const load_options &options = {});
 
 // Capability pre-flight for the source_stack-based load_config. Expands the
 // inheritance chain -- reading and parsing every chain document -- so a missing
@@ -287,8 +285,8 @@ load_result load_config(const config_space &space,
 // intact for the load_config() that follows it. Consistent with load_config() over
 // the same stack+options.
 gate_result check_capabilities(const config_space &space,
-                                             const source_stack &stack,
-                                             const load_options &options = {});
+                               const source_stack &stack,
+                               const load_options &options = {});
 
 // Derives a key recognizer from the sealed space's schema surface, to wire argv_source's schema-coupled recognition
 // at compose time. The closure shares the space's immutable state, so it stays valid after the space is moved,

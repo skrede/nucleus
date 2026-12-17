@@ -44,10 +44,10 @@ TEST_CASE("a flat, untyped, non-repeated schema derives no requirements", "[capa
 TEST_CASE("a nested schema derives exactly one HARD nesting requirement", "[capability]")
 {
     nucleus::schema_registry schema;
-    REQUIRE(schema.attach(nucleus::primary_key_element("name", nucleus::anchor::root())));
+    REQUIRE(schema.attach(nucleus::element("server", nucleus::anchor::root())));
     // Two nested leaves under the same container: derivation must dedupe to one.
-    REQUIRE(schema.attach(nucleus::element("host", nucleus::anchor::keyspace("name"))));
-    REQUIRE(schema.attach(nucleus::element("port", nucleus::anchor::keyspace("name"))));
+    REQUIRE(schema.attach(nucleus::element("host", nucleus::anchor::keyspace("server"))));
+    REQUIRE(schema.attach(nucleus::element("port", nucleus::anchor::keyspace("server"))));
 
     auto reqs = nucleus::derive_capability_requirements(schema.elements());
     REQUIRE(reqs.size() == 1);
@@ -79,14 +79,13 @@ TEST_CASE("a typed element derives a SOFT typed_scalars requirement", "[capabili
 
 TEST_CASE("gate_stack honors a HARD capability when any layer in the stack provides it", "[capability]")
 {
-    recording_sink log;
+    recording_sink                                                      log;
     std::vector<std::pair<std::string, nucleus::capability_descriptor>> layers{
-        {"xml", nucleus::capability_descriptor{nucleus::capability::nesting,
-                                               nucleus::capability::duplicate_keys}},
-        {"env", nucleus::capability_descriptor{}},
+            {"xml", nucleus::capability_descriptor{nucleus::capability::nesting, nucleus::capability::duplicate_keys}},
+            {"env", nucleus::capability_descriptor{}},
     };
     std::vector<nucleus::feature_requirement> reqs{
-        {nucleus::capability::nesting, nucleus::requirement_strength::required}};
+            {nucleus::capability::nesting, nucleus::requirement_strength::required}};
 
     auto gated = nucleus::gate_stack("schema", layers, reqs, log);
     REQUIRE(gated);
@@ -97,13 +96,13 @@ TEST_CASE("gate_stack honors a HARD capability when any layer in the stack provi
 
 TEST_CASE("gate_stack errors loudly naming the capability and every layer when none provide a HARD cap", "[capability]")
 {
-    recording_sink log;
+    recording_sink                                                      log;
     std::vector<std::pair<std::string, nucleus::capability_descriptor>> layers{
-        {"env", nucleus::capability_descriptor{}},
-        {"flat-table", nucleus::capability_descriptor{}},
+            {"env", nucleus::capability_descriptor{}},
+            {"flat-table", nucleus::capability_descriptor{}},
     };
     std::vector<nucleus::feature_requirement> reqs{
-        {nucleus::capability::nesting, nucleus::requirement_strength::required}};
+            {nucleus::capability::nesting, nucleus::requirement_strength::required}};
 
     auto gated = nucleus::gate_stack("schema", layers, reqs, log);
     REQUIRE_FALSE(gated);
@@ -115,12 +114,12 @@ TEST_CASE("gate_stack errors loudly naming the capability and every layer when n
 
 TEST_CASE("gate_stack degrades a SOFT capability no layer provides, and the load proceeds", "[capability]")
 {
-    recording_sink log;
+    recording_sink                                                      log;
     std::vector<std::pair<std::string, nucleus::capability_descriptor>> layers{
-        {"env", nucleus::capability_descriptor{}},
+            {"env", nucleus::capability_descriptor{}},
     };
     std::vector<nucleus::feature_requirement> reqs{
-        {nucleus::capability::typed_scalars, nucleus::requirement_strength::optional}};
+            {nucleus::capability::typed_scalars, nucleus::requirement_strength::optional}};
 
     auto gated = nucleus::gate_stack("schema", layers, reqs, log);
     REQUIRE(gated);

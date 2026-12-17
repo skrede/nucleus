@@ -110,23 +110,6 @@ inline schema_attach_result check_no_repeated_ancestor(const schema_element     
     return {};
 }
 
-// `required` means the element carries a value and a container carries none, so the flag can never be
-// satisfied on one. Containerness is knowable only once a child is declared, which is where this lands.
-inline schema_attach_result check_no_child_under_required(const schema_element           &el,
-                                                          std::span<const schema_element> declared)
-{
-    for(key_path a = el.container(); !a.empty(); a = a.parent())
-    {
-        const auto ancestor = std::ranges::find_if(declared, [&](const schema_element &e)
-                                                   { return e.required && e.declared_path() == a; });
-        if(ancestor != declared.end())
-            return unexpected(nucleus::format(
-                    "schema element '{}' cannot be declared under required element '{}': a container carries no value, so 'required' on it can never be satisfied",
-                    escaped_text(el.name), escaped_text(a.str())));
-    }
-    return {};
-}
-
 // A keyref's `into=` must name an already-registered identity group (declare the
 // namespace before the keyref that references it), mirroring the
 // declare-before-reference rule the keyspace anchor enforces.

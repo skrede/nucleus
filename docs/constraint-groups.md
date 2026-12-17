@@ -67,9 +67,14 @@ for each of its instances.
 
 `at_most(n)` and a host validator (`validate_group`) run only on a container that is present.
 
+A container is present when the configuration holds a value in it. An XML element that holds
+no text and no field, such as `<tls/>`, stores nothing on a declared container, so the
+container is absent: a validator on it does not run, as a member of a group it is not
+active, and a minimum does not count it.
+
 ### Member activation — `when_value`
 
-A bare member is active iff present. A `when_value` member is active iff its resolved
+A bare member is active iff [present](#absent-containers). A `when_value` member is active iff its resolved
 value equals the given value — the natural shape for a boolean/enum toggle. Mixed sets
 are the norm:
 
