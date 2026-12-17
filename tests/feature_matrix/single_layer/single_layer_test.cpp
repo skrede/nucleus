@@ -38,8 +38,8 @@ TEST_CASE("each reason for withholding a verdict covers the expected cells", "[f
 {
     const std::vector<cell> cells = split_by(artifact_free_cells(), gets_no_verdict).listed;
     CHECK(cells.size() == 70);
-    CHECK(std::ranges::count_if(cells, writes_only_the_nested_keyed_collection) == 39);
-    CHECK(std::ranges::count_if(cells, writes_a_keyed_collection_into_the_selected_strain) == 25);
+    CHECK(std::ranges::count_if(cells, loses_its_keyed_routes_to_the_selected_strain) == 57);
+    CHECK(std::ranges::count_if(cells, awaits_the_unit_a_nested_keyed_route_replaces) == 7);
     CHECK(std::ranges::count_if(cells, supplies_a_keyed_collection_through_an_anonymous_server) == 6);
 }
 
