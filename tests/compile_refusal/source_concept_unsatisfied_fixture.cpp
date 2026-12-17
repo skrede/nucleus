@@ -1,9 +1,7 @@
-// A source without pull() is refused: it does not satisfy config_source, so it cannot be placed in a
-// source_stack.
+// A source without pull() is refused: it does not satisfy config_source.
 
 #include "nucleus/capability.h"
 
-#include "nucleus/config_source/source_stack.h"
 #include "nucleus/config_source/source_concept.h"
 
 namespace {
@@ -20,7 +18,5 @@ static_assert(nucleus::config_source<missing_pull>,
 
 int main()
 {
-    // The constrained variadic ctor must also reject missing_pull.
-    nucleus::source_stack stack{missing_pull{}};
     return 0;
 }

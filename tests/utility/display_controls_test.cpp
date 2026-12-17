@@ -1,3 +1,4 @@
+#include "nucleus/utility/escaped_text.h"
 #include "nucleus/utility/display_controls.h"
 
 #include <catch2/catch_test_macros.hpp>

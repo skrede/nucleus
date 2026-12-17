@@ -1,5 +1,6 @@
 #include "nucleus/capability.h"
 
+#include "nucleus/config_source/source_stack.h"
 #include "nucleus/config_source/config_source.h"
 #include "nucleus/config_source/source_handle.h"
 #include "nucleus/config_source/source_concept.h"
@@ -11,6 +12,7 @@
 
 #include <string>
 #include <vector>
+#include <type_traits>
 
 namespace {
 
@@ -28,13 +30,22 @@ struct handwritten_source
     {
         nucleus::config_source_batch batch;
         batch.entries.push_back(nucleus::make_entry(
-            "a/b", nucleus::value::owned("from-handwritten"), capabilities()));
+                "a/b", nucleus::value::owned("from-handwritten"), capabilities()));
         return batch;
     }
 };
 
 static_assert(nucleus::config_source<handwritten_source>,
               "handwritten_source must satisfy the source concept");
+
+struct missing_pull
+{
+    [[maybe_unused]] nucleus::capability_descriptor capabilities() const { return {}; }
+};
+
+static_assert(std::is_constructible_v<nucleus::source_stack, handwritten_source>);
+static_assert(!std::is_constructible_v<nucleus::source_stack, missing_pull>,
+              "source_stack must refuse a type that is not a config source");
 
 // A second plain struct source: a different author, different capabilities and
 // entries. Both reach the engine through the SAME source_handle erasure path --
@@ -50,7 +61,7 @@ struct ordering_source
     {
         nucleus::config_source_batch batch;
         batch.entries.push_back(nucleus::make_entry(
-            "x/y", nucleus::value::owned("from-ordering"), capabilities()));
+                "x/y", nucleus::value::owned("from-ordering"), capabilities()));
         return batch;
     }
 };
@@ -89,7 +100,7 @@ TEST_CASE("two plain-struct sources share one erasure path through source_handle
 TEST_CASE("source_handle forwards the capability descriptor", "[source]")
 {
     nucleus::source_handle h{handwritten_source{}};
-    auto caps = h.capabilities();
+    auto                   caps = h.capabilities();
     REQUIRE(caps.supports(nucleus::capability::nesting));
     REQUIRE_FALSE(caps.supports(nucleus::capability::ordering));
 }
@@ -97,12 +108,12 @@ TEST_CASE("source_handle forwards the capability descriptor", "[source]")
 TEST_CASE("a view value aliases its backing text; an owned value is self-contained", "[source]")
 {
     std::string backing = "retained-bytes";
-    auto v = nucleus::value::view(backing);
+    auto        v       = nucleus::value::view(backing);
     REQUIRE(v.is_view());
     REQUIRE(v.text() == "retained-bytes");
 
     auto copied = v.to_owned();
     REQUIRE(copied.is_owned());
-    backing = "mutated";          // the owned copy is severed from the backing.
+    backing = "mutated"; // the owned copy is severed from the backing.
     REQUIRE(copied.text() == "retained-bytes");
 }

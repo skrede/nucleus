@@ -64,17 +64,6 @@ template <typename R, typename... Siblings>
 concept independent_of =
     flat_registry<R> && (independent_of_sibling<R, Siblings> && ...);
 
-// Pins the invariant for a concrete registry against its named siblings.
-// Instantiating this with a registry that cannot be constructed in isolation, or
-// that exposes a constructor taking one of Siblings by ref/ptr, is a compile
-// error.
-template <typename R, typename... Siblings>
-    requires independent_of<R, Siblings...>
-struct independently_constructible
-{
-    static constexpr bool value = true;
-};
-
 }
 
 #endif

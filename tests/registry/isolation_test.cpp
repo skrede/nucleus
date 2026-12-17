@@ -27,26 +27,26 @@ static_assert(nucleus::flat_registry<nucleus::converter_registry>);
 
 // Strengthened pin: each registry is independently constructible AND exposes no
 // constructor that takes any of its siblings by reference or pointer.
-static_assert(nucleus::independently_constructible<
+static_assert(nucleus::independent_of<
               nucleus::schema_registry,
               nucleus::tokenizer_registry,
               nucleus::tree_tokenizer_registry,
-              nucleus::converter_registry>::value);
-static_assert(nucleus::independently_constructible<
+              nucleus::converter_registry>);
+static_assert(nucleus::independent_of<
               nucleus::tokenizer_registry,
               nucleus::schema_registry,
               nucleus::tree_tokenizer_registry,
-              nucleus::converter_registry>::value);
-static_assert(nucleus::independently_constructible<
+              nucleus::converter_registry>);
+static_assert(nucleus::independent_of<
               nucleus::tree_tokenizer_registry,
               nucleus::schema_registry,
               nucleus::tokenizer_registry,
-              nucleus::converter_registry>::value);
-static_assert(nucleus::independently_constructible<
+              nucleus::converter_registry>);
+static_assert(nucleus::independent_of<
               nucleus::converter_registry,
               nucleus::schema_registry,
               nucleus::tokenizer_registry,
-              nucleus::tree_tokenizer_registry>::value);
+              nucleus::tree_tokenizer_registry>);
 
 TEST_CASE("each registry is constructed and exercised with no sibling in scope", "[isolation]")
 {
@@ -76,9 +76,9 @@ TEST_CASE("siblings collaborate only through a hand-built resolution context", "
 {
     // The registries are built independently and only meet through the transient
     // context, which borrows the ones it consults. No registry references another.
-    nucleus::schema_registry schema;
-    nucleus::tokenizer_registry tokenizer;
-    nucleus::converter_registry converters;
+    nucleus::schema_registry         schema;
+    nucleus::tokenizer_registry      tokenizer;
+    nucleus::converter_registry      converters;
     nucleus::tree_tokenizer_registry tree_tokenizer;
 
     // Populate the registries directly; the context borrows them by CONST reference

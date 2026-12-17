@@ -19,8 +19,6 @@ public:
 static_assert(nucleus::flat_registry<entangling_registry>,
               "default-constructible, so the plain concept passes it");
 
-// The concept rather than independently_constructible, whose own constraint would fail first and hide
-// the message.
 static_assert(nucleus::independent_of<
                       entangling_registry,
                       nucleus::tokenizer_registry,
