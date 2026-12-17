@@ -36,9 +36,9 @@ class repeated_placement
 public:
     repeated_placement(layer_fold &layers, repeated_sweep &sweep,
                        const schema_registry &schema)
-        : m_layers(layers)
-        , m_sweep(sweep)
-        , m_schema(schema)
+            : m_layers(layers)
+            , m_sweep(sweep)
+            , m_schema(schema)
     {
     }
 
@@ -50,7 +50,7 @@ public:
     {
         const std::string canonical = m_schema.canonical_text(path);
         const std::string scope =
-            repeated_scope_of(m_layers.repeated_declared(), canonical);
+                repeated_scope_of(m_layers.repeated_declared(), canonical);
         if(scope.empty())
             return false;
         // A repeated leaf has no declared sub-structure, so an entry deeper than
@@ -65,16 +65,16 @@ public:
     }
 
 private:
-    layer_fold              &m_layers;
-    repeated_sweep          &m_sweep;
-    const schema_registry   &m_schema;
+    layer_fold            &m_layers;
+    repeated_sweep        &m_sweep;
+    const schema_registry &m_schema;
 
     expected<void, resolve_fold_error>
     sweep_and_store(entry_site &site, std::string &text)
     {
         if(auto unit = fill_sweep_unit(site); !unit)
             return unexpected(unit.error());
-        if(auto addressed = reject_unaddressed(site); !addressed)
+        if(auto addressed = m_sweep.require_addressed(m_layers.repeated_containers(), site.path, site.entry, site.layer); !addressed)
             return unexpected(addressed.error());
         auto target = sweep_target(site);
         if(!target)
@@ -90,22 +90,9 @@ private:
         site.sweep_unit = m_sweep.sweep_unit_of(site.path, site.scope, site.scope_is_leaf);
         if(!site.sweep_unit.empty())
             return {};
-        return unexpected(error{errc::malformed_source, nucleus::format(
-            "internal invariant violation: no prefix of '{}' canonicalizes "
-            "to its declared repeated scope '{}' in fold()'s sweep",
-            site.entry.path, site.scope)});
-    }
-
-    expected<void, resolve_fold_error> reject_unaddressed(const entry_site &site) const
-    {
-        const std::string unaddressed = m_sweep.unindexed_repeated_container(
-            m_layers.repeated_containers(), site.path);
-        if(unaddressed.empty())
-            return {};
-        return unexpected(error{errc::malformed_source, nucleus::format(
-            "source '{}': key path '{}' addresses repeated container '{}' "
-            "without naming an instance",
-            site.layer.label, site.entry.path, unaddressed)});
+        return unexpected(error{errc::malformed_source, nucleus::format("internal invariant violation: no prefix of '{}' canonicalizes "
+                                                                        "to its declared repeated scope '{}' in fold()'s sweep",
+                                                                        site.entry.path, site.scope)});
     }
 
     expected<key_path, resolve_fold_error> sweep_target(const entry_site &site)
@@ -126,7 +113,7 @@ private:
             return;
         if(!state.buckets.contains(site.scope))
             state.buckets[site.scope] =
-                m_sweep.bucket_by_instance(site.scope, site.scope_is_leaf);
+                    m_sweep.bucket_by_instance(site.scope, site.scope_is_leaf);
         m_sweep.sweep_instance(unwritten(state.buckets[site.scope][key]),
                                site.sweep_unit, site.layer);
     }

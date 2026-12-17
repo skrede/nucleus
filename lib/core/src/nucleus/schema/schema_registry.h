@@ -137,15 +137,12 @@ public:
         return nucleus::keyed_instance_path(container, path, m_elements, m_defined);
     }
 
-    bool key_value_collision(const key_path &container, const key_path &path) const
-    {
-        return nucleus::key_value_collision(container, path, m_elements, m_defined);
-    }
-
     // Text-keyed variant of recognizes() for callers (diagnostics) that already
     // hold a path as a string and want to tell an unknown-path violation apart
     // from a required/identity one without re-parsing.
     bool recognizes_text(const std::string &path) const { return m_defined.declares(path); }
+
+    bool is_container(const std::string &path) const { return m_defined.has_child(path); }
 
     // The schema-projected surface: every declared element path, in canonical
     // order. The CLI surface and the document structure are both this set, which

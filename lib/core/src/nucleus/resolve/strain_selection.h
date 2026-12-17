@@ -35,9 +35,9 @@ public:
 
     strain_selection(const keyspace &building, const provenance &prov,
                      const schema_registry &schema)
-        : m_bucketing(building, schema)
-        , m_provenance(prov)
-        , m_schema(schema)
+            : m_bucketing(building, schema)
+            , m_provenance(prov)
+            , m_schema(schema)
     {
     }
 
@@ -51,21 +51,18 @@ public:
         for(const schema_element &el : m_schema.elements())
             if(el.identity)
                 return {};
-        return unexpected(error{errc::invalid_selection, nucleus::format(
-            "selection '{}' cannot be applied: the schema declares "
-            "no primary key",
-            selection.value())});
+        return unexpected(error{errc::invalid_selection, nucleus::format("selection '{}' cannot be applied: the schema declares "
+                                                                         "no primary key",
+                                                                         selection.value())});
     }
 
     expected<chosen_strain, resolve_fold_error>
     select(const key_path &container, const std::optional<std::string> &selection) const
     {
-        auto bucketed = m_bucketing.bucket(container);
-        if(!bucketed)
-            return unexpected(bucketed.error());
-        if(bucketed.value().empty())
+        strain_buckets strains = m_bucketing.bucket(container);
+        if(strains.empty())
             return unkeyed(container, selection);
-        return resolve_chosen(container, std::move(bucketed).value(), selection);
+        return resolve_chosen(container, std::move(strains), selection);
     }
 
 private:
@@ -78,10 +75,9 @@ private:
     {
         if(!selection.has_value())
             return chosen_strain{};
-        return unexpected(error{errc::invalid_selection, nucleus::format(
-            "selection '{}' does not match any strain in container "
-            "'{}': the container holds no primary-keyed instances",
-            selection.value(), container.str())});
+        return unexpected(error{errc::invalid_selection, nucleus::format("selection '{}' does not match any strain in container "
+                                                                         "'{}': the container holds no primary-keyed instances",
+                                                                         selection.value(), container.str())});
     }
 
     expected<chosen_strain, resolve_fold_error>
@@ -106,17 +102,15 @@ private:
         {
             if(strains.contains(selection.value()))
                 return selection.value();
-            return unexpected(error{errc::invalid_selection, nucleus::format(
-                "selection '{}' does not match any strain in container "
-                "'{}'; available: {}",
-                selection.value(), container.str(), strain_values(strains))});
+            return unexpected(error{errc::invalid_selection, nucleus::format("selection '{}' does not match any strain in container "
+                                                                             "'{}'; available: {}",
+                                                                             selection.value(), container.str(), strain_values(strains))});
         }
         if(strains.size() > 1)
-            return unexpected(error{errc::invalid_selection, nucleus::format(
-                "container '{}' holds {} primary-keyed instances ({}) and "
-                "no instance is selected: a config space resolves "
-                "exactly one",
-                container.str(), strains.size(), strain_values(strains))});
+            return unexpected(error{errc::invalid_selection, nucleus::format("container '{}' holds {} primary-keyed instances ({}) and "
+                                                                             "no instance is selected: a config space resolves "
+                                                                             "exactly one",
+                                                                             container.str(), strains.size(), strain_values(strains))});
         return strains.begin()->first;
     }
 
@@ -139,10 +133,9 @@ private:
         }
         if(found_any)
             return lowest;
-        return unexpected(error{errc::layering_violation, nucleus::format(
-            "strain '{}' in container '{}' has no recorded "
-            "provenance: resolve cannot bound its defining layer",
-            chosen, container.str())});
+        return unexpected(error{errc::layering_violation, nucleus::format("strain '{}' in container '{}' has no recorded "
+                                                                          "provenance: resolve cannot bound its defining layer",
+                                                                          chosen, container.str())});
     }
 };
 

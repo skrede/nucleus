@@ -15,6 +15,7 @@
 
 #include "nucleus/keyspace/entry.h"
 #include "nucleus/keyspace/value.h"
+#include "nucleus/keyspace/canonical_path.h"
 
 #include <pugixml.hpp>
 
@@ -115,6 +116,17 @@ bool is_leaf_element(const pugi::xml_node &node, std::string_view node_path,
                      const schema_projection &proj)
 {
     return node.attributes().empty() && !has_element_child(node) && !proj.is_repeated_container(proj.canonical(node_path).declared);
+}
+
+// A declared container that holds no text has no value to store. An undeclared element beneath an anonymous instance reads
+// as that instance's key, so its declared form is the container; it is emitted all the same, and the core refuses it.
+void emit_leaf(config_source_batch &batch, const pugi::xml_node &leaf, const std::string &path,
+               const capability_descriptor &caps, const schema_projection &proj)
+{
+    const canonical_path at = proj.canonical(path);
+    if(!at.ends_in_key && proj.is_container(at.declared) && !has_text_content(leaf))
+        return;
+    batch.entries.push_back(make_entry(path, read_leaf_value(leaf), caps));
 }
 
 // The value of an element's primary-key field: the attribute named `key_field`,
@@ -222,6 +234,14 @@ reject_mixed_content(const pugi::xml_node &node)
 constexpr std::size_t max_element_depth = 64;
 
 expected<void, config_source_error>
+walk_undropped(const pugi::xml_node &node, const std::string &path,
+               const capability_descriptor &caps, const schema_projection &proj,
+               config_source_batch                          &batch,
+               std::map<std::string, std::set<std::string>> &seen_keys,
+               std::map<std::string, std::size_t>           &ordinal_counters,
+               bool is_root, std::size_t depth);
+
+expected<void, config_source_error>
 walk(const pugi::xml_node &node, std::string_view path,
      const capability_descriptor &caps, const schema_projection &proj,
      config_source_batch &batch, std::string_view skip,
@@ -315,7 +335,7 @@ walk(const pugi::xml_node &node, std::string_view path,
         {
             if(!skip.empty() && skip == std::string_view(child.name()))
                 continue;
-            batch.entries.push_back(make_entry(child_path, read_leaf_value(child), caps));
+            emit_leaf(batch, child, child_path, caps, proj);
             continue;
         }
 
@@ -393,22 +413,40 @@ walk(const pugi::xml_node &node, std::string_view path,
             std::size_t      &ordinal = ordinal_counters[child_path];
             std::string const indexed_path =
                     child_path + "[" + std::to_string(ordinal++) + "]";
-            // Pass "extend" as skip so the recursive walk suppresses the grammar
-            // attribute rather than treating it as an unknown entry.
+            // A skip name that no element or attribute can carry admits the extend
+            // attribute, recorded above, and skips nothing else.
             if(auto r = walk(child, indexed_path, caps, proj, batch,
-                             kExtend, seen_keys, ordinal_counters,
+                             indexed_path, seen_keys, ordinal_counters,
                              false, depth + 1);
                !r)
                 return r;
             continue;
         }
 
-        if(auto r = walk(child, child_path, caps, proj, batch, {}, seen_keys,
-                         ordinal_counters, false, depth + 1);
+        if(auto r = walk_undropped(child, child_path, caps, proj, batch, seen_keys,
+                                   ordinal_counters, false, depth + 1);
            !r)
             return r;
     }
 
+    return {};
+}
+
+// An undeclared element that reads as an instance key and holds only empty containers adds no entry, and would vanish
+// without an error. It gets one of its own for the core to refuse.
+expected<void, config_source_error>
+walk_undropped(const pugi::xml_node &node, const std::string &path,
+               const capability_descriptor &caps, const schema_projection &proj,
+               config_source_batch                          &batch,
+               std::map<std::string, std::set<std::string>> &seen_keys,
+               std::map<std::string, std::size_t>           &ordinal_counters,
+               bool is_root, std::size_t depth)
+{
+    const std::size_t before = batch.entries.size();
+    if(auto r = walk(node, path, caps, proj, batch, {}, seen_keys, ordinal_counters, is_root, depth); !r)
+        return r;
+    if(batch.entries.size() == before && proj.canonical(path).ends_in_key)
+        batch.entries.push_back(make_entry(path, value::view(std::string_view{}), caps));
     return {};
 }
 
@@ -528,11 +566,9 @@ config_source_result xml_source::pull()
         // the round-trip.
         const std::string root_path(root.name());
         if(is_leaf_element(root, root_path, m_projection))
-            batch.entries.push_back(
-                    make_entry(root_path, read_leaf_value(root), capabilities()));
-        else if(auto r = walk(root, std::string_view(root.name()), capabilities(),
-                              m_projection, batch, {}, seen_keys, ordinal_counters,
-                              true, 0);
+            emit_leaf(batch, root, root_path, capabilities(), m_projection);
+        else if(auto r = walk_undropped(root, root_path, capabilities(), m_projection, batch,
+                                        seen_keys, ordinal_counters, true, 0);
                 !r)
             return unexpected(r.error());
     }

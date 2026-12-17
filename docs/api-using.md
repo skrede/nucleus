@@ -173,8 +173,13 @@ outside printable ASCII written as an escape such as `\x1b`.
 under an already-declared node. Referential integrity is enforced at attach
 time. At load, the schema rejects undeclared keys (with a nearest-key
 suggestion), missing `required` fields, and values outside an `enum_element`'s
-`allowed_values`. A space whose schema declares no elements applies no content
-gate — an empty schema is not a claim that nothing is allowed.
+`allowed_values`. The path of every entry is checked when it arrives, from every
+source and whether or not the entry would reach the result: a misspelled key
+refuses the load in an instance that is not selected too. A container carries no
+value of its own, so a value on a path with declared children, the empty string
+included, is refused as well. `required` and `allowed_values` are checked on the
+resolved configuration. A space whose schema declares no elements applies no
+content gate — an empty schema is not a claim that nothing is allowed.
 
 ```cpp
 if(!builder.register_element(nucleus::element("server", nucleus::anchor::root())))
@@ -358,8 +363,9 @@ primary-key value names which instance was selected, not a permanent path
 segment. Exactly one segment beneath a keyed container is read as the key, and
 only where the schema declares no such child: in `cluster/server/primary/port`
 the key is `primary`, while `cluster/server/port` has none. A second undeclared
-segment is kept, so `cluster/server/primary/prot` resolves to the undeclared
-`cluster/server/prot` and refuses the load.
+segment is not a key, so `cluster/server/primary/prot` and
+`cluster/server/primary/extra/port` are undeclared and refuse the load, whichever
+instance is selected.
 
 Selection is a per-load parameter (`load_options::selection`, below). Rules:
 
@@ -632,14 +638,16 @@ struct load_options {
 2. **auto-gates capabilities**: the schema's shape derives its requirements and
    the assembled stack is gated before any fold — a hard shortfall is a loud
    named error, a soft one degrades observably (no host call required);
-3. folds all layers onto one keyspace, expanding `${...}` tokens per source as
-   it goes — documents (and their inheritance chains) occupy the lowest ranks,
+3. folds all layers onto one keyspace, checking the path of every entry against
+   the schema as it arrives and then expanding the `${...}` tokens in its value;
+   every undeclared path is collected and reported in one error, before anything
+   is selected — documents (and their inheritance chains) occupy the lowest ranks,
    then the stack's sources in stack order above them, so a stack source
    overrides document content, except a keyed value in the selected strain:
    that obeys the scope policy like a document's, so under `file_level` and the
    default policy it does not replace content the policy keeps;
-4. slices the selected strain, validates against the schema, converts typed
-   paths, and freezes the result into an immutable `config`.
+4. slices the selected strain, validates the values against the schema, converts
+   typed paths, and freezes the result into an immutable `config`.
 
 The stack is borrowed, not consumed: it stays valid afterward, so the same
 stack can pre-flight via `check_capabilities()` and then load, or load more

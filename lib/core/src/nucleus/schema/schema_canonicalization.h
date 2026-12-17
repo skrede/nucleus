@@ -13,7 +13,6 @@
 #include <span>
 #include <string>
 #include <vector>
-#include <cstddef>
 #include <optional>
 #include <algorithm>
 #include <string_view>
@@ -37,21 +36,6 @@ inline std::string instance_under(const key_path &container, const key_path &pat
     if(!instance.empty())
         instance += key_path::separator;
     return instance + inner[outer.size()];
-}
-
-// `path` with the segment directly under `container` removed -- the remainder
-// re-laid onto the container as if that segment were a transient key value.
-inline std::string key_stripped(const key_path &container, const key_path &path)
-{
-    const std::vector<std::string> &inner    = path.segments();
-    std::string                     stripped = container.str();
-    for(std::size_t i = container.segments().size() + 1; i < inner.size(); ++i)
-    {
-        if(!stripped.empty())
-            stripped += key_path::separator;
-        stripped += inner[i];
-    }
-    return stripped;
 }
 
 inline canonical_path canonical_in(std::string_view path, std::span<const schema_element> declared,
@@ -83,32 +67,6 @@ inline bool keyed_instance_path(const key_path &container, const key_path &path,
         return false;
     const std::string instance = instance_under(container, path);
     return !instance.empty() && !defined.contains_text(instance);
-}
-
-// Detects a primary-key value that collides with a declared element name: the path
-// extends a keyed container by a segment that IS a declared node (so
-// keyed_instance_path cannot treat it as a transient key), yet stripping that
-// segment re-lays the remainder onto a declared path -- the shape of an instance
-// literally named after a sibling element (e.g. a strain keyed "port" under a
-// container declaring a "port" leaf). Such an instance can never be bucketed or
-// selected, so the slice step reports it loudly instead of letting validation fail
-// later with an unrelated unknown-key suggestion.
-inline bool key_value_collision(const key_path &container, const key_path &path,
-                                std::span<const schema_element> declared,
-                                const schema_defined_nodes     &defined)
-{
-    if(path.size() <= container.size() + 1 || !has_primary_key(declared, container.str()))
-        return false;
-    // A non-declared segment is a true transient key value; keyed_instance_path
-    // buckets it and no collision exists.
-    const std::string instance = instance_under(container, path);
-    if(instance.empty() || !defined.contains_text(instance))
-        return false;
-    // A path that is itself declared (or a prefix of a declared path) is ordinary
-    // declared content, not an instance.
-    if(defined.contains_text(path.str()))
-        return false;
-    return defined.contains_text(key_stripped(container, path));
 }
 
 inline bool ordinal_segment(const std::string &segment)

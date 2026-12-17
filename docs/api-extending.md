@@ -120,6 +120,9 @@ concept inheriting_source =
   a forged one from a genuine child. Ask `schema_projection::key_fault(container, key)`
   before emitting anything beneath the key. It returns the reason to report, with
   `errc::schema_violation`, or `nullopt` when the value can name an instance.
+  An entry on a container is refused, an empty one included, so a source leaves out an
+  empty node whose `declared` path `schema_projection::is_container()` confirms, unless
+  the path `ends_in_key`: that node is undeclared, and leaving it out would hide it.
 - `inheritance() const` — called by the chain walker after `pull()` completes;
   returns the source's [`inherit_declaration`](#inheritance).
 

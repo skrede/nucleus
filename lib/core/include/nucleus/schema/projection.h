@@ -68,6 +68,8 @@ public:
         return m_repeated_containers.contains(std::string(container_path));
     }
 
+    bool is_container(const std::string &declared) const { return m_declared.has_child(declared); }
+
     canonical_path canonical(std::string_view path) const
     {
         return canonical_path_of(

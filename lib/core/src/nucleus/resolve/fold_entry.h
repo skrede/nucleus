@@ -54,7 +54,7 @@ public:
             , m_budget(budget)
             , m_displaced(displaced)
             , m_placement(layers, sweep, schema)
-            , m_admission(schema)
+            , m_admission(schema, cli, sweep)
     {
     }
 
@@ -63,12 +63,17 @@ public:
     expected<void, resolve_fold_error>
     fold_one(const keyspace_entry &entry, const layered_handle &layer)
     {
-        auto expanded = expand(entry, layer);
-        if(!expanded)
-            return unexpected(expanded.error());
         auto parsed = parse_path(entry, layer);
         if(!parsed)
             return unexpected(parsed.error());
+        const auto admitted = m_admission.admits_path(parsed.value(), m_layers.repeated_containers(), entry, layer);
+        if(!admitted)
+            return unexpected(admitted.error());
+        if(!admitted.value())
+            return {};
+        auto expanded = expand(entry, layer);
+        if(!expanded)
+            return unexpected(expanded.error());
         if(!m_admission.admits_key_value(parsed.value(), entry.value.text(), expanded.value()))
             return {};
         auto claimed = intercept(parsed.value(), entry, expanded.value(), layer);

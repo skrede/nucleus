@@ -74,12 +74,49 @@ additions. Entries describe behavior, not internals.
 - **An undeclared path beneath a primary-keyed container is now refused.** Exactly
   one segment beneath such a container is read as the key; what follows it has to be
   declared, or the load fails with `errc::schema_violation` naming the path. Under
-  0.4.2 every undeclared segment was dropped, so `cluster/server/a/x/y/port` set
+  0.4.2 every undeclared segment was dropped, so `cluster/server/a/x/port` set
   `cluster/server/port` and the misspelled `cluster/server/a/prot` set
-  `cluster/server`. This turns a previously clean load into a failure. One extra
-  level whose remainder is declared still loads, but beneath that level:
-  `cluster/server/a/x/port` now sets `cluster/server/x/port` &mdash; a silent value
-  change.
+  `cluster/server`. This turns a previously clean load into a failure. Correct the
+  path, or declare the element.
+- **An undeclared path now fails the load wherever it stands.** Every entry of every
+  source is checked when it arrives, so `errc::schema_violation` is also returned for an
+  undeclared path in an instance that is not selected, in an instance that a higher layer
+  replaces, in content the scope policy drops, and in an XML document for an empty
+  element, or one that holds only empty containers, beneath an instance without a key.
+  Under 0.4.2 each of these loaded without an error. This turns a previously clean load
+  into a failure. A configuration shared by several machines, each selecting its own
+  instance, now fails on all of them for a misspelling in one instance: load it once on
+  0.4.3 and correct every path the message lists before rolling it out. Allowed values
+  and `required` are still judged on the resolved configuration only.
+- **A value on a container is now refused.** `cluster/server=80` fails the load with
+  `errc::schema_violation` when anything is declared beneath `cluster/server`, and so do
+  the empty `cluster/server=""`, the flag `--cluster-server`, and `<server>80</server>` in
+  a document. The check covers every instance, selected or not, and every collection,
+  including one merged by key. A value on a collection that is addressed by ordinal,
+  written without an ordinal, returns `errc::malformed_source` as before, now inside a
+  collection merged by key too. Under 0.4.2 the value was stored beside the container's
+  children. This turns a previously clean load into a failure. Remove the value, or move
+  it to a declared field.
+- **An empty XML element on a declared container now stores nothing.** `<server/>`, or one
+  that holds only whitespace or comments, used to store `cluster/server` as the empty
+  string; the key is now absent from the result &mdash; a silent value change. Text in a
+  CDATA section is a value, even an empty one, and is refused. An empty element on a leaf
+  still stores the empty string. A document source of your own has to leave such an entry
+  out too; the new `schema_projection::is_container()` tells it which paths are containers.
+- **An XML child element named `extend` of a repeated instance is now read like any other
+  element.** Under 0.4.2 `<node><extend>x</extend></node>` dropped it without an error;
+  only the attribute `extend=` is grammar. It is refused with `errc::schema_violation` when
+  the schema does not declare it, which turns a previously clean load into a failure, and
+  stored when the schema does &mdash; a silent value change.
+- **A load with several faults can report another error code.** A path is judged before
+  its value and before the selection. A load that holds an undeclared path and a selection
+  that matches nothing returns `errc::schema_violation`, before `errc::invalid_selection`.
+  An entry with a malformed path and an unknown token returns `errc::malformed_source`,
+  before `errc::unresolved_token`; one with an undeclared path and an unknown token returns
+  `errc::schema_violation`, before `errc::unresolved_token`. An undeclared path that runs
+  through a repeated container without naming an instance returns `errc::schema_violation`,
+  before `errc::malformed_source`. These are changed error codes; every one of these loads
+  failed under 0.4.2 too.
 - **Content beneath a primary key anchored at the root is now kept.** `a/name` and
   `a/port` load as `name` and `port`; under 0.4.2 the load succeeded and the result
   was empty &mdash; a silent value change.

@@ -1,5 +1,6 @@
 #include "known_failing/load_test_support.h"
 
+#include "nucleus/error.h"
 #include "nucleus/config_space.h"
 
 #include "nucleus/schema/anchor.h"
@@ -29,20 +30,27 @@ std::vector<schema_element> keyed_server_with_port()
     return elements;
 }
 
+std::string verdict_on_container(const std::string &path, const load_result &refused)
+{
+    CHECK(refused.error().code == errc::schema_violation);
+    CHECK(refused.error().message.find("path '" + path + "' names a container") != std::string::npos);
+    return "refused";
+}
+
 std::vector<std::string> outcomes_without_and_with_a_key(const std::string &path)
 {
     std::vector<std::string> outcomes;
     for(const std::vector<schema_element> &elements : {server_with_port(), keyed_server_with_port()})
     {
         const load_result result = load_values(sealed_space(elements), {{path, "80"}});
-        outcomes.push_back(result ? outcome(result) : "refused");
+        outcomes.push_back(result ? outcome(result) : verdict_on_container(path, result));
     }
     return outcomes;
 }
 
 }
 
-TEST_CASE("a scalar on a structural node is refused", "[known_failing][schema][!shouldfail]")
+TEST_CASE("a scalar on a structural node is refused", "[schema]")
 {
     REQUIRE(outcomes_without_and_with_a_key("cluster/server") == std::vector<std::string>{"refused", "refused"});
 }

@@ -24,7 +24,7 @@ load_result load_at(const std::string &path)
 
 }
 
-TEST_CASE("an undeclared field of a keyed instance is refused", "[known_failing][schema][!shouldfail]")
+TEST_CASE("an undeclared field of a keyed instance is refused", "[schema]")
 {
     REQUIRE(verdict_on_misspelled("prot", load_at("server/prot")) == "refused, naming prot");
 }

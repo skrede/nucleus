@@ -86,6 +86,11 @@ How it realizes the seams:
   ordinal is an `errc::schema_violation`, an empty one an `errc::malformed_source`. It
   reads the key as written, because that text becomes the path segment, so a `/` inside a
   token counts too: `name="${rel:auth/user}"` is refused, `name="${rel:port}"` is not.
+- **Empty elements.** An element without text, such as `<server/>`, stores nothing when
+  the schema declares children beneath it, and the empty string when it is a leaf. A
+  CDATA section is text even when it is empty, so one on a container is refused like any
+  other value there. An undeclared element is always passed on, also when it is empty or
+  holds only empty containers, so the load refuses it instead of losing it.
 - **Inheritance.** It is the only shipped source that participates in
   inheritance chains, via two grammar attributes:
   - `inherit=` on the **document root** populates `inheritance()`:
@@ -95,7 +100,8 @@ How it realizes the seams:
     Placing `inherit=` on any non-root element is a loud parse error.
   - `extend=` on a **keyed instance element** emits an `extend_disposition`:
     `extend="narrow"` or `extend="wide"`; any other value is a loud parse
-    error.
+    error. Only the attribute is grammar: a child element named `extend` is read
+    like any other element.
   The chain walker caps the depth at `inherit_policy::depth_cap` (default 16)
   and consults `inherit_policy::admissibility` for each fetched parent.
 

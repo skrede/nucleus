@@ -79,6 +79,18 @@ public:
         return {};
     }
 
+    expected<void, resolve_fold_error>
+    require_addressed(const std::set<std::string> &containers, const key_path &path,
+                      const keyspace_entry &entry, const layered_handle &layer) const
+    {
+        const std::string unaddressed = unindexed_repeated_container(containers, path);
+        if(unaddressed.empty())
+            return {};
+        return unexpected(error{errc::malformed_source, nucleus::format("source '{}': key path '{}' addresses repeated container '{}' "
+                                                                        "without naming an instance",
+                                                                        layer.label, entry.path, unaddressed)});
+    }
+
     // Files each entry under the sweep key the entry loop derives, so one scan per scope per layer
     // serves every instance sweep and resolution stays linear in the instance count.
     std::map<std::string, std::vector<key_path>>

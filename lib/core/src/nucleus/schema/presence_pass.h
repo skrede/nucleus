@@ -3,15 +3,16 @@
 
 #include "nucleus/schema/schema.h"
 #include "nucleus/schema/instance_paths.h"
+#include "nucleus/schema/path_admission.h"
 #include "nucleus/schema/schema_validation.h"
 
 #include "nucleus/format.h"
 
 #include "nucleus/keyspace/key_path.h"
-#include "nucleus/keyspace/canonical_path.h"
 
 #include <string>
 #include <vector>
+#include <utility>
 #include <algorithm>
 
 namespace nucleus {
@@ -27,9 +28,9 @@ public:
     {
         for(const key_path &path : in.paths)
         {
-            const canonical_path at = in.schema.canonical(path.str());
-            if(at.ends_in_key || !in.schema.recognizes_text(at.declared))
-                out.push_back(schema_violation{path.str(), nucleus::format("path '{}' is not declared by the schema", path.str())});
+            const std::string text = path.str();
+            if(auto fault = path_fault(in.schema, text, text))
+                out.push_back(schema_violation{text, *std::move(fault)});
         }
     }
 
