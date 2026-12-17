@@ -30,15 +30,15 @@ std::vector<cell> judged(const std::vector<cell> &cells)
 TEST_CASE("the single-layer rules list the expected cells", "[feature_matrix][single_layer]")
 {
     const cell_split cells = split_by(judged(artifact_free_cells()), known_failing_single_layer);
-    CHECK(cells.unlisted.size() == 46);
-    CHECK(cells_per_mechanism(single_layer_mechanisms, cells.listed) == std::vector<std::size_t>{68, 19, 12, 2, 2, 4, 4, 13, 2});
+    CHECK(cells.unlisted.size() == 86);
+    CHECK(cells_per_mechanism(single_layer_mechanisms, cells.listed) == std::vector<std::size_t>{92, 19, 12, 6, 2, 4, 8, 13, 2});
 }
 
 TEST_CASE("each reason for withholding a verdict covers the expected cells", "[feature_matrix][single_layer]")
 {
     const std::vector<cell> cells = split_by(artifact_free_cells(), gets_no_verdict).listed;
-    CHECK(cells.size() == 70);
-    CHECK(std::ranges::count_if(cells, loses_its_keyed_routes_to_the_selected_strain) == 57);
+    CHECK(cells.size() == 106);
+    CHECK(std::ranges::count_if(cells, loses_its_keyed_routes_to_the_selected_strain) == 93);
     CHECK(std::ranges::count_if(cells, awaits_the_unit_a_nested_keyed_route_replaces) == 7);
     CHECK(std::ranges::count_if(cells, supplies_a_keyed_collection_through_an_anonymous_server) == 6);
 }

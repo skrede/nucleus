@@ -30,7 +30,7 @@ inline entries stored_entries(const config &loaded)
 
 inline bool overlay_stands_alone(const cell &at)
 {
-    return at.overlay == overlay_kind::indexed || at.overlay == overlay_kind::unindexed || at.overlay == overlay_kind::whole;
+    return at.overlay == overlay_kind::indexed || at.overlay == overlay_kind::unindexed || whole_instances(at);
 }
 
 // A plain-ordinal patch and a nested write are fragments, so those cells judge the document beneath them.

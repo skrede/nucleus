@@ -18,8 +18,8 @@ using namespace nucleus::feature_matrix;
 TEST_CASE("the conservation rules list the expected cells", "[feature_matrix][conservation]")
 {
     const cell_split cells = split_by(artifact_free_cells(), known_failing_conservation);
-    CHECK(cells.unlisted.size() == 83);
-    CHECK(cells_per_mechanism(conservation_mechanisms, cells.listed) == std::vector<std::size_t>{68, 19, 12, 16, 44});
+    CHECK(cells.unlisted.size() == 167);
+    CHECK(cells_per_mechanism(conservation_mechanisms, cells.listed) == std::vector<std::size_t>{92, 19, 12, 16, 44});
 }
 
 TEST_CASE("every value a single layer supplies is stored", "[feature_matrix][conservation]")

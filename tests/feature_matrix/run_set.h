@@ -6,14 +6,18 @@
 
 #include <set>
 #include <vector>
+#include <utility>
 #include <iterator>
 #include <algorithm>
 #include <functional>
 
 namespace nucleus::feature_matrix {
 
+// The source of an overlay bears on the load only, so one artifact is enough to cross it with every other axis.
 inline bool hot_spot(const cell &at)
 {
+    if(at.overlay == overlay_kind::whole_runtime)
+        return at.artifact == artifact_kind::xml;
     const bool one_document = !strained(at) && at.overlay == overlay_kind::no_overlay;
     const bool flat_overlay = at.overlay == overlay_kind::indexed || at.overlay == overlay_kind::unindexed;
     if(keyed(at) && (at.leaf == leaf_shape::repeated_leaf || at.overlay == overlay_kind::whole))
@@ -23,13 +27,22 @@ inline bool hot_spot(const cell &at)
     return strained(at) && at.leaf == leaf_shape::container && flat_overlay;
 }
 
+inline bool one_source_per_overlay(const cell &at)
+{
+    return at.overlay != overlay_kind::whole_runtime;
+}
+
+// The second source of whole instances only adds cells: the pairs are covered without it first.
 inline const std::vector<cell> &run_set()
 {
     static const std::vector<cell> cells = []
     {
         const std::vector<cell> candidates = legal_cells();
-        std::vector<cell>       picked     = pairwise_cells(candidates);
+        std::vector<cell>       one_source;
+        std::ranges::copy_if(candidates, std::back_inserter(one_source), one_source_per_overlay);
+        std::vector<cell> picked = pairwise_cells(one_source);
         std::ranges::copy_if(candidates, std::back_inserter(picked), hot_spot);
+        picked = pairwise_cells(candidates, std::move(picked));
         const std::set<cell> distinct(picked.begin(), picked.end());
         return std::vector<cell>(distinct.begin(), distinct.end());
     }();

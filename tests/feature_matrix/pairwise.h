@@ -10,7 +10,7 @@
 
 namespace nucleus::feature_matrix {
 
-inline constexpr std::size_t digit_count = 22;
+inline constexpr std::size_t digit_count = 23;
 
 using pair_set = std::bitset<digit_count * digit_count>;
 
@@ -29,12 +29,14 @@ inline pair_set pairs_of(const cell &at)
 }
 
 // Greedy covering array. max_element returns the first of equal cells, so every platform picks the same set.
-inline std::vector<cell> pairwise_cells(const std::vector<cell> &candidates)
+// What is already picked stays, and only the pairs it leaves open are covered.
+inline std::vector<cell> pairwise_cells(const std::vector<cell> &candidates, std::vector<cell> picked = {})
 {
     pair_set uncovered;
     for(const cell &at : candidates)
         uncovered |= pairs_of(at);
-    std::vector<cell> picked;
+    for(const cell &at : picked)
+        uncovered &= ~pairs_of(at);
     while(uncovered.any())
     {
         const auto gain = [&uncovered](const cell &at)

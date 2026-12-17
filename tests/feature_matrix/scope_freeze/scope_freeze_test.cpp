@@ -39,8 +39,8 @@ std::vector<cell> strained_cells(const std::vector<cell> &cells)
 TEST_CASE("the scope rules list the expected cells", "[feature_matrix][scope_freeze]")
 {
     const cell_split cells = split_by(strained_cells(artifact_free_cells()), known_failing_scope_freeze);
-    CHECK(cells.unlisted.size() == 18);
-    CHECK(cells_per_mechanism(scope_freeze_mechanisms, cells.listed) == std::vector<std::size_t>{54, 19, 12, 12, 12, 65});
+    CHECK(cells.unlisted.size() == 45);
+    CHECK(cells_per_mechanism(scope_freeze_mechanisms, cells.listed) == std::vector<std::size_t>{72, 19, 12, 24, 12, 89});
 }
 
 TEST_CASE("a strain takes nothing its scope policy excludes", "[feature_matrix][scope_freeze]")

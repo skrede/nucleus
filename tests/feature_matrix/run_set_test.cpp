@@ -34,10 +34,10 @@ std::set<axis_pair> covered_pairs(const std::vector<cell> &cells)
 
 TEST_CASE("the matrix selects the expected number of cells", "[feature_matrix]")
 {
-    CHECK(legal_cells().size() == 1656);
-    CHECK(pairwise_cells(legal_cells()).size() == 24);
-    CHECK(run_set().size() == 690);
-    CHECK(artifact_free_cells().size() == 242);
+    CHECK(legal_cells().size() == 1980);
+    CHECK(pairwise_cells(legal_cells()).size() == 29);
+    CHECK(run_set().size() == 800);
+    CHECK(artifact_free_cells().size() == 350);
     CHECK(schema_shape_cells().size() == 54);
 }
 
@@ -58,7 +58,7 @@ TEST_CASE("the selected cells cover every pair of axis values that a legal cell 
 TEST_CASE("splitting a selection keeps every cell once", "[feature_matrix]")
 {
     const cell_split split = split_by(run_set(), hot_spot);
-    CHECK(split.listed.size() == 672);
-    CHECK(split.unlisted.size() == 18);
+    CHECK(split.listed.size() == 780);
+    CHECK(split.unlisted.size() == 20);
     CHECK(std::ranges::none_of(split.unlisted, hot_spot));
 }

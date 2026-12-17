@@ -33,7 +33,8 @@ inline entries overlay_entries(const cell &at)
         case overlay_kind::indexed:
         case overlay_kind::unindexed:     return flat_entries(at);
         case overlay_kind::plain_ordinal: return {{route_path(at, 0) + "/port", "overlay-patched-port"}};
-        case overlay_kind::whole:         return whole_document(at).values;
+        case overlay_kind::whole:
+        case overlay_kind::whole_runtime: return whole_document(at).values;
         case overlay_kind::nested_only:   return {{route_path(at, 0) + "/id", overlay_id(at)}};
     }
     return {};

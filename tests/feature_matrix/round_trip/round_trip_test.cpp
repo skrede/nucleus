@@ -18,8 +18,8 @@ using namespace nucleus::feature_matrix;
 TEST_CASE("the round-trip rules list the expected cells", "[feature_matrix][round_trip]")
 {
     const cell_split cells = split_by(run_set(), known_failing_round_trip);
-    CHECK(cells.unlisted.size() == 180);
-    CHECK(cells_per_mechanism(round_trip_mechanisms, cells.listed) == std::vector<std::size_t>{204, 55, 36, 48, 48, 44, 3, 72});
+    CHECK(cells.unlisted.size() == 250);
+    CHECK(cells_per_mechanism(round_trip_mechanisms, cells.listed) == std::vector<std::size_t>{228, 55, 36, 64, 48, 44, 3, 72});
 }
 
 TEST_CASE("what an emitter writes reloads to the same keys and values", "[feature_matrix][round_trip]")

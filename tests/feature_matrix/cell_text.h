@@ -41,6 +41,7 @@ inline std::string_view to_string(overlay_kind overlay)
         case overlay_kind::plain_ordinal: return "plain_ordinal";
         case overlay_kind::whole:         return "whole";
         case overlay_kind::nested_only:   return "nested_only";
+        case overlay_kind::whole_runtime: return "whole_runtime";
     }
     return "unknown";
 }

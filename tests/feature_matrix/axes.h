@@ -32,6 +32,7 @@ enum class overlay_kind : std::uint8_t
     plain_ordinal,
     whole,
     nested_only,
+    whole_runtime,
 };
 
 enum class leaf_shape : std::uint8_t
@@ -69,7 +70,7 @@ struct cell
 
 using cell_digits = std::array<std::uint8_t, 6>;
 
-inline constexpr cell_digits extents{3, 4, 6, 3, 3, 3};
+inline constexpr cell_digits extents{3, 4, 7, 3, 3, 3};
 
 inline cell_digits digits_of(const cell &at)
 {
@@ -94,6 +95,18 @@ inline bool keyed(const cell &at)
 inline bool strained(const cell &at)
 {
     return at.strain != strain_kind::no_strain;
+}
+
+// Two sources carry the same whole instances.
+inline bool whole_instances(const cell &at)
+{
+    return at.overlay == overlay_kind::whole || at.overlay == overlay_kind::whole_runtime;
+}
+
+// An ordinal stands at every repeated step, the leaf included.
+inline bool writes_resolved_paths(const cell &at)
+{
+    return at.overlay == overlay_kind::indexed || at.overlay == overlay_kind::whole_runtime;
 }
 
 inline bool legal(const cell &at)

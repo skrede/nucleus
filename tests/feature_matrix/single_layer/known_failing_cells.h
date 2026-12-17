@@ -14,7 +14,7 @@ namespace nucleus::feature_matrix {
 // A keyed merge stores the document's repeated leaf without ordinals, which clashes with the overlay's indexed one.
 inline constexpr mechanism keyed_merge_drops_the_ordinals_of_a_leaf{
         [](const cell &at)
-        { return keyed(at) && at.leaf == leaf_shape::repeated_leaf && at.overlay == overlay_kind::indexed; },
+        { return keyed(at) && at.leaf == leaf_shape::repeated_leaf && writes_resolved_paths(at); },
         outcome::refused_load, reason_fragments{"/route/hop' has conflicting concrete paths", "must use one indexed storage shape"}};
 
 // The overlay is the only layer whose values this invariant compares.
@@ -25,7 +25,7 @@ inline constexpr mechanism keyed_merge_collapses_the_leaf_of_an_overlay{
 
 inline constexpr mechanism nested_keyed_collection_outlives_its_instance{
         [](const cell &at)
-        { return keyed(at) && at.place == anchor_place::under_repeated && at.overlay == overlay_kind::whole; },
+        { return keyed(at) && at.place == anchor_place::under_repeated && whole_instances(at); },
         outcome::violated, reason_fragments{"1 mixed: path:base.xml + stack[0] in cluster/node[0];"}};
 
 // Under the file-level policy that reaches keyed routes outside the strain's container too.
