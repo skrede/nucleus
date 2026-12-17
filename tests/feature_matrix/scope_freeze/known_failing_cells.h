@@ -17,7 +17,6 @@ inline constexpr mechanism ignored_strain_scope_admits_routes{
         keyed_collection_ignores_the_strain_scope, outcome::violated, reason_fragments{"the second document gave only routes:"}};
 
 inline constexpr std::array scope_freeze_mechanisms{
-        identity_group_at_the_root,
         keyed_merge_drops_the_ordinals_of_a_leaf,
         flat_grouping_splits_a_repeated_leaf,
         ignored_strain_scope_admits_routes};

@@ -15,7 +15,7 @@ namespace nucleus::feature_matrix {
 inline constexpr mechanism keyed_merge_drops_the_ordinals_of_a_leaf{
         [](const cell &at)
         { return keyed(at) && at.leaf == leaf_shape::repeated_leaf && writes_resolved_paths(at); },
-        outcome::refused_load, reason_fragments{"/route/hop' has conflicting concrete paths", "must use one indexed storage shape"}};
+        outcome::refused_load, reason_fragments{"route/hop' has conflicting concrete paths", "must use one indexed storage shape"}};
 
 // The overlay is the only layer whose values this invariant compares.
 inline constexpr mechanism keyed_merge_collapses_the_leaf_of_an_overlay{
@@ -46,7 +46,6 @@ inline constexpr mechanism strain_merges_an_ordinal_instance_by_field{
         outcome::violated, reason_fragments{"1 mixed: path:base.xml + stack[0] in cluster/server/node[0]/route[0];"}};
 
 inline constexpr std::array single_layer_mechanisms{
-        identity_group_at_the_root,
         keyed_merge_drops_the_ordinals_of_a_leaf,
         flat_grouping_splits_a_repeated_leaf,
         keyed_merge_collapses_the_leaf_of_an_overlay,

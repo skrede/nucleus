@@ -70,6 +70,8 @@ builder.register_identity_group(
         .members({"output"}).field("name"));   // "name" is the merge key
 ```
 
+The namespace may sit at `anchor::root()` when the repeated element is a top-level one.
+
 Surviving instances are re-indexed to contiguous ordinals in a stable order
 (defining-layer rank, then original ordinal), and provenance travels with every instance.
 The merge runs after all layers are folded and before strain slicing, so it sees every layer

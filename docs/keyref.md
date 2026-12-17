@@ -26,7 +26,8 @@ builder.register_element(
 
 The target namespace is named explicitly, never inferred. The identity group
 must be registered before a keyref that names it; an unregistered namespace is
-a loud registration error.
+a loud registration error. The namespace may also sit at `anchor::root()`, pooling
+top-level element-types.
 
 ## Repeated-scope candidate derivation
 

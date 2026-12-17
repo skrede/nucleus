@@ -9,11 +9,6 @@
 
 namespace nucleus::feature_matrix {
 
-inline constexpr mechanism identity_group_at_the_root{
-        [](const cell &at)
-        { return keyed(at) && at.place == anchor_place::root; },
-        outcome::refused_schema, reason_fragments{"has no declared identifier field 'id'"}};
-
 // The second value of a repeated leaf is taken for the start of the next instance.
 inline constexpr mechanism flat_grouping_splits_a_repeated_leaf{
         [](const cell &at)
@@ -32,7 +27,6 @@ inline constexpr mechanism keyed_merge_collapses_a_repeated_leaf{
         keyed_route_repeats_a_leaf_without_ordinals, outcome::violated, a_repeated_leaf_holds_only_its_last_value};
 
 inline constexpr std::array conservation_mechanisms{
-        identity_group_at_the_root,
         flat_grouping_splits_a_repeated_leaf,
         keyed_merge_collapses_a_repeated_leaf};
 

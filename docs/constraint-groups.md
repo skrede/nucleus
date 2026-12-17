@@ -45,6 +45,10 @@ The cardinality verb is the terminal — `at_most(n)`, `exactly(n)`, or `at_leas
 counted over the **active** members of *each* instance of the anchor container (a
 repeated container is checked per instance).
 
+A bound that no configuration can meet is refused at registration: `exactly(n)` or
+`at_least(n)` with `n` larger than the number of members returns
+`errc::rejected_registration`. In a `choice` each option counts as one member.
+
 ### Member activation — `when_value`
 
 A bare member is active iff present. A `when_value` member is active iff its resolved
@@ -113,6 +117,8 @@ builder.register_identity_group(
         .field("name"));
 ```
 
+- The group may be anchored at the root, `anchor::root()`, when its member element-types
+  are top-level elements.
 - The collision key is the **identifier value alone** — the same value under two
   different element-types is also an error (a reference by name would be ambiguous).
   The diagnostic names both colliders and their element-types.

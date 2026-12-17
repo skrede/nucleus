@@ -5,8 +5,6 @@
 #include "feature_matrix/verdict.h"
 #include "feature_matrix/mechanism.h"
 
-#include "feature_matrix/conservation/known_failing_cells.h"
-
 #include <array>
 
 namespace nucleus::feature_matrix {
@@ -17,7 +15,7 @@ inline constexpr mechanism schema_gate_quotes_a_value_unescaped{
         { return true; },
         outcome::violated, reason_fragments{"2 newlines, 4 other controls, value not shown:"}};
 
-inline constexpr std::array diagnostic_shape_mechanisms{identity_group_at_the_root, schema_gate_quotes_a_value_unescaped};
+inline constexpr std::array diagnostic_shape_mechanisms{schema_gate_quotes_a_value_unescaped};
 
 inline bool known_failing_diagnostic_shape(const cell &at)
 {

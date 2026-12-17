@@ -5,8 +5,6 @@
 #include "feature_matrix/verdict.h"
 #include "feature_matrix/mechanism.h"
 
-#include "feature_matrix/conservation/known_failing_cells.h"
-
 #include <array>
 
 namespace nucleus::feature_matrix {
@@ -16,7 +14,7 @@ namespace nucleus::feature_matrix {
 inline constexpr mechanism strain_key_hides_an_undeclared_segment{
         strained, outcome::violated, reason_fragments{"only directly beneath the strain key:"}};
 
-inline constexpr std::array typo_rejection_mechanisms{identity_group_at_the_root, strain_key_hides_an_undeclared_segment};
+inline constexpr std::array typo_rejection_mechanisms{strain_key_hides_an_undeclared_segment};
 
 inline bool known_failing_typo_rejection(const cell &at)
 {

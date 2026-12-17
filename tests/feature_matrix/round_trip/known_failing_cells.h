@@ -36,7 +36,6 @@ inline constexpr mechanism argv_restates_the_strain_name{
         outcome::refused_reload, reason_fragments{"identity field 'cluster/server/name' is read-only"}};
 
 inline constexpr std::array round_trip_mechanisms{
-        identity_group_at_the_root,
         keyed_merge_drops_the_ordinals_of_a_leaf,
         flat_grouping_splits_a_repeated_leaf,
         xml_refuses_a_leaf_stored_without_ordinals,

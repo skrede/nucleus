@@ -10,6 +10,7 @@
 #include "nucleus/expected.h"
 
 #include "nucleus/keyspace/key_path.h"
+#include "nucleus/keyspace/canonical_path.h"
 
 #include "nucleus/utility/escaped_text.h"
 
@@ -19,14 +20,12 @@
 
 namespace nucleus {
 
-inline schema_attach_result check_group_member_declared(const constraint_group &group,
-                                                        const key_path &container,
-                                                        const std::string &member,
+inline schema_attach_result check_group_member_declared(const constraint_group     &group,
+                                                        const key_path             &container,
+                                                        const std::string          &member,
                                                         const schema_defined_nodes &defined)
 {
-    const std::string member_path = container.empty()
-        ? member : container.str() + key_path::separator + member;
-    if(defined.contains_text(member_path))
+    if(defined.contains_text(extended_path(container.str(), member)))
         return {};
     return unexpected(nucleus::format(
             "constraint group '{}' member '{}' is not a declared "
@@ -36,7 +35,7 @@ inline schema_attach_result check_group_member_declared(const constraint_group &
 
 // A member declaring a bundle stands for every path in the bundle; a bare member
 // stands for itself.
-inline schema_attach_result check_group_members_declared(const constraint_group &group,
+inline schema_attach_result check_group_members_declared(const constraint_group     &group,
                                                          const schema_defined_nodes &defined)
 {
     const key_path container = group.container();
@@ -46,7 +45,7 @@ inline schema_attach_result check_group_members_declared(const constraint_group 
     for(const group_member &m : group.members)
     {
         const std::vector<std::string> names =
-            m.bundle.empty() ? std::vector<std::string>{m.name} : m.bundle;
+                m.bundle.empty() ? std::vector<std::string>{m.name} : m.bundle;
         for(const std::string &n : names)
         {
             if(auto r = check_group_member_declared(group, container, n, defined); !r)
@@ -56,12 +55,20 @@ inline schema_attach_result check_group_members_declared(const constraint_group 
     return {};
 }
 
+inline schema_attach_result check_group_bound_satisfiable(const constraint_group &group)
+{
+    if(group.bound == group_bound::at_most || group.count <= group.members.size())
+        return {};
+    return unexpected(nucleus::format("constraint group '{}' requires {} active members but declares {}",
+                                      escaped_text(group.name), group.count, group.members.size()));
+}
+
 // Referential integrity for an exclusion/choice group: the anchor container must
 // be an already-defined node, and every member (and bundle member) must be a
 // declared element under it. A group carrying a host validator skips the member
 // checks (the valve reads the resolved container directly). An empty member set
 // with no validator is loud.
-inline schema_attach_result check_constraint_group(const constraint_group &group,
+inline schema_attach_result check_constraint_group(const constraint_group     &group,
                                                    const schema_defined_nodes &defined)
 {
     const key_path container = group.container();
@@ -71,18 +78,18 @@ inline schema_attach_result check_constraint_group(const constraint_group &group
                 escaped_text(group.name), escaped_text(container.str())));
     if(group.validator)
         return {};
-    return check_group_members_declared(group, defined);
+    if(auto r = check_group_members_declared(group, defined); !r)
+        return r;
+    return check_group_bound_satisfiable(group);
 }
 
-inline schema_attach_result check_identity_members_declared(const identity_group_spec &group,
+inline schema_attach_result check_identity_members_declared(const identity_group_spec  &group,
                                                             const schema_defined_nodes &defined)
 {
     const key_path container = group.container();
     for(const std::string &m : group.members)
     {
-        const std::string field_path = container.str() + key_path::separator
-            + m + key_path::separator + group.field;
-        if(!defined.contains_text(field_path))
+        if(!defined.contains_text(extended_path(extended_path(container.str(), m), group.field)))
             return unexpected(nucleus::format(
                     "identity group '{}' member '{}' has no declared identifier "
                     "field '{}'",
@@ -98,9 +105,9 @@ inline schema_attach_result check_identity_members_distinct(const identity_group
         if(std::find(group.members.begin(), m, *m) == m)
             continue;
         return unexpected(nucleus::format(
-            "identity group '{}' lists member '{}' twice: a member element-type "
-            "contributes its instances to the namespace once",
-            escaped_text(group.name), escaped_text(*m)));
+                "identity group '{}' lists member '{}' twice: a member element-type "
+                "contributes its instances to the namespace once",
+                escaped_text(group.name), escaped_text(*m)));
     }
     return {};
 }
@@ -109,22 +116,23 @@ inline schema_attach_result check_identity_members_distinct(const identity_group
 // target group by that name alone, so a second group taking a name already held
 // would decide which pool a keyref resolves against by registration order.
 inline schema_attach_result check_identity_group_name_unique(
-    const identity_group_spec &group, const std::vector<identity_group_spec> &declared)
+        const identity_group_spec &group, const std::vector<identity_group_spec> &declared)
 {
     const auto taken = std::ranges::find_if(
-        declared, [&](const identity_group_spec &g) { return g.name == group.name; });
+            declared, [&](const identity_group_spec &g)
+            { return g.name == group.name; });
     if(taken == declared.end())
         return {};
     return unexpected(nucleus::format(
-        "identity group namespace '{}' is already declared: a namespace name "
-        "pools one identifier field and cannot name two groups",
-        escaped_text(group.name)));
+            "identity group namespace '{}' is already declared: a namespace name "
+            "pools one identifier field and cannot name two groups",
+            escaped_text(group.name)));
 }
 
 // Referential integrity for an identity (key) group: the parent container must be
 // defined and every member element-type must declare the identifier field. A
 // namespace pooling no members or no field is loud.
-inline schema_attach_result check_identity_group(const identity_group_spec &group,
+inline schema_attach_result check_identity_group(const identity_group_spec  &group,
                                                  const schema_defined_nodes &defined)
 {
     const key_path container = group.container();

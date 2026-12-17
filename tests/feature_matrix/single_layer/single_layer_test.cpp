@@ -30,8 +30,8 @@ std::vector<cell> judged(const std::vector<cell> &cells)
 TEST_CASE("the single-layer rules list the expected cells", "[feature_matrix][single_layer]")
 {
     const cell_split cells = split_by(judged(artifact_free_cells()), known_failing_single_layer);
-    CHECK(cells.unlisted.size() == 87);
-    CHECK(cells_per_mechanism(single_layer_mechanisms, cells.listed) == std::vector<std::size_t>{92, 6, 2, 4, 8, 13, 2});
+    CHECK(cells.unlisted.size() == 147);
+    CHECK(cells_per_mechanism(single_layer_mechanisms, cells.listed) == std::vector<std::size_t>{22, 10, 12, 8, 13, 2});
 }
 
 TEST_CASE("each reason for withholding a verdict covers the expected cells", "[feature_matrix][single_layer]")

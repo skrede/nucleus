@@ -9,6 +9,7 @@
 #include "nucleus/schema/schema_containers.h"
 #include "nucleus/schema/schema_text_rules.h"
 #include "nucleus/schema/schema_group_rules.h"
+#include "nucleus/schema/schema_order_rules.h"
 #include "nucleus/schema/schema_attach_rules.h"
 #include "nucleus/schema/schema_defined_nodes.h"
 #include "nucleus/schema/schema_canonicalization.h"
@@ -62,11 +63,12 @@ public:
     // A path-tagged registration also defines that path as a recognized
     // target, so the schema-as-authority surface (recognizes / CLI gating)
     // honors paths registered through the facade, not only those attached as
-    // typed elements. A path that fails the schema path rule is neither stored
-    // nor defined.
+    // typed elements. A rejected path is neither stored nor defined.
     schema_attach_result add(schema_spec spec, owner_token owner)
     {
         if(auto rejected = check_schema_path(spec.key_path); !rejected)
+            return rejected;
+        if(auto rejected = check_path_not_under_required(key_path::parse(spec.key_path).value(), m_elements); !rejected)
             return rejected;
         m_defined.insert(spec.key_path);
         m_entries.push_back(make_registration(std::move(spec), std::move(owner)));
@@ -173,9 +175,7 @@ private:
             return r;
         if(auto r = check_allowed_values(el); !r)
             return r;
-        if(auto r = check_no_repeated_ancestor(el, m_elements); !r)
-            return r;
-        if(auto r = check_no_child_under_required(el, m_elements); !r)
+        if(auto r = check_registration_order(el, m_elements, m_defined); !r)
             return r;
         if(auto r = check_keyref_target_registered(el, m_identity_groups); !r)
             return r;

@@ -18,8 +18,8 @@ using namespace nucleus::feature_matrix;
 TEST_CASE("the typo rules list the expected cells", "[feature_matrix][typo_rejection]")
 {
     const cell_split cells = split_by(schema_shape_cells(), known_failing_typo_rejection);
-    CHECK(cells.unlisted.size() == 21);
-    CHECK(cells_per_mechanism(typo_rejection_mechanisms, cells.listed) == std::vector<std::size_t>{12, 21});
+    CHECK(cells.unlisted.size() == 27);
+    CHECK(cells_per_mechanism(typo_rejection_mechanisms, cells.listed) == std::vector<std::size_t>{27});
 }
 
 TEST_CASE("an undeclared segment at any depth of a path is refused", "[feature_matrix][typo_rejection]")

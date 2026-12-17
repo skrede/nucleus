@@ -11,8 +11,6 @@
 #include "feature_matrix/schema_factory.h"
 #include "feature_matrix/document_factory.h"
 
-#include "feature_matrix/conservation/known_failing_cells.h"
-
 #include "nucleus/error.h"
 #include "nucleus/expected.h"
 #include "nucleus/config_space.h"
@@ -39,8 +37,8 @@ std::vector<cell> strained_cells(const std::vector<cell> &cells)
 TEST_CASE("the scope rules list the expected cells", "[feature_matrix][scope_freeze]")
 {
     const cell_split cells = split_by(strained_cells(artifact_free_cells()), known_failing_scope_freeze);
-    CHECK(cells.unlisted.size() == 46);
-    CHECK(cells_per_mechanism(scope_freeze_mechanisms, cells.listed) == std::vector<std::size_t>{72, 24, 12, 119});
+    CHECK(cells.unlisted.size() == 82);
+    CHECK(cells_per_mechanism(scope_freeze_mechanisms, cells.listed) == std::vector<std::size_t>{36, 18, 137});
 }
 
 TEST_CASE("a strain takes nothing its scope policy excludes", "[feature_matrix][scope_freeze]")
@@ -59,7 +57,7 @@ TEST_CASE("each cell listed as ignoring its scope policy still fails the same wa
 
 TEST_CASE("the second document fills the scope each policy closes to it", "[feature_matrix][scope_freeze]")
 {
-    const std::vector<cell> cells = split_by(strained_cells(artifact_free_cells()), identity_group_at_the_root.reaches).unlisted;
+    const std::vector<cell> cells = strained_cells(artifact_free_cells());
     const cell              at    = GENERATE_REF(from_range(cells));
     CAPTURE(at);
     const nucleus::expected<nucleus::config_space, nucleus::error> space = space_of(at);

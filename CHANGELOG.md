@@ -96,6 +96,29 @@ additions. Entries describe behavior, not internals.
   API change: code that constructs the context itself no longer compiles, while
   `config_space::query_context()` is unaffected. `schema_projection` gained the
   matching `canonical()` and a constructor from the declared nodes.
+- **An identity group anchored at the root can now be registered.** Its collection
+  merges by key and keyrefs resolve against it. Under 0.4.2
+  `register_identity_group` returned `errc::rejected_registration`, claiming that a
+  declared identifier field was missing, so this turns a failure into an accepted
+  registration.
+- **A repeated container over an already declared primary key is now refused.**
+  `register_element` returns `errc::rejected_registration` naming both. Under 0.4.2
+  only the other order was refused, so this turns a previously accepted registration
+  into a failure. Make the container non-repeated, or move the primary key out from
+  under it.
+- **A required element can no longer have a child in either order.** Registering a
+  `required` element over a path declared with `register_schema`, and calling
+  `register_schema` for a path beneath a `required` element, now return
+  `errc::rejected_registration`; under 0.4.2 both were accepted, and the element could
+  never be satisfied once it held only children. This turns a previously accepted
+  registration into a failure. Drop `required` from the container and set it on the
+  fields beneath it.
+- **A constraint group whose bound exceeds its member count is now refused.**
+  `register_constraint_group` returns `errc::rejected_registration` when `exactly(n)`
+  or `at_least(n)` asks for more members than the group declares; for a `choice` each
+  option counts as one. Under 0.4.2 the group was accepted and no instance of its
+  container could satisfy it. This turns a previously accepted registration into a
+  failure. Lower the bound, or add the missing members.
 
 ### Exception specifications
 

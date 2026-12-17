@@ -1,5 +1,6 @@
 #include "known_failing/load_test_support.h"
 
+#include "nucleus/error.h"
 #include "nucleus/config_space.h"
 
 #include "nucleus/schema/anchor.h"
@@ -65,9 +66,18 @@ std::vector<std::string> keyref_outcomes(const anchor &at, const std::string &pr
 
 }
 
-TEST_CASE("a primary key beneath a repeated ancestor is refused when the ancestor is registered last", "[known_failing][schema][!shouldfail]")
+TEST_CASE("a primary key beneath a repeated ancestor is refused when the ancestor is registered last", "[schema]")
 {
     REQUIRE(verdicts_in_order({node_key(), repeated_node()}) == std::vector<std::string>{"name accepted", "node refused"});
+
+    config_space_builder builder;
+    REQUIRE(builder.register_schema("cluster/node"));
+    REQUIRE(builder.register_element(node_key()));
+    const registration_result refused = builder.register_element(repeated_node());
+    REQUIRE_FALSE(refused);
+    CHECK(refused.error().code == errc::rejected_registration);
+    CHECK(refused.error().message.find("'node'") != std::string::npos);
+    CHECK(refused.error().message.find("'cluster/node/name'") != std::string::npos);
 }
 
 TEST_CASE("a primary key beneath a repeated ancestor is refused when the key is registered last", "[schema]")
@@ -75,7 +85,7 @@ TEST_CASE("a primary key beneath a repeated ancestor is refused when the key is 
     REQUIRE(verdicts_in_order({repeated_node(), node_key()}) == std::vector<std::string>{"node accepted", "name refused"});
 }
 
-TEST_CASE("an identity group can be anchored at the root", "[known_failing][schema][!shouldfail]")
+TEST_CASE("an identity group can be anchored at the root", "[schema]")
 {
     REQUIRE(keyref_outcomes(anchor::root(), "") == std::vector<std::string>{"loaded output[0]/name=a output[1]/name=b target=b", "schema_violation"});
 }
