@@ -97,7 +97,9 @@ TEST_CASE("an identifier opens the next flat instance when every field was given
 
 TEST_CASE("a flat field never joins an instance whose identifier follows it", "[known_failing][keyed][!shouldfail]")
 {
-    REQUIRE(address_of("b", load_addresses({{"name", "a"}, {"addr", "1"}, {"port", "2"}, {"addr", "3"}, {"name", "b"}})) != "3");
+    const std::string address = address_of("b", load_addresses({{"name", "a"}, {"addr", "1"}, {"port", "2"}, {"addr", "3"}, {"name", "b"}}));
+    CAPTURE(address);
+    REQUIRE((address == "refused" || address == "none"));
 }
 
 TEST_CASE("a flat field joins the instance whose identifier precedes it", "[keyed]")

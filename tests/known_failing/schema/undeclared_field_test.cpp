@@ -14,23 +14,23 @@ using namespace nucleus::known_failing;
 
 namespace {
 
-std::string outcome_of(const std::string &path)
+load_result load_at(const std::string &path)
 {
     const config_space space = sealed_space({element("server", anchor::root()),
                                              primary_key_element("name", anchor::keyspace("server")),
                                              element("port", anchor::keyspace("server"))});
-    return outcome(load_values(space, {{path, "80"}}));
+    return load_values(space, {{path, "80"}});
 }
 
 }
 
 TEST_CASE("an undeclared field of a keyed instance is refused", "[known_failing][schema][!shouldfail]")
 {
-    REQUIRE(outcome_of("server/prot") == "schema_violation");
+    REQUIRE(verdict_on_misspelled("prot", load_at("server/prot")) == "refused, naming prot");
 }
 
 TEST_CASE("a declared field of a keyed instance loads and a misspelled container is refused", "[schema]")
 {
-    REQUIRE(outcome_of("server/port") == "loaded server/port=80");
-    REQUIRE(outcome_of("servr/port") == "schema_violation");
+    REQUIRE(outcome(load_at("server/port")) == "loaded server/port=80");
+    REQUIRE(verdict_on_misspelled("servr", load_at("servr/port")) == "refused, naming servr");
 }

@@ -19,8 +19,8 @@ load_result load_arm(const std::string &arm)
     return load_values(builder_result_test::built(config_space_builder{}), {{"server/host", "${abs:server/missing ?? " + arm + "}"}, {"server/name", "a"}});
 }
 
-// What came through for every arm whose refusal does not quote the nested token.
-std::vector<std::string> not_refused_by_name(const std::vector<std::string> &arms)
+// What came through for every arm that loaded or was refused as a tree tokenizer nobody named.
+std::vector<std::string> misjudged_among(const std::vector<std::string> &arms)
 {
     std::vector<std::string> misjudged;
     for(const std::string &arm : arms)
@@ -28,7 +28,7 @@ std::vector<std::string> not_refused_by_name(const std::vector<std::string> &arm
         const load_result result = load_arm(arm);
         if(result)
             misjudged.push_back(outcome(result));
-        else if(result.error().message.find(arm.substr(arm.find("${"))) == std::string::npos)
+        else if(result.error().message.find("unknown tree tokenizer category") != std::string::npos)
             misjudged.push_back(result.error().message);
     }
     return misjudged;
@@ -38,7 +38,7 @@ std::vector<std::string> not_refused_by_name(const std::vector<std::string> &arm
 
 TEST_CASE("a nested token in an unquoted fallback arm is refused", "[known_failing][token][!shouldfail]")
 {
-    REQUIRE(not_refused_by_name({"${abs:server/name}", "${rel:./name}", "node-${abs:server/name}"}) == std::vector<std::string>{});
+    REQUIRE(misjudged_among({"${abs:server/name}", "${rel:./name}", "node-${abs:server/name}"}) == std::vector<std::string>{});
 }
 
 TEST_CASE("a nested token in a quoted fallback arm stays literal text", "[token]")

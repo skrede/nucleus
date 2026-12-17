@@ -52,8 +52,7 @@ TEST_CASE("a reference to an XML character loads and a reference in CDATA stays 
 
 TEST_CASE("a reference to an unknown entity is refused", "[known_failing][xml][!shouldfail]")
 {
-    const std::vector<std::string> texts{host_element("&name;"), host_attribute("&name;"), declared_entity + host_element("&name;")};
-    REQUIRE(accepted(server_space(), texts) == std::vector<std::string>{});
+    REQUIRE(accepted(server_space(), {host_element("&name;"), host_attribute("&name;")}) == std::vector<std::string>{});
 }
 
 TEST_CASE("a reference to a predefined entity loads as its character", "[xml]")

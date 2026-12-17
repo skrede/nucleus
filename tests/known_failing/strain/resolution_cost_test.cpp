@@ -10,6 +10,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <array>
 #include <string>
 #include <vector>
 #include <cstddef>
@@ -23,6 +24,8 @@ namespace {
 
 // Doubling the routes doubles linear work and quadruples quadratic work.
 constexpr double linear_growth_limit = 2.5;
+
+constexpr std::array<std::size_t, 3> route_counts{50, 100, 200};
 
 runtime_source routes(server_shape shape, std::size_t count)
 {
@@ -39,12 +42,17 @@ uint64_t allocations_to_load(server_shape shape, std::size_t count)
     source_stack       stack{routes(shape, count)};
     const uint64_t     before = allocation_calls();
     const load_result  loaded = load_config(space, stack);
-    return allocation_calls() - before;
+    const uint64_t     calls  = allocation_calls() - before;
+    REQUIRE(loaded);
+    return calls;
 }
 
 std::vector<uint64_t> allocations_by_size(server_shape shape)
 {
-    return {allocations_to_load(shape, 50), allocations_to_load(shape, 100), allocations_to_load(shape, 200)};
+    std::vector<uint64_t> allocations;
+    for(const std::size_t count : route_counts)
+        allocations.push_back(allocations_to_load(shape, count));
+    return allocations;
 }
 
 double last_growth(const std::vector<uint64_t> &allocations)
@@ -64,12 +72,13 @@ TEST_CASE("resolving the instances of a strain costs linear work", "[known_faili
 TEST_CASE("every route of a strain and of a plain server resolves", "[strain]")
 {
     for(const server_shape shape : {server_shape::strain, server_shape::plain})
-    {
-        source_stack      stack{routes(shape, 200)};
-        const load_result loaded = load_config(server_space(shape), stack);
-        REQUIRE(loaded);
-        REQUIRE(loaded->get_all("cluster/server/route/port").size() == 200);
-    }
+        for(const std::size_t count : route_counts)
+        {
+            source_stack      stack{routes(shape, count)};
+            const load_result loaded = load_config(server_space(shape), stack);
+            REQUIRE(loaded);
+            REQUIRE(loaded->get_all("cluster/server/route/port").size() == count);
+        }
 }
 
 TEST_CASE("resolving the instances of a plain server costs linear work", "[strain]")

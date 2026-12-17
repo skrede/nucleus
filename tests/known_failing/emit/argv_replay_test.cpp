@@ -22,6 +22,7 @@
 #include <string>
 #include <vector>
 #include <cstddef>
+#include <cstdint>
 #include <sstream>
 #include <utility>
 
@@ -30,7 +31,7 @@ using namespace nucleus::known_failing;
 
 namespace {
 
-enum class flat_format
+enum class flat_format : uint8_t
 {
     argv,
     env,

@@ -38,7 +38,7 @@ TEST_CASE("comments and processing instructions outside the root element load", 
     REQUIRE(outcomes(server_space(), outside + server_document + outside) == std::vector<std::string>(2, "loaded server/host=a"));
 }
 
-TEST_CASE("a raw NUL byte ends no document early", "[known_failing][xml][!shouldfail]")
+TEST_CASE("a raw NUL byte after the root element is refused", "[known_failing][xml][!shouldfail]")
 {
     const std::vector<std::vector<std::string>> refusals{outcomes(server_space(), server_document + "\0<server><host>b</host></server>"s),
                                                          outcomes(server_space(), server_document + "\0"s)};

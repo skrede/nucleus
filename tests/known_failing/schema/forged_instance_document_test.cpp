@@ -15,7 +15,7 @@ using namespace nucleus::known_failing;
 
 namespace {
 
-std::string verdict_on(const std::string &key)
+std::string verdict_on(const std::string &key, const std::string &field)
 {
     const config_space space  = sealed_space({element("cluster", anchor::root()),
                                               element("server", anchor::keyspace("cluster")),
@@ -24,7 +24,7 @@ std::string verdict_on(const std::string &key)
                                               element("sub", anchor::keyspace("cluster/server")),
                                               element("name", anchor::keyspace("cluster/server/sub")),
                                               element("label", anchor::keyspace("cluster/server/sub"))});
-    const std::string  other  = "<server name=\"" + key + "\"><label>forged</label></server>";
+    const std::string  other  = "<server name=\"" + key + "\">" + field + "</server>";
     const load_result  result = load_document(space, "<cluster><server name=\"web\"><port>80</port></server>" + other + "</cluster>", {.selection = "web"});
     if(result)
         return outcome(result);
@@ -35,11 +35,11 @@ std::string verdict_on(const std::string &key)
 
 TEST_CASE("a key value that holds a separator cannot write into another instance", "[known_failing][schema][!shouldfail]")
 {
-    REQUIRE(verdict_on("web/sub") == "refused, naming the key value");
+    REQUIRE(verdict_on("web/sub", "<label>forged</label>") == "refused, naming the key value");
 }
 
 TEST_CASE("a key value equal to a declared child is refused and a plain one leaves the other instance alone", "[schema]")
 {
-    REQUIRE(verdict_on("port") == "refused, naming the key value");
-    REQUIRE(verdict_on("api") == "loaded cluster/server/name=web cluster/server/port=80");
+    REQUIRE(verdict_on("port", "<port>81</port>") == "refused, naming the key value");
+    REQUIRE(verdict_on("api", "<port>81</port>") == "loaded cluster/server/name=web cluster/server/port=80");
 }
