@@ -47,7 +47,7 @@ TEST_CASE("a strain takes nothing its scope policy excludes", "[feature_matrix][
 {
     const cell_split cells = split_by(strained_cells(artifact_free_cells()), known_failing_scope_freeze);
     const cell       at    = GENERATE_REF(from_range(cells.unlisted));
-    check_verdict(at, obeys_the_scope_policy(at), holds());
+    check_verdict(at, obeys_the_scope_policy(at), no_failure);
 }
 
 TEST_CASE("each cell listed as ignoring its scope policy still fails the same way", "[feature_matrix][scope_freeze]")

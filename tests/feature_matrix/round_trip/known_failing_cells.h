@@ -17,7 +17,7 @@ namespace nucleus::feature_matrix {
 inline constexpr mechanism xml_refuses_a_leaf_stored_without_ordinals{
         [](const cell &at)
         { return at.artifact == artifact_kind::xml && keyed_route_repeats_a_leaf_without_ordinals(at); },
-        outcome::refused_emit, "route/hop' lacks a concrete ordinal"};
+        outcome::refused_emit, reason_fragments{"route/hop' lacks a concrete ordinal"}};
 
 // The recognizer knows the ordinals of containers only. A leaf stored without ordinals replays, short of the values
 // the merge lost.
@@ -27,13 +27,13 @@ inline constexpr mechanism argv_flag_indexes_a_repeated_leaf{
             return at.artifact == artifact_kind::argv && at.leaf == leaf_shape::repeated_leaf &&
                     !keyed_route_repeats_a_leaf_without_ordinals(at);
         },
-        outcome::refused_reload, "/hop/0'"};
+        outcome::refused_reload, reason_fragments{"/hop/0'"}};
 
 // The artifact restates the name of the selected strain, and no layer above the documents may write that field.
 inline constexpr mechanism argv_restates_the_strain_name{
         [](const cell &at)
         { return at.artifact == artifact_kind::argv && strained(at); },
-        outcome::refused_reload, "identity field 'cluster/server/name' is read-only"};
+        outcome::refused_reload, reason_fragments{"identity field 'cluster/server/name' is read-only"}};
 
 inline constexpr std::array round_trip_mechanisms{
         identity_group_at_the_root,

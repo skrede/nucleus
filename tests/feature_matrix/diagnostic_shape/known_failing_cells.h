@@ -15,7 +15,7 @@ namespace nucleus::feature_matrix {
 inline constexpr mechanism schema_gate_quotes_a_value_unescaped{
         [](const cell &)
         { return true; },
-        outcome::violated, "2 newlines and 1 other control bytes:"};
+        outcome::violated, reason_fragments{"2 newlines, 4 other controls, value not shown:"}};
 
 inline constexpr std::array diagnostic_shape_mechanisms{identity_group_at_the_root, schema_gate_quotes_a_value_unescaped};
 

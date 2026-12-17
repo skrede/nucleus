@@ -26,7 +26,7 @@ TEST_CASE("every value a single layer supplies is stored", "[feature_matrix][con
 {
     const cell_split cells = split_by(artifact_free_cells(), known_failing_conservation);
     const cell       at    = GENERATE_REF(from_range(cells.unlisted));
-    check_verdict(at, conserves_values(at), holds());
+    check_verdict(at, conserves_values(at), no_failure);
 }
 
 TEST_CASE("each cell listed as losing a layer's values still fails the same way", "[feature_matrix][conservation]")

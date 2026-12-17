@@ -13,7 +13,7 @@ namespace nucleus::feature_matrix {
 
 // An undeclared segment directly beneath the key is dropped, and what follows it lands on the declared path.
 inline constexpr mechanism strain_key_hides_an_undeclared_segment{
-        strained, outcome::violated, "only directly beneath the strain key:"};
+        strained, outcome::violated, reason_fragments{"only directly beneath the strain key:"}};
 
 inline constexpr std::array typo_rejection_mechanisms{identity_group_at_the_root, strain_key_hides_an_undeclared_segment};
 

@@ -4,6 +4,7 @@
 #include "feature_matrix/axes.h"
 #include "feature_matrix/verdict.h"
 #include "feature_matrix/cell_load.h"
+#include "feature_matrix/placed_values.h"
 #include "feature_matrix/schema_factory.h"
 #include "feature_matrix/overlay_factory.h"
 #include "feature_matrix/document_factory.h"
@@ -20,16 +21,6 @@
 #include <cstddef>
 
 namespace nucleus::feature_matrix {
-
-// docs/api-using.md: "a layer setting cluster/node[1]/route[0]/target replaces route[0] wholly and leaves both route[1]
-// and the rest of node[1] in place". Judging a nested keyed collection as part of the instance that encloses it
-// contradicts that for these cells, so they have no verdict.
-inline bool writes_only_the_nested_keyed_collection(const cell &at)
-{
-    const bool writes_routes_alone = at.overlay == overlay_kind::indexed || at.overlay == overlay_kind::unindexed ||
-            at.overlay == overlay_kind::nested_only;
-    return keyed(at) && at.place == anchor_place::under_repeated && writes_routes_alone;
-}
 
 // The innermost indexed instance, except that a keyed route is one unit with everything beneath it and belongs to the
 // ordinal instance that encloses it, if there is one. Empty for a key outside every instance.
@@ -85,6 +76,16 @@ inline verdict mixed_units(const std::map<std::string, layers_by_rank> &units)
     return count == 0 ? holds() : violated(std::to_string(count) + " mixed:" + mixed);
 }
 
+// The overlay is the highest layer, so nothing may displace or change what it supplies.
+inline verdict keeps_the_overlay(const cell &at, const config &loaded)
+{
+    entries kept;
+    for(const std::string &key : loaded.keys())
+        if(loaded.provenance_of(key)->layer == "stack[0]")
+            kept.emplace_back(key, loaded.get(key).value_or("(no value)"));
+    return same_placed_values(at, placed_values_of(at, overlay_entries(at)), placed_values_of(at, kept));
+}
+
 inline verdict takes_each_instance_from_one_layer(const cell &at)
 {
     const expected<config_space, error> space = space_of(at);
@@ -93,6 +94,8 @@ inline verdict takes_each_instance_from_one_layer(const cell &at)
     const load_result loaded = load_cell(at, *space);
     if(!loaded)
         return refused(outcome::refused_load, loaded.error());
+    if(verdict overlay = keeps_the_overlay(at, *loaded); overlay.result != outcome::holds)
+        return overlay;
     const std::map<std::string, layers_by_rank> units = layers_of_units(at, *loaded);
     return units.empty() ? violated("no instance was loaded") : mixed_units(units);
 }

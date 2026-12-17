@@ -14,7 +14,7 @@
 namespace nucleus::feature_matrix {
 
 inline constexpr mechanism ignored_strain_scope_admits_routes{
-        keyed_collection_ignores_the_strain_scope, outcome::violated, "the second document gave only routes:"};
+        keyed_collection_ignores_the_strain_scope, outcome::violated, reason_fragments{"the second document gave only routes:"}};
 
 inline constexpr std::array scope_freeze_mechanisms{
         identity_group_at_the_root,

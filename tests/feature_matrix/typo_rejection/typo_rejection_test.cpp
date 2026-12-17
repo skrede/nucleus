@@ -26,7 +26,7 @@ TEST_CASE("an undeclared segment at any depth of a path is refused", "[feature_m
 {
     const cell_split cells = split_by(schema_shape_cells(), known_failing_typo_rejection);
     const cell       at    = GENERATE_REF(from_range(cells.unlisted));
-    check_verdict(at, refuses_undeclared_segments(at), holds());
+    check_verdict(at, refuses_undeclared_segments(at), no_failure);
 }
 
 TEST_CASE("each cell listed as accepting an undeclared segment still fails the same way", "[feature_matrix][typo_rejection]")

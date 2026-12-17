@@ -5,19 +5,30 @@
 #include "feature_matrix/verdict.h"
 
 #include <span>
-#include <string>
+#include <array>
 #include <vector>
 #include <cstddef>
 #include <string_view>
 
 namespace nucleus::feature_matrix {
 
-// One known defect: the cells it reaches, the stage it stops them at, and a text that its reason always contains.
+// Texts that a reason always contains. A place left empty matches every reason.
+using reason_fragments = std::array<std::string_view, 3>;
+
+struct expectation
+{
+    outcome          result;
+    reason_fragments fragments;
+};
+
+inline constexpr expectation no_failure{outcome::holds, {}};
+
+// One known defect: the cells it reaches, the stage it stops them at, and what its reason says.
 struct mechanism
 {
     bool (*reaches)(const cell &);
     outcome          result;
-    std::string_view reason;
+    reason_fragments fragments;
 };
 
 // Several defects can reach one cell. The one that shows is the first in the table.
@@ -36,10 +47,10 @@ inline bool listed_in(mechanism_table table, const cell &at)
     return shown_in(table, at) < table.size();
 }
 
-inline verdict expected_verdict(mechanism_table table, const cell &at)
+inline expectation expected_verdict(mechanism_table table, const cell &at)
 {
     const std::size_t index = shown_in(table, at);
-    return index == table.size() ? holds() : verdict{table[index].result, std::string(table[index].reason)};
+    return index == table.size() ? no_failure : expectation{table[index].result, table[index].fragments};
 }
 
 inline std::vector<std::size_t> cells_per_mechanism(mechanism_table table, const std::vector<cell> &listed)

@@ -18,6 +18,7 @@
 #include <set>
 #include <string>
 #include <vector>
+#include <cstddef>
 
 namespace nucleus::feature_matrix {
 
@@ -39,14 +40,17 @@ inline verdict same_content(const config &original, const config &reloaded)
     return holds();
 }
 
-// The flags replay over the layers they restate, so a key without a flag still reloads, only from another layer.
-inline verdict restated_by_flags(const cell &at, const config &reloaded)
+// The flags replay over the layers they restate, so a key without a flag still reloads, only from another layer. Which
+// layer owns a restated strain name is undecided, so that flag is only counted.
+inline verdict restated_by_flags(const cell &at, const std::string &artifact, const config &reloaded)
 {
     const std::string flags = at.overlay == overlay_kind::no_overlay ? "stack[0]" : "stack[1]";
     for(const std::string &key : reloaded.keys())
-        if(reloaded.provenance_of(key)->layer != flags)
+        if(key != "cluster/server/name" && reloaded.provenance_of(key)->layer != flags)
             return violated("no flag restates " + key);
-    return holds();
+    const std::size_t written = lines_of(artifact).size();
+    const std::size_t wanted  = reloaded.keys().size();
+    return written == wanted ? holds() : violated(std::to_string(written) + " flags for " + std::to_string(wanted) + " keys");
 }
 
 inline verdict survives_the_round_trip(const cell &at)
@@ -66,7 +70,7 @@ inline verdict survives_the_round_trip(const cell &at)
     const verdict content = same_content(*loaded, *reloaded);
     if(content.result != outcome::holds || at.artifact != artifact_kind::argv)
         return content;
-    return restated_by_flags(at, *reloaded);
+    return restated_by_flags(at, *artifact, *reloaded);
 }
 
 }

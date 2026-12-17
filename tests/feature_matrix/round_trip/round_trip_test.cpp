@@ -26,7 +26,7 @@ TEST_CASE("what an emitter writes reloads to the same keys and values", "[featur
 {
     const cell_split cells = split_by(run_set(), known_failing_round_trip);
     const cell       at    = GENERATE_REF(from_range(cells.unlisted));
-    check_verdict(at, survives_the_round_trip(at), holds());
+    check_verdict(at, survives_the_round_trip(at), no_failure);
 }
 
 TEST_CASE("each cell listed as lost on the round trip still fails the same way", "[feature_matrix][round_trip]")

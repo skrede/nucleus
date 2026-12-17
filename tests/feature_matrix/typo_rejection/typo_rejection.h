@@ -74,11 +74,27 @@ inline std::string fault_of(const std::string &path, const load_result &loaded)
     return path + " gave " + refused(outcome::refused_load, loaded.error()).reason + "; ";
 }
 
+// All that the instance holds moves together, because a route that loses only one leaf is refused for a missing
+// identifier instead. The name stays, because its own misspelling would be reason enough to refuse the load.
+inline entries content_beneath_an_undeclared_segment(const cell &at, entries values)
+{
+    const std::string instance = enclosing_path(at) + "/primary/";
+    for(auto &[path, value] : values)
+        if(path.starts_with(instance) && path != instance + "name")
+            path.insert(instance.size(), "undeclared/");
+    return values;
+}
+
 // An undeclared segment accepted anywhere but beneath the key is reported alone, so the known position cannot cover it.
 inline verdict judge_misspellings(const cell &at, const config_space &space, const entries &supplied)
 {
     std::string beneath_the_key;
     std::string elsewhere;
+    if(const entries moved = content_beneath_an_undeclared_segment(at, supplied); moved != supplied)
+    {
+        const load_result loaded = load_flat(space, moved);
+        (loaded ? beneath_the_key : elsewhere) += fault_of(enclosing_path(at) + "/primary/undeclared/*", loaded);
+    }
     for(std::size_t index = 0; index < supplied.size(); ++index)
         for(const misspelling &each : misspellings_of(at, supplied[index].first))
         {

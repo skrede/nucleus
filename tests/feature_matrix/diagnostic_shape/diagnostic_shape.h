@@ -13,30 +13,42 @@
 #include "nucleus/expected.h"
 #include "nucleus/config_space.h"
 
+#include "nucleus/utility/display_controls.h"
+
 #include <string>
-#include <cstdint>
+#include <cstddef>
 #include <utility>
 #include <algorithm>
 #include <string_view>
 
 namespace nucleus::feature_matrix {
 
-inline constexpr std::string_view forging_level = "wrong\x1b[2J\n  - forged";
+// Clears the terminal, adds a line in the form of a reason, and ends in a delete, a C1 control and a bidi override.
+inline constexpr std::string_view forging_level = "wrong\x1b[2J\n  - forged\x7f\xc2\x9b\xe2\x80\xae";
 
-inline bool ascii_control(char byte)
+inline std::size_t display_controls_in(std::string_view text)
 {
-    const auto code = static_cast<std::uint8_t>(byte);
-    return code < 0x20 || code == 0x7f;
+    std::size_t count = 0;
+    while(!text.empty())
+    {
+        const std::string_view sequence = nucleus::detail::display_sequence(text);
+        if(nucleus::detail::is_display_control(sequence))
+            ++count;
+        text.remove_prefix(sequence.size());
+    }
+    return count;
 }
 
 // docs/constraint-groups.md: every reason is appended "as `\n  - <reason>`", and one wrong value is one reason.
-inline verdict shape_of_one_reason(const std::string &message)
+inline verdict shape_of_one_reason(const std::string &message, std::string_view quoted)
 {
-    const auto newlines = std::ranges::count(message, '\n');
-    const auto controls = std::ranges::count_if(message, ascii_control) - newlines;
-    if(newlines == 1 && controls == 0)
+    const auto        newlines = static_cast<std::size_t>(std::ranges::count(message, '\n'));
+    const std::size_t controls = display_controls_in(message) - newlines;
+    const bool        shown    = message.find(nucleus::detail::displayed_text(quoted)) != std::string::npos;
+    if(newlines == 1 && controls == 0 && shown)
         return holds();
-    return violated(std::to_string(newlines) + " newlines and " + std::to_string(controls) + " other control bytes: " + message);
+    return violated(std::to_string(newlines) + " newlines, " + std::to_string(controls) + " other controls, value " +
+                    (shown ? "shown: " : "not shown: ") + message);
 }
 
 inline verdict reports_a_level_on_one_line(const cell &at, std::string_view level)
@@ -51,7 +63,7 @@ inline verdict reports_a_level_on_one_line(const cell &at, std::string_view leve
         return violated("the level was accepted");
     if(loaded.error().code != errc::schema_violation)
         return refused(outcome::refused_load, loaded.error());
-    return shape_of_one_reason(loaded.error().message);
+    return shape_of_one_reason(loaded.error().message, level);
 }
 
 }
