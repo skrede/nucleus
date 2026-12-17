@@ -13,6 +13,8 @@
 #include "nucleus/expected.h"
 #include "nucleus/config_space.h"
 
+#include "nucleus/keyspace/provenance.h"
+
 #include <set>
 #include <string>
 #include <vector>
@@ -37,6 +39,16 @@ inline verdict same_content(const config &original, const config &reloaded)
     return holds();
 }
 
+// The flags replay over the layers they restate, so a key without a flag still reloads, only from another layer.
+inline verdict restated_by_flags(const cell &at, const config &reloaded)
+{
+    const std::string flags = at.overlay == overlay_kind::no_overlay ? "stack[0]" : "stack[1]";
+    for(const std::string &key : reloaded.keys())
+        if(reloaded.provenance_of(key)->layer != flags)
+            return violated("no flag restates " + key);
+    return holds();
+}
+
 inline verdict survives_the_round_trip(const cell &at)
 {
     const expected<config_space, error> space = space_of(at);
@@ -51,7 +63,10 @@ inline verdict survives_the_round_trip(const cell &at)
     const load_result reloaded = reload_artifact(at, *artifact, *space);
     if(!reloaded)
         return refused(outcome::refused_reload, reloaded.error());
-    return same_content(*loaded, *reloaded);
+    const verdict content = same_content(*loaded, *reloaded);
+    if(content.result != outcome::holds || at.artifact != artifact_kind::argv)
+        return content;
+    return restated_by_flags(at, *reloaded);
 }
 
 }

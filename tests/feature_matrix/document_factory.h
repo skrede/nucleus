@@ -31,10 +31,21 @@ inline std::string space_name(const cell &at)
     return at.place == anchor_place::root ? "site" : "";
 }
 
+inline std::string route_collection(const cell &at)
+{
+    return joined(route_parent(at) + (at.place == anchor_place::under_repeated ? "[0]" : ""), "route");
+}
+
 inline std::string route_path(const cell &at, std::uint32_t ordinal)
 {
-    const std::string parent = route_parent(at) + (at.place == anchor_place::under_repeated ? "[0]" : "");
-    return joined(parent, "route[" + std::to_string(ordinal) + "]");
+    return route_collection(at) + "[" + std::to_string(ordinal) + "]";
+}
+
+// Empty for a path outside every route.
+inline std::string route_of(const cell &at, const std::string &path)
+{
+    const std::string any_route = route_collection(at) + "[";
+    return path.starts_with(any_route) ? path.substr(0, path.find(']', any_route.size()) + 1) : "";
 }
 
 inline entries route_entries(const cell &at, std::uint32_t ordinal, const std::string &id, const std::string &layer)

@@ -6,6 +6,8 @@
 #include "feature_matrix/verdict.h"
 #include "feature_matrix/cell_load.h"
 #include "feature_matrix/cell_text.h"
+#include "feature_matrix/mechanism.h"
+#include "feature_matrix/verdict_check.h"
 #include "feature_matrix/schema_factory.h"
 #include "feature_matrix/document_factory.h"
 
@@ -21,18 +23,11 @@
 #include <set>
 #include <string>
 #include <vector>
+#include <cstddef>
 
 using namespace nucleus::feature_matrix;
 
 namespace {
-
-void check_cell(const cell &at, outcome expected)
-{
-    CAPTURE(at);
-    const verdict seen = obeys_the_scope_policy(at);
-    INFO(seen.reason);
-    CHECK(seen.result == expected);
-}
 
 std::vector<cell> strained_cells(const std::vector<cell> &cells)
 {
@@ -41,26 +36,30 @@ std::vector<cell> strained_cells(const std::vector<cell> &cells)
 
 }
 
+TEST_CASE("the scope rules list the expected cells", "[feature_matrix][scope_freeze]")
+{
+    const cell_split cells = split_by(strained_cells(artifact_free_cells()), known_failing_scope_freeze);
+    CHECK(cells.unlisted.size() == 18);
+    CHECK(cells_per_mechanism(scope_freeze_mechanisms, cells.listed) == std::vector<std::size_t>{54, 19, 12, 12, 12, 65});
+}
+
 TEST_CASE("a strain takes nothing its scope policy excludes", "[feature_matrix][scope_freeze]")
 {
     const cell_split cells = split_by(strained_cells(artifact_free_cells()), known_failing_scope_freeze);
-    REQUIRE(cells.unlisted.size() == 18);
-    REQUIRE(cells.listed.size() + cells.unlisted.size() == 192);
-    const cell at = GENERATE_REF(from_range(cells.unlisted));
-    check_cell(at, outcome::holds);
+    const cell       at    = GENERATE_REF(from_range(cells.unlisted));
+    check_verdict(at, obeys_the_scope_policy(at), holds());
 }
 
 TEST_CASE("each cell listed as ignoring its scope policy still fails the same way", "[feature_matrix][scope_freeze]")
 {
     const cell_split cells = split_by(strained_cells(artifact_free_cells()), known_failing_scope_freeze);
-    REQUIRE(cells.listed.size() == 174);
-    const cell at = GENERATE_REF(from_range(cells.listed));
-    check_cell(at, expected_scope_freeze_failure(at));
+    const cell       at    = GENERATE_REF(from_range(cells.listed));
+    check_verdict(at, obeys_the_scope_policy(at), expected_verdict(scope_freeze_mechanisms, at));
 }
 
 TEST_CASE("the second document fills the scope each policy closes to it", "[feature_matrix][scope_freeze]")
 {
-    const std::vector<cell> cells = split_by(strained_cells(artifact_free_cells()), identity_group_at_the_root).unlisted;
+    const std::vector<cell> cells = split_by(strained_cells(artifact_free_cells()), identity_group_at_the_root.reaches).unlisted;
     const cell              at    = GENERATE_REF(from_range(cells));
     CAPTURE(at);
     const nucleus::expected<nucleus::config_space, nucleus::error> space = space_of(at);
@@ -77,5 +76,5 @@ TEST_CASE("the scope rules agree with every legal strained cell", "[feature_matr
 {
     const std::vector<cell> cells = strained_cells(legal_cells());
     const cell              at    = GENERATE_REF(from_range(cells));
-    check_cell(at, known_failing_scope_freeze(at) ? expected_scope_freeze_failure(at) : outcome::holds);
+    check_verdict(at, obeys_the_scope_policy(at), expected_verdict(scope_freeze_mechanisms, at));
 }

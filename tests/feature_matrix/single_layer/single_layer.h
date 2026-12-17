@@ -35,14 +35,9 @@ inline bool writes_only_the_nested_keyed_collection(const cell &at)
 // ordinal instance that encloses it, if there is one. Empty for a key outside every instance.
 inline std::string replacement_unit(const cell &at, const std::string &key)
 {
-    const std::string first_route = route_path(at, 0);
-    const std::string any_route   = first_route.substr(0, first_route.rfind('[') + 1);
-    if(keyed(at) && key.starts_with(any_route))
-    {
-        if(at.place == anchor_place::under_repeated)
-            return first_route.substr(0, first_route.rfind('/'));
-        return key.substr(0, key.find(']', any_route.size()) + 1);
-    }
+    const std::string route = route_of(at, key);
+    if(keyed(at) && !route.empty())
+        return at.place == anchor_place::under_repeated ? route.substr(0, route.rfind('/')) : route;
     const std::size_t end = key.rfind("]/");
     return end == std::string::npos ? "" : key.substr(0, end + 1);
 }
@@ -69,6 +64,27 @@ inline std::map<std::string, layers_by_rank> layers_of_units(const cell &at, con
     return units;
 }
 
+inline std::string joined_layers(const layers_by_rank &layers)
+{
+    std::string text;
+    for(const auto &[rank, layer] : layers)
+        text += (text.empty() ? "" : " + ") + layer;
+    return text;
+}
+
+inline verdict mixed_units(const std::map<std::string, layers_by_rank> &units)
+{
+    std::size_t count = 0;
+    std::string mixed;
+    for(const auto &[unit, layers] : units)
+        if(layers.size() > 1)
+        {
+            ++count;
+            mixed += " " + joined_layers(layers) + " in " + unit + ";";
+        }
+    return count == 0 ? holds() : violated(std::to_string(count) + " mixed:" + mixed);
+}
+
 inline verdict takes_each_instance_from_one_layer(const cell &at)
 {
     const expected<config_space, error> space = space_of(at);
@@ -78,12 +94,7 @@ inline verdict takes_each_instance_from_one_layer(const cell &at)
     if(!loaded)
         return refused(outcome::refused_load, loaded.error());
     const std::map<std::string, layers_by_rank> units = layers_of_units(at, *loaded);
-    std::string                                 mixed = units.empty() ? "no instance was loaded" : "";
-    for(const auto &[unit, layers] : units)
-        if(layers.size() > 1)
-            for(const auto &[rank, layer] : layers)
-                mixed += unit + " from " + layer + "; ";
-    return mixed.empty() ? holds() : violated(mixed);
+    return units.empty() ? violated("no instance was loaded") : mixed_units(units);
 }
 
 }

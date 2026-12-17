@@ -15,39 +15,75 @@
 
 #include "nucleus/config_source/source_stack.h"
 
+#include <map>
 #include <set>
 #include <string>
+#include <utility>
 #include <iterator>
 #include <algorithm>
 
 namespace nucleus::feature_matrix {
 
-using value_bag = std::multiset<std::string>;
+using placed_values = std::multiset<std::pair<std::string, std::string>>;
 
-inline std::string missing_from(const value_bag &bag, const value_bag &wanted)
+// A keyed merge may renumber the routes, so a keyed route is placed by its identifier instead of its ordinal.
+inline placed_values placed_values_of(const cell &at, const entries &values)
 {
-    value_bag missing;
-    std::ranges::set_difference(wanted, bag, std::inserter(missing, missing.end()));
+    std::map<std::string, std::string> placed_at;
+    for(const auto &[path, value] : values)
+        if(const std::string route = route_of(at, path); keyed(at) && path == route + "/id")
+            placed_at.emplace(route, route_collection(at) + "[" + value + "]");
+    placed_values placed;
+    for(const auto &[path, value] : values)
+    {
+        const std::string route = route_of(at, path);
+        const auto        found = placed_at.find(route);
+        placed.emplace(found == placed_at.end() ? path : found->second + path.substr(route.size()), value);
+    }
+    return placed;
+}
+
+inline entries stored_entries(const config &loaded)
+{
+    entries values;
+    for(const std::string &key : loaded.keys())
+        values.emplace_back(key, loaded.get(key).value_or("(no value)"));
+    return values;
+}
+
+inline placed_values missing_from(const placed_values &present, const placed_values &wanted)
+{
+    placed_values missing;
+    std::ranges::set_difference(wanted, present, std::inserter(missing, missing.end()));
+    return missing;
+}
+
+inline std::string listing(const placed_values &values)
+{
     std::string text;
-    for(const std::string &value : missing)
-        text += " " + value;
+    for(const auto &[path, value] : values)
+        text += " " + path + "=" + value;
     return text;
 }
 
-inline value_bag supplied_values(const entries &layer)
+// The fields lead the reason, because their names are the same in every cell that loses them the same way.
+inline verdict same_placed_values(const cell &at, const placed_values &supplied, const placed_values &stored)
 {
-    value_bag values;
-    for(const auto &[path, value] : layer)
-        values.insert(value);
-    return values;
-}
-
-inline value_bag stored_values(const config &loaded)
-{
-    value_bag values;
-    for(const std::string &key : loaded.keys())
-        values.insert(loaded.get(key).value_or("(no value at " + key + ")"));
-    return values;
+    const placed_values lost  = missing_from(stored, supplied);
+    const placed_values added = missing_from(supplied, stored);
+    if(lost.empty() && added.empty())
+        return holds();
+    std::set<std::string> fields;
+    for(const placed_values &values : {lost, added})
+        for(const auto &[path, value] : values)
+        {
+            const std::string route = route_of(at, path);
+            fields.insert(route.empty() ? path : path.substr(route.size() + 1));
+        }
+    std::string named;
+    for(const std::string &field : fields)
+        named += " " + field;
+    return violated("differs in" + named + ": lost" + listing(lost) + "; not supplied" + listing(added));
 }
 
 inline bool overlay_stands_alone(const cell &at)
@@ -73,11 +109,8 @@ inline verdict conserves_values(const cell &at)
     const load_result loaded = load_one_layer(at, *space);
     if(!loaded)
         return refused(outcome::refused_load, loaded.error());
-    const value_bag supplied = supplied_values(overlay_stands_alone(at) ? overlay_entries(at) : base_document(at).values);
-    const value_bag stored   = stored_values(*loaded);
-    if(stored == supplied)
-        return holds();
-    return violated("lost:" + missing_from(stored, supplied) + "; not supplied:" + missing_from(supplied, stored));
+    const entries supplied = overlay_stands_alone(at) ? overlay_entries(at) : base_document(at).values;
+    return same_placed_values(at, placed_values_of(at, supplied), placed_values_of(at, stored_entries(*loaded)));
 }
 
 }

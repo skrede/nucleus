@@ -41,6 +41,18 @@ inline std::set<std::string> intruding_keys(const cell &at, const config &loaded
     return intruding;
 }
 
+// Judged by kind, so that a setting taken from the second document is not taken for one more route.
+inline verdict intrusion(const cell &at, const std::set<std::string> &keys)
+{
+    std::string routes;
+    std::string settings;
+    for(const std::string &key : keys)
+        (route_of(at, key).empty() ? settings : routes) += " " + key;
+    if(!settings.empty())
+        return violated("the second document gave settings:" + settings);
+    return routes.empty() ? holds() : violated("the second document gave only routes:" + routes);
+}
+
 inline verdict obeys_the_scope_policy(const cell &at)
 {
     const expected<config_space, error> space = space_of(at);
@@ -51,10 +63,7 @@ inline verdict obeys_the_scope_policy(const cell &at)
         return refused(outcome::refused_load, loaded.error());
     if(!loaded->contains("cluster/server/limit"))
         return violated("the strain lost the limit its defining layer gave it");
-    std::string reason;
-    for(const std::string &key : intruding_keys(at, *loaded))
-        reason += key + " ";
-    return reason.empty() ? holds() : violated("from the second document: " + reason);
+    return intrusion(at, intruding_keys(at, *loaded));
 }
 
 // The same document as the only one, so that it defines the strain instead of reopening it.

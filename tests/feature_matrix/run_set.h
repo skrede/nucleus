@@ -14,8 +14,11 @@ namespace nucleus::feature_matrix {
 
 inline bool hot_spot(const cell &at)
 {
+    const bool one_document = !strained(at) && at.overlay == overlay_kind::no_overlay;
     const bool flat_overlay = at.overlay == overlay_kind::indexed || at.overlay == overlay_kind::unindexed;
     if(keyed(at) && (at.leaf == leaf_shape::repeated_leaf || at.overlay == overlay_kind::whole))
+        return true;
+    if(one_document && at.leaf == leaf_shape::repeated_leaf)
         return true;
     return strained(at) && at.leaf == leaf_shape::container && flat_overlay;
 }

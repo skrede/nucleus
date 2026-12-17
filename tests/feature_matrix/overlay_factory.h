@@ -42,9 +42,8 @@ inline entries overlay_entries(const cell &at)
 // A keyed route loses its ordinal, since its identifier places it. A repeated leaf always does.
 inline std::string unindexed_path(const cell &at, std::string path)
 {
-    const std::string route = route_path(at, 0);
     if(keyed(at))
-        path.replace(0, route.size(), route.substr(0, route.rfind('[')));
+        path.replace(0, route_path(at, 0).size(), route_collection(at));
     if(path.ends_with(']'))
         path.erase(path.rfind('['));
     return path;

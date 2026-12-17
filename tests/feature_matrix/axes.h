@@ -64,7 +64,7 @@ struct cell
     anchor_place    place;
     artifact_kind   artifact;
 
-    auto operator<=>(const cell &) const = default;
+    std::strong_ordering operator<=>(const cell &) const = default;
 };
 
 using cell_digits = std::array<std::uint8_t, 6>;
