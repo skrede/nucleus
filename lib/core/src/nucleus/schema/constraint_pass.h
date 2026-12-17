@@ -3,6 +3,7 @@
 
 #include "nucleus/schema/instance_paths.h"
 #include "nucleus/schema/schema_registry.h"
+#include "nucleus/schema/anchor_instances.h"
 #include "nucleus/schema/constraint_group.h"
 #include "nucleus/schema/schema_validation.h"
 
@@ -29,16 +30,18 @@ public:
                                        const constraint_group        &g,
                                        std::vector<schema_violation> &out)
     {
-        for(const std::string &inst : instances_of(schema, resolved, g.container()))
+        for(const std::string &inst : checked_instances(schema, resolved, g))
             check_instance(resolved, g, inst, out);
     }
 
 private:
     static std::vector<std::string>
-    instances_of(const schema_registry &schema, const config &resolved,
-                 const key_path &declared)
+    checked_instances(const schema_registry &schema, const config &resolved,
+                      const constraint_group &g)
     {
-        return nucleus::instances_of(schema, resolved.keys(), declared);
+        if(g.validator || g.bound == group_bound::at_most)
+            return instances_of(schema, resolved.keys(), g.container());
+        return anchor_instances(schema, resolved.keys(), g.container());
     }
 
     static bool present(const config &resolved, const std::string &path)

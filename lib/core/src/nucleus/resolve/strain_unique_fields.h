@@ -14,6 +14,7 @@
 
 #include "nucleus/schema/schema.h"
 #include "nucleus/schema/schema_registry.h"
+#include "nucleus/schema/schema_containers.h"
 
 #include <map>
 #include <string>
@@ -25,8 +26,8 @@ class strain_unique_fields
 {
 public:
     strain_unique_fields(const keyspace &building, const schema_registry &schema)
-        : m_building(building)
-        , m_schema(schema)
+            : m_building(building)
+            , m_schema(schema)
     {
     }
 
@@ -36,7 +37,7 @@ public:
     {
         for(const schema_element &el : m_schema.elements())
         {
-            if(!el.unique || el.identity || el.container() != container)
+            if(!el.unique || el.identity || multiplying_scope(m_schema.elements(), el.container()) != container)
                 continue;
             if(auto checked = check_field(container, el, strains); !checked)
                 return unexpected(checked.error());
@@ -56,10 +57,9 @@ private:
         {
             if(holders.size() < 2)
                 continue;
-            return unexpected(error{errc::layering_violation, nucleus::format(
-                "unique field '{}' in container '{}' has duplicate "
-                "value '{}' across instances: {}",
-                el.name, container.str(), text, quoted_list(holders))});
+            return unexpected(error{errc::layering_violation, nucleus::format("unique field '{}' in container '{}' has duplicate "
+                                                                              "value '{}' across instances: {}",
+                                                                              el.declared_path().relative_to(container).str(), container.str(), text, quoted_list(holders))});
         }
         return {};
     }
@@ -68,14 +68,12 @@ private:
     field_values(const key_path &container, const schema_element &el,
                  const strain_buckets &strains) const
     {
+        const key_path field = el.declared_path().relative_to(container);
+
         std::map<std::string, std::vector<std::string>> holders;
         for(const auto &[key_value, _] : strains)
         {
-            auto path = key_path::parse(container.str() + key_path::separator
-                                        + key_value + key_path::separator + el.name);
-            if(!path)
-                continue;
-            if(const value *v = m_building.find(path.value()))
+            if(const value *v = m_building.find(container.child(key_value).join(field)))
                 holders[std::string(v->text())].push_back(key_value);
         }
         return holders;

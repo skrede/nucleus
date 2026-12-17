@@ -49,6 +49,24 @@ A bound that no configuration can meet is refused at registration: `exactly(n)` 
 `at_least(n)` with `n` larger than the number of members returns
 `errc::rejected_registration`. In a `choice` each option counts as one member.
 
+### Absent containers
+
+Leaving the anchor container out does not evade a minimum. Which instances `exactly(n)` and
+`at_least(n)` are checked on depends on the innermost container, at or above the anchor, that
+is repeated or holds the primary key:
+
+| That container | Checked on |
+|----------------|------------|
+| none | The anchor, exactly once. An absent anchor has no active member. |
+| above the anchor | Every existing instance of that container, whether or not it holds the anchor. |
+| the anchor itself | Every existing instance. A missing instance is not checked. |
+
+With the group on `server/auth` and a keyed `server`, a configuration without any server
+loads, and a selected server without `auth` is refused. A repeated `server` behaves the same
+for each of its instances.
+
+`at_most(n)` and a host validator (`validate_group`) run only on a container that is present.
+
 ### Member activation — `when_value`
 
 A bare member is active iff present. A `when_value` member is active iff its resolved

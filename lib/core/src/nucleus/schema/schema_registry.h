@@ -90,6 +90,8 @@ public:
 
     const std::vector<schema_element> &elements() const { return m_elements; }
 
+    schema_attach_result enforceable() const { return check_unique_can_fire(m_elements); }
+
     schema_attach_result attach_constraint_group(constraint_group group)
     {
         if(auto rejected = check_constraint_group(group, m_defined); !rejected)

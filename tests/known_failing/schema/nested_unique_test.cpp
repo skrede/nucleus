@@ -75,7 +75,7 @@ std::vector<std::string> undetected_below(const std::string &level)
 
 }
 
-TEST_CASE("a unique field below a plain level is distinct across instances", "[known_failing][schema][!shouldfail]")
+TEST_CASE("a unique field below a plain level is distinct across instances", "[schema]")
 {
     REQUIRE(undetected_below("/endpoint") == std::vector<std::string>{});
 }

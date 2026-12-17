@@ -5,9 +5,12 @@
 #include "nucleus/schema/projection.h"
 #include "nucleus/schema/schema_defined_nodes.h"
 
+#include "nucleus/keyspace/key_path.h"
+
 #include <set>
 #include <span>
 #include <string>
+#include <optional>
 #include <algorithm>
 
 namespace nucleus {
@@ -19,6 +22,24 @@ inline bool has_primary_key(std::span<const schema_element> declared,
 {
     return std::ranges::any_of(declared, [&](const schema_element &el)
                                { return el.identity && el.container().str() == container; });
+}
+
+// The innermost container at or above `container` that can occur more than once: declared repeated, or holding the
+// primary key. The empty path is the root holding the primary key; nullopt means nothing multiplies the container.
+inline std::optional<key_path> multiplying_scope(std::span<const schema_element> declared, const key_path &container)
+{
+    const auto multiplies = [&](const key_path &at)
+    {
+        return has_primary_key(declared, at.str()) || std::ranges::any_of(declared, [&](const schema_element &el)
+                                                                          { return el.repeated && el.declared_path() == at; });
+    };
+    for(key_path at = container;; at = at.parent())
+    {
+        if(multiplies(at))
+            return at;
+        if(at.empty())
+            return std::nullopt;
+    }
 }
 
 // Paths of repeated elements that are containers (at least one other element is

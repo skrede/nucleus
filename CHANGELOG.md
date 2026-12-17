@@ -119,6 +119,33 @@ additions. Entries describe behavior, not internals.
   option counts as one. Under 0.4.2 the group was accepted and no instance of its
   container could satisfy it. This turns a previously accepted registration into a
   failure. Lower the bound, or add the missing members.
+- **An `exactly` or `at_least` group is now enforced when its container is absent.**
+  When no container at or above the anchor repeats or holds the primary key, the group
+  is checked once; otherwise it is checked on every existing instance of the innermost
+  such container, whether or not that instance holds the anchor. A group on
+  `server/auth` that no source mentions now fails the load with
+  `errc::schema_violation`; under 0.4.2 nothing was checked. This turns a previously
+  clean load into a failure. Supply a member, or anchor the group at or below a
+  repeated or keyed container, where a missing instance is not checked. `at_most` and
+  `validate_group` still look at a present container only.
+- **An `exactly` or `at_least` group at a root that holds the primary key now accepts an
+  empty load.** With no key present there is no instance to check; under 0.4.2 the load
+  failed with `errc::schema_violation`. This turns a failure into a clean load.
+- **A `unique` field below a plain level is now compared across repeated instances.**
+  `node[0]/endpoint/port` and `node[1]/endpoint/port` with one value fail the load with
+  `errc::schema_violation` naming both paths. Under 0.4.2 only a field directly in the
+  repeated container was compared, so this turns a previously clean load into a failure.
+- **A `unique` field below a plain level is now compared across primary-keyed
+  instances.** Two instances that share the value, such as
+  `cluster/server/a/profile/name` and `cluster/server/b/profile/name`, fail the load with
+  `errc::layering_violation`, selected or not. Under 0.4.2 only a field directly in the
+  keyed container was compared, so this turns a previously clean load into a failure.
+- **A `unique` element that can never be compared is now refused.**
+  `config_space_builder::build()` returns `errc::rejected_registration` naming the
+  element when no container at or above it repeats or holds the primary key, and leaves
+  the builder usable. Under 0.4.2 the space was built and the flag did nothing. This
+  turns a previously accepted registration into a failure. Declare the field with
+  `element`, or make a container above it repeated or keyed.
 
 ### Exception specifications
 

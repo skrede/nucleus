@@ -330,6 +330,15 @@ primary-key element is allowed per configuration space.
 selector role; many unique fields may coexist per container. A primary key is
 implicitly unique.
 
+A unique value is compared between the instances of the innermost container, at or above
+the field, that is repeated or holds the primary key; plain containers in between do not
+matter. The instances of a repeated container compete only within one instance of the
+repeated or keyed container around them: two nodes may each have a route on port 8080, two
+routes of one node may not. Keyed instances are compared before one is selected, so a value
+shared with an unselected instance refuses the load too. When no such container exists the
+value can never be compared, and `build()` refuses the schema with
+`errc::rejected_registration`.
+
 Anonymous instances (no primary-key value) are templates: they compose in
 document order and are inherited by all named instances.
 

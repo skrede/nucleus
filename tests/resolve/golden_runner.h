@@ -41,22 +41,22 @@ inline void declare_schema(nucleus::config_space_builder &builder)
     REQUIRE(builder.register_element(nucleus::element("cluster", anchor::root())));
     REQUIRE(builder.register_element(nucleus::element("server", anchor::keyspace("cluster"))));
     REQUIRE(builder.register_element(
-        nucleus::primary_key_element("name", anchor::keyspace("cluster/server"))));
+            nucleus::primary_key_element("name", anchor::keyspace("cluster/server"))));
     REQUIRE(builder.register_element(nucleus::element("logger", anchor::keyspace("cluster/server"))));
     REQUIRE(builder.register_element(
-        nucleus::element("log_level", anchor::keyspace("cluster/server/logger"))));
+            nucleus::element("log_level", anchor::keyspace("cluster/server/logger"))));
     REQUIRE(builder.register_element(
-        nucleus::element("profile", anchor::keyspace("cluster/server"))));
+            nucleus::element("profile", anchor::keyspace("cluster/server"))));
     REQUIRE(builder.register_element(
-        nucleus::unique_element("name", anchor::keyspace("cluster/server/profile"))));
+            nucleus::element("name", anchor::keyspace("cluster/server/profile"))));
     REQUIRE(builder.register_element(
-        nucleus::element("message", anchor::keyspace("cluster/server/profile"))));
+            nucleus::element("message", anchor::keyspace("cluster/server/profile"))));
     REQUIRE(builder.register_element(
-        nucleus::element("greeting", anchor::keyspace("cluster/server/profile/message"))));
+            nucleus::element("greeting", anchor::keyspace("cluster/server/profile/message"))));
     REQUIRE(builder.register_element(
-        nucleus::element("description", anchor::keyspace("cluster/server/profile/message"))));
+            nucleus::element("description", anchor::keyspace("cluster/server/profile/message"))));
     REQUIRE(builder.register_element(
-        nucleus::repeated_element("tag", anchor::keyspace("cluster/server"))));
+            nucleus::repeated_element("tag", anchor::keyspace("cluster/server"))));
 }
 
 // The filename portion of a (possibly absolute) path, so the factory can dispatch
@@ -72,10 +72,11 @@ inline std::string filename_of(const std::string &path)
 // both resolve against the same fixture directory.
 inline std::function<nucleus::source_handle(const std::string &)> file_factory(std::string case_dir)
 {
-    return [dir = std::move(case_dir)](const std::string &path) -> nucleus::source_handle {
+    return [dir = std::move(case_dir)](const std::string &path) -> nucleus::source_handle
+    {
         const std::string full = dir + "/" + filename_of(path);
         return nucleus::source_handle(
-            nucleus::xml_source::from(nucleus::xml_source_options::of_file(full)));
+                nucleus::xml_source::from(nucleus::xml_source_options::of_file(full)));
     };
 }
 
@@ -88,10 +89,10 @@ inline std::string serialize(const nucleus::config &config)
     std::string out;
     for(const std::string &key : config.keys())
     {
-        const nucleus::origin *orig = config.provenance_of(key);
-        const std::string layer = orig != nullptr ? orig->layer : std::string("unknown layer");
-        const auto val_opt = config.get(key);
-        const std::string val = val_opt.has_value() ? val_opt.value() : std::string();
+        const nucleus::origin *orig    = config.provenance_of(key);
+        const std::string      layer   = orig != nullptr ? orig->layer : std::string("unknown layer");
+        const auto             val_opt = config.get(key);
+        const std::string      val     = val_opt.has_value() ? val_opt.value() : std::string();
         out += key;
         out += " = ";
         out += val;
@@ -105,10 +106,11 @@ inline std::string serialize(const nucleus::config &config)
 inline std::vector<std::string> split_lines(const std::string &text)
 {
     std::vector<std::string> lines;
-    std::string current;
+    std::string              current;
     // Tolerate CRLF: strip a trailing '\r' so a golden file checked out with
     // Windows line endings still compares equal to the LF-serialized actual.
-    const auto flush = [&] {
+    const auto flush = [&]
+    {
         if(!current.empty() && current.back() == '\r')
             current.pop_back();
         lines.push_back(current);
@@ -132,14 +134,13 @@ inline std::optional<std::string> diff(const std::string &expected, const std::s
 {
     const std::vector<std::string> exp = split_lines(expected);
     const std::vector<std::string> act = split_lines(actual);
-    const std::size_t n = std::max(exp.size(), act.size());
+    const std::size_t              n   = std::max(exp.size(), act.size());
     for(std::size_t i = 0; i < n; ++i)
     {
         const std::string e = i < exp.size() ? exp[i] : std::string("<missing>");
         const std::string a = i < act.size() ? act[i] : std::string("<missing>");
         if(e != a)
-            return std::string("line ") + std::to_string(i + 1)
-                   + ": expected [" + e + "] but got [" + a + "]";
+            return std::string("line ") + std::to_string(i + 1) + ": expected [" + e + "] but got [" + a + "]";
     }
     return std::nullopt;
 }

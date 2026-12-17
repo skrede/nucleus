@@ -1,5 +1,6 @@
 #include "known_failing/load_test_support.h"
 
+#include "nucleus/error.h"
 #include "nucleus/config_space.h"
 
 #include "nucleus/schema/anchor.h"
@@ -42,24 +43,30 @@ config_space space_with(const constraint_group &group)
     return builder_result_test::built(builder);
 }
 
-std::vector<std::string> forms_that_load(const std::string &path)
+// Every form that is not refused as a schema violation naming the group and its container.
+std::vector<std::string> forms_not_refused(const std::string &path)
 {
-    std::vector<std::string> loaded;
+    std::vector<std::string> admitted;
     for(const named_group &entry : minimum_groups())
-        if(const load_result result = load_values(space_with(entry.group), {{path, "v"}}); result)
-            loaded.push_back(entry.form + ": " + outcome(result));
-    return loaded;
+    {
+        const load_result result = load_values(space_with(entry.group), {{path, "v"}});
+        if(result)
+            admitted.push_back(entry.form + ": " + outcome(result));
+        else if(result.error().code != errc::schema_violation || result.error().message.find("'auth_mode' on 'server/auth'") == std::string::npos)
+            admitted.push_back(entry.form + ": " + result.error().message);
+    }
+    return admitted;
 }
 
 }
 
-TEST_CASE("a minimum-cardinality group is enforced when its container is absent", "[known_failing][schema][!shouldfail]")
+TEST_CASE("a minimum-cardinality group is enforced when its container is absent", "[schema]")
 {
-    REQUIRE(forms_that_load("server/host") == std::vector<std::string>{});
+    REQUIRE(forms_not_refused("server/host") == std::vector<std::string>{});
 }
 
 TEST_CASE("a minimum-cardinality group is enforced when its container is present", "[schema]")
 {
-    REQUIRE(forms_that_load("server/auth/note") == std::vector<std::string>{});
-    REQUIRE(forms_that_load("server/auth/token").size() == minimum_groups().size());
+    REQUIRE(forms_not_refused("server/auth/note") == std::vector<std::string>{});
+    REQUIRE(forms_not_refused("server/auth/token") == std::vector<std::string>{"choice exactly 1: loaded server/auth/token=v", "exclusion exactly 1: loaded server/auth/token=v", "exclusion at least 1: loaded server/auth/token=v"});
 }

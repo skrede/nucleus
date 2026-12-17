@@ -10,7 +10,6 @@
 #include "nucleus/log_sink.h"
 #include "nucleus/capability.h"
 #include "nucleus/config_space.h"
-#include "nucleus/strain_scope.h"
 #include "nucleus/registration_policy.h"
 
 #include "nucleus/query/schema_query_context.h"
@@ -19,7 +18,6 @@
 
 #include "nucleus/schema/anchor.h"
 #include "nucleus/schema/schema.h"
-#include "nucleus/schema/cli_flag.h"
 #include "nucleus/schema/projection.h"
 #include "nucleus/schema/identity_group.h"
 #include "nucleus/schema/schema_registry.h"
@@ -457,6 +455,8 @@ expected<config_space, error> config_space_builder::build()
 {
     if(auto guard = reject_if_built(m_impl.get(), "build()"); !guard)
         return unexpected(std::move(guard).error());
+    if(auto enforceable = m_impl->schema.enforceable(); !enforceable)
+        return unexpected(error{errc::rejected_registration, std::move(enforceable).error()});
 
     // A host tree tokenizer installed for an identity element's category shadows the auto-registered pkey one.
     owner_token const core;
