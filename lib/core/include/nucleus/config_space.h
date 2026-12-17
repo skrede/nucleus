@@ -194,7 +194,7 @@ private:
 
 // The sealed, immutable product of a build(): holds the three BUILT registries plus the policy and claim/conflict
 // ledger. Its surface is read-only -- registration on a sealed space is impossible by construction. It is COPYABLE (a
-// deep copy; only the immutable empty state is shared between spaces) so expand() can clone it, and freely
+// deep copy; only the immutable blank states are shared between spaces) so expand() can clone it, and freely
 // thread-readable: load_config() borrows it by const reference and owns all mutable resolve state on its own stack.
 class config_space
 {
@@ -205,8 +205,8 @@ public:
     config_space(const config_space &);
     config_space &operator=(const config_space &);
 
-    // A moved-from space is an empty sealed space equal to config_space{}. Every default-constructed or
-    // moved-from space shares one immutable empty state, so a move never allocates.
+    // A moved-from space reads as empty, but load_config, check_capabilities and the builder expand() returns refuse
+    // with sealed_builder. Copies of it refuse too. Moves share one immutable state, so they never allocate.
     config_space(config_space &&other) noexcept;
     config_space &operator=(config_space &&other) noexcept;
 
@@ -237,8 +237,7 @@ public:
                                             const cli_delimiter &delimiter = {},
                                             const key_path &anchor = {}) const;
 
-    // The declared schema elements, the neutral data a format emitter projects into
-    // a template. A pure read of the sealed schema; the registry stays encapsulated.
+    // The neutral data a format emitter projects into a template.
     std::span<const schema_element> schema_elements() const;
 
     // The returned context is an owned snapshot the caller may keep past this space's lifetime.
@@ -255,11 +254,12 @@ private:
     friend gate_result   check_capabilities(const config_space &, const source_stack &, const load_options &);
     friend key_recognizer recognizer_of(const config_space &);
     class impl;
+    struct blank_states;
     std::shared_ptr<const impl> m_impl;
 
     explicit config_space(std::shared_ptr<const impl> sealed);
 
-    static const std::shared_ptr<const impl> &empty_impl();
+    static const blank_states &blanks();
 };
 
 // The load_config entry point: folds the explicitly-composed source_stack against the

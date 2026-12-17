@@ -490,12 +490,16 @@ pattern for composing relative filesystem paths (e.g.
 
 The immutable product of `build()`. Its surface is read-only — registration on a
 sealed space is impossible by construction. It is copyable (a deep copy; only the
-immutable empty state is shared between spaces) and freely thread-readable:
+immutable blank states are shared between spaces) and freely thread-readable:
 `load_config()` borrows it by const reference.
 
-A moved-from `config_space` equals `config_space{}`: an empty sealed space that
-still has the core tokenizers installed. Every default-constructed or moved-from
-space shares one immutable empty state, so a move never allocates or throws.
+A moved-from `config_space` reads as empty, but it cannot be loaded through:
+`load_config` and `check_capabilities` return `errc::sealed_builder` with a message
+saying the space was moved from. An empty schema applies no content gate, so a load
+would otherwise accept every key. A copy of a moved-from space refuses the same way,
+and the builder its `expand()` returns is a moved-from builder, so its `build()`
+refuses too. Assigning another space to it makes it usable again. `config_space{}`
+itself still loads. A move never allocates or throws.
 
 ```cpp
 std::size_t schema_count() const;

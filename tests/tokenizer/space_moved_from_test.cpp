@@ -8,6 +8,9 @@
 
 #include "nucleus/config_source/source_stack.h"
 
+#include "nucleus/runtime/runtime_source.h"
+
+#include "nucleus/error.h"
 #include "nucleus/config_space.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -48,15 +51,36 @@ void require_empty(const nucleus::config_space &space)
     CHECK(space.generate_help("prog") == empty.generate_help("prog"));
     CHECK(completion_of(space) == completion_of(empty));
     CHECK(space.query_context().role_of("server/port") == empty.query_context().role_of("server/port"));
-    CHECK(space.expand().schema_count() == empty.expand().schema_count());
-    CHECK(nucleus::check_capabilities(space, nucleus::source_stack{}).has_value());
-    CHECK(nucleus::load_config(space, nucleus::source_stack{}).has_value());
     CHECK_FALSE(nucleus::recognizer_of(space)(nucleus::key_path::parse("server/port").value()));
 }
 
+void require_moved_from(const nucleus::error &refusal)
+{
+    CHECK(refusal.code == nucleus::errc::sealed_builder);
+    CHECK(refusal.message.find("moved from") != std::string::npos);
 }
 
-TEST_CASE("a space moved from by construction equals an empty space", "[space]")
+nucleus::source_stack undeclared_key()
+{
+    return nucleus::source_stack{nucleus::runtime_source({{"undeclared/key", "1"}})};
+}
+
+void require_refusal(const nucleus::config_space &space)
+{
+    const auto checked = nucleus::check_capabilities(space, undeclared_key());
+    REQUIRE_FALSE(checked);
+    require_moved_from(checked.error());
+    const auto loaded = nucleus::load_config(space, undeclared_key());
+    REQUIRE_FALSE(loaded);
+    require_moved_from(loaded.error());
+    const auto rebuilt = space.expand().build();
+    REQUIRE_FALSE(rebuilt);
+    require_moved_from(rebuilt.error());
+}
+
+}
+
+TEST_CASE("a space moved from by construction reads as empty and refuses to load", "[space]")
 {
     nucleus::config_space       space = named_space();
     const nucleus::config_space taken(std::move(space));
@@ -65,9 +89,10 @@ TEST_CASE("a space moved from by construction equals an empty space", "[space]")
     CHECK(taken.space_name() == "svc");
     // NOLINTNEXTLINE(bugprone-use-after-move): the moved-from space is the object under test
     require_empty(space);
+    require_refusal(space);
 }
 
-TEST_CASE("a space moved from by assignment equals an empty space", "[space]")
+TEST_CASE("a space moved from by assignment reads as empty and refuses to load", "[space]")
 {
     nucleus::config_space space = named_space();
     nucleus::config_space taken;
@@ -76,6 +101,37 @@ TEST_CASE("a space moved from by assignment equals an empty space", "[space]")
     CHECK(taken.schema_count() == 1);
     // NOLINTNEXTLINE(bugprone-use-after-move): the moved-from space is the object under test
     require_empty(space);
+    require_refusal(space);
+}
+
+TEST_CASE("a copy of a moved-from space refuses to load", "[space]")
+{
+    nucleus::config_space       space = named_space();
+    const nucleus::config_space taken(std::move(space));
+    // NOLINTNEXTLINE(bugprone-use-after-move): the moved-from space is the object under test
+    const nucleus::config_space copy(space);
+    require_refusal(copy);
+
+    nucleus::config_space assigned;
+    assigned = space;
+    require_refusal(assigned);
+}
+
+TEST_CASE("a moved-from space loads again once another space is assigned to it", "[space]")
+{
+    nucleus::config_space       space = named_space();
+    const nucleus::config_space taken(std::move(space));
+    space = taken;
+
+    CHECK(nucleus::load_config(space, nucleus::source_stack{}).has_value());
+    CHECK_FALSE(nucleus::load_config(space, undeclared_key()).has_value());
+}
+
+TEST_CASE("a default-constructed space still loads without a content gate", "[space]")
+{
+    const nucleus::config_space space;
+    CHECK(nucleus::check_capabilities(space, undeclared_key()).has_value());
+    CHECK(nucleus::load_config(space, undeclared_key()).has_value());
 }
 
 TEST_CASE("a space move-assigned to itself keeps its content", "[space]")

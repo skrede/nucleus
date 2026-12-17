@@ -57,15 +57,17 @@ additions. Entries describe behavior, not internals.
   `errc::rejected_registration` and claims nothing. 0.4.2 accepted it, and opening a
   matching file later threw `std::bad_function_call`. This turns a previously
   accepted registration into a failure.
-- **A moved-from `config_space` now behaves as an empty space.** Every member
-  returns what `config_space{}` returns, and `load_config`, `check_capabilities`
-  and `recognizer_of` accept it. Under 0.4.2 each of these dereferenced a null
-  pointer. This turns a crash into defined behavior.
+- **A moved-from `config_space` now refuses to load.** `load_config` and
+  `check_capabilities` return `errc::sealed_builder` with a message saying the
+  space was moved from; so do they for a copy of it, and so does `build()` on the
+  builder its `expand()` returns. Every other member, and `recognizer_of`, reads it
+  as an empty space. Under 0.4.2 each of these dereferenced a null pointer. This
+  turns a crash into a failure.
 - **`config_space` now holds its state through a shared pointer.** Its size and
-  layout change, so this is an ABI change: rebuild against 0.4.3. Every
-  default-constructed or moved-from space shares one immutable empty state, so a
-  default-constructed space no longer allocates, and a move leaves an empty space
-  behind without allocating and still cannot throw. Copies stay deep.
+  layout change, so this is an ABI change: rebuild against 0.4.3. All
+  default-constructed spaces share one immutable state and all moved-from spaces
+  another, so a default-constructed space no longer allocates, and a move does not
+  allocate either and still cannot throw. Copies stay deep.
 
 ### Exception specifications
 

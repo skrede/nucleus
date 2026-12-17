@@ -154,13 +154,19 @@ public:
     std::optional<conflict_report> naming;
 };
 
-// The sealed space's state: the shared core, default-constructed (core tokenizers
-// installed) or copied from a builder's core by build().
 class config_space::impl : public space_core
 {
 public:
-    impl() = default;
-    explicit impl(const space_core &state) : space_core(state) {}
+    explicit impl(bool is_moved_from) : moved_from(is_moved_from) {}
+    explicit impl(const space_core &state) : space_core(state), moved_from(false) {}
+
+    bool moved_from;
+};
+
+struct config_space::blank_states
+{
+    std::shared_ptr<const impl> fresh;
+    std::shared_ptr<const impl> moved_from;
 };
 
 namespace {
@@ -197,6 +203,14 @@ registration_result reject_if_built(const State *state, std::string_view what)
     return registration_ok();
 }
 
+// An empty space has no content gate, so loading through a moved-from one would accept any key.
+registration_result reject_if_moved_from(bool moved_from, std::string_view what)
+{
+    if(moved_from)
+        return unexpected(error{errc::sealed_builder, nucleus::format("{} is not allowed: the config_space was moved from", what)});
+    return registration_ok();
+}
+
 registration_result expand_document_chain(const space_core &state, const load_options &options,
                                           std::vector<chain_walker::chain_entry> &entries)
 {
@@ -213,24 +227,14 @@ registration_result expand_document_chain(const space_core &state, const load_op
     return registration_ok();
 }
 
-// Assembles the fold handles under the unified precedence scheme: the
-// inheritance chain (if any) sits at the BASE, occupying the lowest ranks
-// [0, m) base-first so the within-chain order (base below, derived above) is
-// preserved; every source_stack handle then sits ABOVE the whole chain at rank
-// m + index, so any stack source (env, argv, runtime, a document in the stack) overrides
-// the document base. Cross-source precedence is carried entirely by rank; the
-// within-chain layering is carried by the explicit inheritance_layer ordinal
-// (equal to the chain index), which the slice step keys its re-open rules on.
-// `entries` is an out-parameter the caller owns: the chain sources must outlive
-// the fold. Returns the assembled handles or a chain-expansion error.
+// The inheritance chain takes the lowest ranks, base first, and every source_stack handle ranks above all of it.
+// The slice step keys its re-open rules on the chain index. The caller owns `entries`, which must outlive the fold.
 expected<std::vector<resolution_context::layered_handle>, error>
 assemble_handles(const space_core &state,
                  source_stack &stack,
                  const load_options &options,
                  std::vector<chain_walker::chain_entry> &entries)
 {
-    // Expand the inheritance chain first so the stack handles can be ranked
-    // above it. expand() returns entries base-first (index 0 = deepest ancestor).
     if(auto expanded = expand_document_chain(state, options, entries); !expanded)
         return unexpected(std::move(expanded).error());
 
@@ -239,18 +243,13 @@ assemble_handles(const space_core &state,
     std::vector<resolution_context::layered_handle> handles;
     handles.reserve(entries.size() + layers.size());
 
-    // The chain occupies the base ranks [0, m), base-first; each entry carries
-    // its inheritance-chain layer ordinal equal to its chain index, plus a
-    // pointer to the batch chain_walker already pulled for it during the walk.
     for(std::size_t i = 0; i < entries.size(); ++i)
         handles.push_back({&entries[i].src, i,
                            nucleus::format("path:{}", entries[i].path), {}, i,
                            std::filesystem::path(entries[i].path),
                            &entries[i].cached_batch});
 
-    // Stack handles sit ABOVE the whole chain: rank = chain size + stack index.
-    // Their label keeps the bare stack index so provenance reads stack[N]. They
-    // have no walk phase, so cached_batch stays nullptr (fold() pulls them).
+    // The label keeps the bare stack index, so provenance reads stack[N].
     const std::size_t base_offset = entries.size();
     for(std::size_t i = 0; i < layers.size(); ++i)
         handles.push_back({&layers[i], base_offset + i,
@@ -475,21 +474,21 @@ expected<config_space, error> config_space_builder::build()
         m_impl->tree_tokenizer.add(make_pkey_tree_tokenizer(el), core);
     }
 
-    // The empty state is created before any sealed space exists, so no later move can be the one to allocate it.
-    config_space::empty_impl();
+    // Created before any sealed space exists, so no later move can be the one to allocate them.
+    config_space::blanks();
     m_impl->built = true;
     return config_space(std::make_shared<const config_space::impl>(static_cast<const space_core &>(*m_impl)));
 }
 
 // --- config_space (sealed) ------------------------------------------
 
-const std::shared_ptr<const config_space::impl> &config_space::empty_impl()
+const config_space::blank_states &config_space::blanks()
 {
-    static const std::shared_ptr<const impl> empty = std::make_shared<const impl>();
-    return empty;
+    static const blank_states states{std::make_shared<const impl>(false), std::make_shared<const impl>(true)};
+    return states;
 }
 
-config_space::config_space() : m_impl(empty_impl()) {}
+config_space::config_space() : m_impl(blanks().fresh) {}
 
 config_space::config_space(std::shared_ptr<const impl> sealed) : m_impl(std::move(sealed)) {}
 
@@ -504,11 +503,11 @@ config_space &config_space::operator=(const config_space &other)
     return *this;
 }
 
-config_space::config_space(config_space &&other) noexcept : m_impl(std::exchange(other.m_impl, empty_impl())) {}
+config_space::config_space(config_space &&other) noexcept : m_impl(std::exchange(other.m_impl, blanks().moved_from)) {}
 
 config_space &config_space::operator=(config_space &&other) noexcept
 {
-    m_impl = std::exchange(other.m_impl, empty_impl());
+    m_impl = std::exchange(other.m_impl, blanks().moved_from);
     return *this;
 }
 
@@ -560,10 +559,13 @@ schema_query_context config_space::query_context() const
 
 config_space_builder config_space::expand() const
 {
-    // Deep copy: all three registries + ledger are value-copied into a fresh builder,
-    // so building or mutating one never affects the other's registries. Only the
-    // policy shared_ptr is shared, by design: it is host-owned behavior, not state.
+    // Only the policy shared_ptr is shared, by design: it is host-owned behavior, not state.
     config_space_builder builder;
+    if(m_impl->moved_from)
+    {
+        builder.m_impl.reset();
+        return builder;
+    }
     static_cast<space_core &>(*builder.m_impl) = static_cast<const space_core &>(*m_impl);
     builder.m_impl->built = false;
     return builder;
@@ -584,6 +586,8 @@ load_result load_config(const config_space &space,
                  source_stack &stack,
                  const load_options &options)
 {
+    if(auto usable = reject_if_moved_from(space.m_impl->moved_from, "load_config()"); !usable)
+        return unexpected(std::move(usable).error());
     const space_core &state = *space.m_impl;
 
     // Chain entries own the folded document sources; they must outlive the fold.
@@ -598,8 +602,6 @@ load_result load_config(const config_space &space,
     auto gated = gate_assembled_handles(state.schema, handles, log);
     if(!gated)
         return unexpected(std::move(gated).error());
-    // The SAME list is both logged (inside gate_stack) and carried onto the frozen
-    // config as load-level provenance -- moved, never recomputed, so they cannot diverge.
     std::vector<degradation> degraded = std::move(gated.value().degraded);
 
     resolution_context ctx(state.schema, state.tokenizer, state.converters,
@@ -635,12 +637,10 @@ gate_result check_capabilities(const config_space &space,
                                 const source_stack &stack,
                                 const load_options &options)
 {
+    if(auto usable = reject_if_moved_from(space.m_impl->moved_from, "check_capabilities()"); !usable)
+        return unexpected(std::move(usable).error());
     const space_core &state = *space.m_impl;
 
-    // Mirror load()'s precedence scheme (chain at the base ranks, stack above)
-    // without touching the stack: the gate needs only labels and capability
-    // descriptors, both readable through the const surface, so a pre-flight
-    // leaves the stack intact for the load() that follows.
     std::vector<chain_walker::chain_entry> entries;
     if(auto expanded = expand_document_chain(state, options, entries); !expanded)
         return unexpected(std::move(expanded).error());
