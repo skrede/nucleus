@@ -11,8 +11,8 @@
 
 namespace nucleus::known_failing {
 
-// Resets the terminal, then adds a line in the form of a reason.
-inline const std::string forging_text = "x\033c\n  - forged";
+// Resets the terminal, adds a line in the form of a reason, and ends in a delete, a C1 control and a bidi override.
+inline const std::string forging_text = "x\033c\n  - forged\x7f\xc2\x9b\xe2\x80\xae";
 
 // UTF-8 and a backslash, which a message shows as they are.
 inline const std::string printable_text = "caf\xc3\xa9\\x";
@@ -46,6 +46,13 @@ inline std::string forged_parts(const std::string &message, std::size_t reasons)
     for(; count <= reasons; ++count)
         found += "missing line; ";
     return found;
+}
+
+// A message without the value it refuses is clean but useless, so the value has to appear in its displayed form.
+inline std::string misquoted_parts(const std::string &message, std::size_t reasons, const std::string &value)
+{
+    const bool shown = message.find(nucleus::detail::displayed_text(value)) != std::string::npos;
+    return forged_parts(message, reasons) + (shown ? "" : "value not shown; ");
 }
 
 }

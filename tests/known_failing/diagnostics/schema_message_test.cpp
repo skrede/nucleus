@@ -2,6 +2,8 @@
 
 #include "known_failing/load_test_support.h"
 
+#include "support/builder_result_test_support.h"
+
 #include "nucleus/config_space.h"
 
 #include "nucleus/schema/anchor.h"
@@ -57,24 +59,24 @@ std::string duplicate_refusal(const std::string &name)
 
 TEST_CASE("an enum violation escapes the value it quotes", "[known_failing][diagnostics][!shouldfail]")
 {
-    REQUIRE(forged_parts(enum_refusal(forging_text), 1) == "");
+    REQUIRE(misquoted_parts(enum_refusal(forging_text), 1, forging_text) == "");
 }
 
 TEST_CASE("a keyref violation escapes the value it quotes", "[known_failing][diagnostics][!shouldfail]")
 {
-    REQUIRE(forged_parts(keyref_refusal(forging_text), 1) == "");
+    REQUIRE(misquoted_parts(keyref_refusal(forging_text), 1, forging_text) == "");
 }
 
 TEST_CASE("a duplicate-identifier violation escapes the value it quotes", "[known_failing][diagnostics][!shouldfail]")
 {
-    REQUIRE(forged_parts(duplicate_refusal(forging_text), 1) == "");
+    REQUIRE(misquoted_parts(duplicate_refusal(forging_text), 1, forging_text) == "");
 }
 
 TEST_CASE("a schema violation quotes a printable value as it is", "[diagnostics]")
 {
     for(const std::string &message : {enum_refusal(printable_text), keyref_refusal(printable_text), duplicate_refusal(printable_text)})
     {
-        REQUIRE(forged_parts(message, 1) == "");
+        REQUIRE(misquoted_parts(message, 1, printable_text) == "");
         REQUIRE(message.find("'" + printable_text + "'") != std::string::npos);
     }
 }

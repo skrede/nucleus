@@ -24,10 +24,11 @@ using namespace nucleus::known_failing;
 
 namespace {
 
-config_space two_root_space()
+config_space several_roots_space()
 {
     return sealed_space({element("server", anchor::root()), element("port", anchor::keyspace("server")),
-                         element("node", anchor::root()), element("host", anchor::keyspace("node"))});
+                         element("node", anchor::root()), element("host", anchor::keyspace("node")),
+                         repeated_element("route", anchor::root()), element("via", anchor::keyspace("route"))});
 }
 
 config config_of(std::map<std::string, std::string> values)
@@ -37,19 +38,25 @@ config config_of(std::map<std::string, std::string> values)
     return std::move(made).value();
 }
 
-// The artifact of the emitter that knows the schema, then that of the one that does not.
-std::vector<std::string> rendered_two_roots(const std::string &space_name)
+// Two keys at the root, then two instances of one key. For each, the artifact of the emitter that knows the schema comes
+// before that of the one that does not.
+std::vector<std::string> rendered_roots(const std::string &space_name)
 {
-    const config two_roots = config_of({{"server/port", "80"}, {"node/host", "a"}});
-    return {xml::render_document(two_roots, two_root_space(), space_name).value_or("refused"),
-            xml::render_document_schema_blind(two_roots, space_name).value_or("refused")};
+    std::vector<std::string> artifacts;
+    for(const config &several : {config_of({{"server/port", "80"}, {"node/host", "a"}}),
+                                 config_of({{"route[0]/via", "a"}, {"route[1]/via", "b"}})})
+    {
+        artifacts.push_back(xml::render_document(several, several_roots_space(), space_name).value_or("refused"));
+        artifacts.push_back(xml::render_document_schema_blind(several, space_name).value_or("refused"));
+    }
+    return artifacts;
 }
 
 std::string reloaded(const std::string &artifact, const std::string &space_name)
 {
     xml_source document = xml_source::from(xml_source_options::of_string(artifact));
     document.with_space_name(space_name);
-    return outcome(load_config(two_root_space(), source_stack{std::move(document)}));
+    return outcome(load_config(several_roots_space(), source_stack{std::move(document)}));
 }
 
 std::string rendered_blind(std::map<std::string, std::string> values)
@@ -59,15 +66,19 @@ std::string rendered_blind(std::map<std::string, std::string> values)
 
 }
 
-TEST_CASE("a configuration with several root keys and no space name is not emitted", "[known_failing][emit][!shouldfail]")
+TEST_CASE("a configuration with several root elements and no space name is not emitted", "[known_failing][emit][!shouldfail]")
 {
-    REQUIRE(rendered_two_roots("") == std::vector<std::string>{"refused", "refused"});
+    REQUIRE(rendered_roots("") == std::vector<std::string>(4, "refused"));
 }
 
-TEST_CASE("a configuration with several root keys round-trips under a space name", "[emit]")
+TEST_CASE("a configuration with several root elements round-trips under a space name", "[emit]")
 {
-    for(const std::string &artifact : rendered_two_roots("cluster"))
-        REQUIRE(reloaded(artifact, "cluster") == "loaded node/host=a server/port=80");
+    std::vector<std::string> outcomes;
+    for(const std::string &artifact : rendered_roots("cluster"))
+        outcomes.push_back(reloaded(artifact, "cluster"));
+    const std::string keys      = "loaded node/host=a server/port=80";
+    const std::string instances = "loaded route[0]/via=a route[1]/via=b";
+    REQUIRE(outcomes == std::vector<std::string>{keys, keys, instances, instances});
 }
 
 TEST_CASE("a document of mixed content is not emitted without a schema", "[known_failing][emit][!shouldfail]")
@@ -78,7 +89,7 @@ TEST_CASE("a document of mixed content is not emitted without a schema", "[known
 TEST_CASE("the reader and the emitter that knows the schema refuse mixed content", "[emit]")
 {
     const config mixed = config_of({{"server", "a"}, {"server/port", "80"}});
-    REQUIRE_FALSE(xml::render_document(mixed, two_root_space()));
-    REQUIRE(outcome(load_document(two_root_space(), "<server>a<port>80</port></server>")) == "malformed_source");
+    REQUIRE_FALSE(xml::render_document(mixed, several_roots_space()));
+    REQUIRE(outcome(load_document(several_roots_space(), "<server>a<port>80</port></server>")) == "malformed_source");
     REQUIRE(reloaded(rendered_blind({{"server/port", "80"}}), "") == "loaded server/port=80");
 }
