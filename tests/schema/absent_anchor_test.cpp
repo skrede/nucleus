@@ -58,6 +58,17 @@ void check_refused(const load_result &result, const std::vector<std::string> &in
     CHECK(result.error().message == expected);
 }
 
+void check_indexed(const load_result &result, const std::vector<std::string> &paths, const std::string &container)
+{
+    INFO(outcome(result));
+    REQUIRE_FALSE(result);
+    CHECK(result.error().code == errc::schema_violation);
+    std::string expected = "schema validation failed:";
+    for(const std::string &path : paths)
+        expected += "\n  - path '" + path + "' indexes '" + container + "', which the schema does not declare repeated";
+    CHECK(result.error().message == expected);
+}
+
 }
 
 TEST_CASE("a minimum on an absent plain container is refused", "[schema][absent_anchor]")
@@ -105,13 +116,14 @@ TEST_CASE("a minimum at a root that holds the primary key needs an instance", "[
     CHECK(outcome(load_values(space, {{"a/token", "t"}})) == "loaded token=t");
 }
 
-TEST_CASE("a container written with an ordinal is not reported as absent", "[schema][absent_anchor]")
+TEST_CASE("a minimum accepts an ordinal on a repeated container and no other", "[schema][absent_anchor]")
 {
     const config_space plain = space_with(shape::plain, credentials().exactly(1));
-    CHECK(outcome(load_values(plain, {{"server/auth[0]/token", "t"}})) == "loaded server/auth[0]/token=t");
-    CHECK(outcome(load_values(plain, {{"server[0]/auth/token", "t"}})) == "loaded server[0]/auth/token=t");
+    check_indexed(load_values(plain, {{"server/auth[0]/token", "t"}, {"server/auth[1]/cert", "c"}}), {"server/auth[0]/token", "server/auth[1]/cert"}, "server/auth");
+    check_indexed(load_values(plain, {{"server[0]/auth/token", "t"}}), {"server[0]/auth/token"}, "server");
     const config_space repeated = space_with(shape::repeated, credentials().exactly(1));
-    CHECK(outcome(load_values(repeated, {{"server[0]/auth[0]/token", "t"}})) == "loaded server[0]/auth[0]/token=t");
+    check_indexed(load_values(repeated, {{"server[0]/auth[0]/token", "t"}}), {"server[0]/auth[0]/token"}, "server/auth");
+    CHECK(outcome(load_values(repeated, {{"server[0]/auth/token", "t"}})) == "loaded server[0]/auth/token=t");
 }
 
 TEST_CASE("a maximum and a validator look at a present container only", "[schema][absent_anchor]")

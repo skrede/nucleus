@@ -233,6 +233,10 @@ primary-key container.
   `server[1]` never overlap.
 - The retained primary-key leaf is included.
 
+The form `server[0]` comes from a flat source that
+[names the instances by ordinal](api-using.md#keying). An instance selected by its key is
+stored without one.
+
 ```cpp
 const auto anchor0 = cfg.root()["cluster"]["server"][std::size_t{0}];
 auto strain = query(anchor0, ctx).in_strain().collect();

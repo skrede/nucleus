@@ -208,6 +208,11 @@ each occupy a distinct zero-based ordinal slot in the resolved keyspace:
 An element is a container as soon as anything is declared beneath it, whether by
 `register_element` or by `register_schema`.
 
+In a space that declares anything, an ordinal may stand only on an element registered as
+repeated, or on the container that holds the [primary key](#keying). Anywhere else, such as
+`config[0]/tags`, it refuses the load with `errc::schema_violation`. A path declared with
+`register_schema` alone is not repeated.
+
 Ordinals are zero-based and assigned in document order. Replacement across
 layers is per concrete instance: a higher-precedence source layer replaces each
 instance it addresses — wholly, never field by field — and leaves instances it
@@ -371,6 +376,12 @@ the key is `primary`, while `cluster/server/port` has none. A second undeclared
 segment is not a key, so `cluster/server/primary/prot` and
 `cluster/server/primary/extra/port` are undeclared and refuse the load, whichever
 instance is selected.
+
+A flat source may name the instances by ordinal instead: `cluster/server[0]/port`,
+`cluster/server[1]/port`. Then no path of the load may name one by its key, and the key field
+`cluster/server/name` counts as doing so; a mix refuses the load with
+`errc::schema_violation`. Nothing is selected: every instance is in the result under its
+ordinal, and a selection is refused with `errc::invalid_selection`.
 
 Selection is a per-load parameter (`load_options::selection`, below). Rules:
 
@@ -644,12 +655,16 @@ struct load_options {
    the assembled stack is gated before any fold — a hard shortfall is a loud
    named error, a soft one degrades observably (no host call required);
 3. folds all layers onto one keyspace, checking the path of every entry against
-   the schema as it arrives and then expanding the `${...}` tokens in its value;
-   the undeclared paths and the refused primary-key values are collected and
-   reported in one error, before anything is selected — documents (and their
-   inheritance chains) occupy the lowest ranks, then the stack's sources in stack
-   order above them, so a stack source overrides document content, except a keyed
-   value in the selected strain:
+   the schema as it arrives and then expanding the `${...}` tokens in its value.
+   The refused paths and primary-key values are collected and reported in one
+   error, before anything is selected. They are also reported when a later source
+   of the stack fails, whose own error then shows once they are corrected. Two
+   faults are never listed with others: the error of a document in
+   `document_paths`, because every document and its chain is read before the first
+   entry is checked, and the first bad primary key of a document, because the
+   reader stops there. Documents (and their inheritance chains) occupy the lowest
+   ranks, then the stack's sources in stack order above them, so a stack source
+   overrides document content, except a keyed value in the selected strain:
    that obeys the scope policy like a document's, so under `file_level` and the
    default policy it does not replace content the policy keeps;
 4. slices the selected strain, validates the values against the schema, converts

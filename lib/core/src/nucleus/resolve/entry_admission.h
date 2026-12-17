@@ -2,6 +2,7 @@
 #define HPP_GUARD_NUCLEUS_RESOLVE_ENTRY_ADMISSION_H
 
 #include "nucleus/resolve/cli_ordinal.h"
+#include "nucleus/resolve/ordinal_rule.h"
 #include "nucleus/resolve/resolve_types.h"
 #include "nucleus/resolve/repeated_sweep.h"
 
@@ -51,6 +52,7 @@ public:
             , m_cli(cli)
             , m_sweep(sweep)
             , m_schema(schema)
+            , m_ordinals(schema)
     {
     }
 
@@ -59,6 +61,7 @@ public:
         m_gated = !m_schema.surface().empty();
         m_refused.clear();
         m_pending.clear();
+        m_ordinals.reset();
     }
 
     // False when the refusal was recorded. A path that cannot even be addressed is an error at once.
@@ -71,9 +74,10 @@ public:
         if(!addressed)
             return unexpected(addressed.error());
         const std::string          text  = addressed.value().str();
-        std::optional<std::string> fault = path_fault(m_schema, text, path.str());
+        const canonical_path       at    = m_schema.canonical(text);
+        std::optional<std::string> fault = path_fault(m_schema, at, path.str());
         if(!fault)
-            fault = ordinal_fault(addressed.value(), path.str());
+            fault = m_ordinals.fault(at, path.str());
         if(!fault)
             return true;
         if(auto named = require_instances(addressed.value(), entry, layer); !named)
@@ -132,22 +136,9 @@ private:
     const cli_ordinal            &m_cli;
     const repeated_sweep         &m_sweep;
     const schema_registry        &m_schema;
+    ordinal_rule                  m_ordinals;
     std::vector<written_key>      m_pending;
     std::vector<schema_violation> m_refused;
-
-    // Directly beneath the keyed container an ordinal would stand where the key does, so only a repeated child may carry one.
-    std::optional<std::string> ordinal_fault(const key_path &path, const std::string &written) const
-    {
-        const schema_element *key = primary_key();
-        if(key == nullptr || !path.starts_with(key->container()) || path.size() == key->container().size())
-            return std::nullopt;
-        const std::string &segment = path.segments()[key->container().size()];
-        const key_path     child   = key->container().child(std::string(key_path::base_name(segment)));
-        if(!key_path::is_indexed_segment(segment) || std::ranges::any_of(m_schema.elements(), [&](const schema_element &el)
-                                                                         { return el.repeated && el.declared_path() == child; }))
-            return std::nullopt;
-        return nucleus::format("path '{}' indexes '{}', which the schema does not declare repeated", written, child.str());
-    }
 
     // A collection merged by key takes an entry without an ordinal, so only the others need one.
     expected<void, resolve_fold_error> require_instances(const key_path &path, const keyspace_entry &entry, const layered_handle &layer) const

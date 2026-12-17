@@ -18,6 +18,7 @@ nucleus_add_test(keyed_projection_test LINK nucleus::xml)
 nucleus_add_test(keyed_selection_test LINK nucleus::xml)
 nucleus_add_test(instance_key_test LINK nucleus::xml nucleus::runtime)
 nucleus_add_test(empty_container_test LINK nucleus::xml nucleus::runtime)
+nucleus_add_test(arrival_order_test LINK nucleus::xml nucleus::runtime)
 nucleus_add_test(identity_contract_test LINK nucleus::xml)
 nucleus_add_test(location_token_wiring_test LINK nucleus::xml)
 

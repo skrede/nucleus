@@ -26,7 +26,7 @@ namespace {
 nucleus::source_handle xml_of(const std::string &text)
 {
     return nucleus::source_handle(
-        nucleus::xml_source::from(nucleus::xml_source_options::of_string(text)));
+            nucleus::xml_source::from(nucleus::xml_source_options::of_string(text)));
 }
 
 nucleus::config_space cluster_space()
@@ -39,16 +39,16 @@ nucleus::config_space cluster_space()
 // Two node instances, each carrying a nested repeated container, so a key naming no
 // instance has real siblings it could be confused with.
 nucleus::load_result over_two_nodes(const nucleus::config_space &space,
-                                    const std::string &key)
+                                    const std::string           &key)
 {
     return nucleus::load_config(space,
-        nucleus::source_stack{
-            xml_of("<cluster>"
-                   "<node><port>10</port><tags><name>alpha</name></tags></node>"
-                   "<node><port>20</port><tags><name>beta</name></tags></node>"
-                   "</cluster>"),
-            nucleus::shapes::runtime_layer({{key, "zzz"}})},
-        {});
+                                nucleus::source_stack{
+                                        xml_of("<cluster>"
+                                               "<node><port>10</port><tags><name>alpha</name></tags></node>"
+                                               "<node><port>20</port><tags><name>beta</name></tags></node>"
+                                               "</cluster>"),
+                                        nucleus::shapes::runtime_layer({{key, "zzz"}})},
+                                {});
 }
 
 }
@@ -80,7 +80,7 @@ TEST_CASE("an ordinal segment outside the accepted domain fails, naming the sour
           "[collection_shapes][diagnostics]")
 {
     const nucleus::config_space space = cluster_space();
-    const std::string key = "cluster/node/0000000000000000000/port";
+    const std::string           key   = "cluster/node/0000000000000000000/port";
 
     const nucleus::load_result loaded = over_two_nodes(space, key);
     REQUIRE_FALSE(loaded);
@@ -99,7 +99,7 @@ TEST_CASE("a segment of non-ASCII digit characters is not read as an ordinal",
     // U+0660 U+0661 written as bytes, so the file's own encoding cannot change what
     // the byte-wise recognizer sees.
     const nucleus::load_result loaded =
-        over_two_nodes(space, "cluster/node/\xd9\xa0\xd9\xa1/port");
+            over_two_nodes(space, "cluster/node/\xd9\xa0\xd9\xa1/port");
     const std::string message = loaded ? std::string() : loaded.error().message;
     INFO("message: " << message);
     REQUIRE(message.find("ordinal") == std::string::npos);
@@ -114,7 +114,7 @@ TEST_CASE("an empty source stack reaches resolution with no entries and produces
     const nucleus::config_space flat = nucleus::builder_result_test::built(builder);
 
     const nucleus::load_result loaded =
-        nucleus::load_config(flat, nucleus::source_stack{}, {});
+            nucleus::load_config(flat, nucleus::source_stack{}, {});
     INFO("message: " << (loaded ? std::string() : loaded.error().message));
     REQUIRE(loaded);
     REQUIRE(loaded.value().keys().empty());
@@ -122,7 +122,7 @@ TEST_CASE("an empty source stack reaches resolution with no entries and produces
     // A nested schema hard-requires the nesting capability, which an empty stack has
     // no layer to provide; that shortfall is the capability gate's, not resolution's.
     const nucleus::load_result nested =
-        nucleus::load_config(cluster_space(), nucleus::source_stack{}, {});
+            nucleus::load_config(cluster_space(), nucleus::source_stack{}, {});
     REQUIRE_FALSE(nested);
     REQUIRE(nested.error().code == nucleus::errc::unmet_capability);
 }
@@ -130,29 +130,29 @@ TEST_CASE("an empty source stack reaches resolution with no entries and produces
 TEST_CASE("mixed canonical storage is rejected before schema-specific conversion",
           "[collection_shapes][addressing]")
 {
-    // A segment the schema does not declare repeated bypasses the declaration-aware
-    // addressing rule, so the schema-independent storage gate owns this conflict.
+    // The container that holds the primary key may be written with an ordinal or without one,
+    // so the schema-independent storage gate owns this conflict.
     nucleus::config_space_builder builder;
     REQUIRE(builder.register_element(nucleus::element("cluster", nucleus::anchor::root())));
     REQUIRE(builder.register_element(
-        nucleus::element("x", nucleus::anchor::keyspace("cluster"))));
+            nucleus::element("x", nucleus::anchor::keyspace("cluster"))));
     REQUIRE(builder.register_element(
-        nucleus::typed_element<std::int32_t>(
-                "port", nucleus::anchor::keyspace("cluster/x"))));
+            nucleus::primary_key_element("name", nucleus::anchor::keyspace("cluster/x"))));
+    REQUIRE(builder.register_element(
+            nucleus::typed_element<std::int32_t>(
+                    "port", nucleus::anchor::keyspace("cluster/x"))));
     const nucleus::config_space space = nucleus::builder_result_test::built(builder);
 
     const nucleus::load_result loaded = nucleus::load_config(space,
-        nucleus::source_stack{nucleus::shapes::runtime_layer(
-            {{"cluster/x/port", "1"}, {"cluster/x[0]/port", "2"}})},
-        {});
+                                                             nucleus::source_stack{nucleus::shapes::runtime_layer(
+                                                                     {{"cluster/x/port", "1"}, {"cluster/x[0]/port", "2"}})},
+                                                             {});
     REQUIRE_FALSE(loaded);
     INFO("message: " << loaded.error().message);
     REQUIRE(loaded.error().code == nucleus::errc::schema_violation);
-    REQUIRE(loaded.error().message.find("canonical path 'cluster/x/port'")
-            != std::string::npos);
+    REQUIRE(loaded.error().message.find("canonical path 'cluster/x/port'") != std::string::npos);
     REQUIRE(loaded.error().message.find(
-                "concrete paths 'cluster/x/port' and 'cluster/x[0]/port'")
-            != std::string::npos);
+                    "concrete paths 'cluster/x/port' and 'cluster/x[0]/port'") != std::string::npos);
 }
 
 TEST_CASE("a malformed ordinal under a single-segment repeated container prefix still "
@@ -161,14 +161,14 @@ TEST_CASE("a malformed ordinal under a single-segment repeated container prefix 
 {
     nucleus::config_space_builder builder;
     REQUIRE(builder.register_element(
-        nucleus::repeated_element("node", nucleus::anchor::root())));
+            nucleus::repeated_element("node", nucleus::anchor::root())));
     REQUIRE(builder.register_element(
-        nucleus::element("port", nucleus::anchor::keyspace("node"))));
+            nucleus::element("port", nucleus::anchor::keyspace("node"))));
     const nucleus::config_space space = nucleus::builder_result_test::built(builder);
-    const std::string key = "node/0000000000000000000/port";
+    const std::string           key   = "node/0000000000000000000/port";
 
     const nucleus::load_result loaded = nucleus::load_config(space,
-        nucleus::source_stack{nucleus::shapes::runtime_layer({{key, "zzz"}})}, {});
+                                                             nucleus::source_stack{nucleus::shapes::runtime_layer({{key, "zzz"}})}, {});
     REQUIRE_FALSE(loaded);
     INFO("message: " << loaded.error().message);
     REQUIRE(loaded.error().message.find("stack[0]") != std::string::npos);

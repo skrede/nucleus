@@ -57,7 +57,7 @@ void require_malformed_path(const std::string &path)
 nucleus::runtime_source mixed_source()
 {
     nucleus::runtime_source source;
-    source.set("tags", "plain").set("tags[0]", "zero");
+    source.set("server/tags", "plain").set("server[0]/tags", "zero");
     return source;
 }
 
@@ -67,8 +67,8 @@ void require_mixed_rejection(const nucleus::config_space &space)
             space, nucleus::source_stack{mixed_source()}, {});
     REQUIRE_FALSE(loaded);
     CHECK(loaded.error().code == nucleus::errc::schema_violation);
-    CHECK(mentions(loaded.error(), "canonical path 'tags'"));
-    CHECK(mentions(loaded.error(), "concrete paths 'tags' and 'tags[0]'"));
+    CHECK(mentions(loaded.error(), "canonical path 'server/tags'"));
+    CHECK(mentions(loaded.error(), "concrete paths 'server/tags' and 'server[0]/tags'"));
 }
 
 nucleus::config_space empty_space()
@@ -77,20 +77,24 @@ nucleus::config_space empty_space()
     return nucleus::builder_result_test::built(builder);
 }
 
-nucleus::config_space untyped_space()
+// Only the container of the primary key takes both a plain path and an indexed one.
+nucleus::config_space keyed_space(const nucleus::schema_element &tags)
 {
     nucleus::config_space_builder builder;
-    REQUIRE(builder.register_element(
-            nucleus::element("tags", nucleus::anchor::root())));
+    REQUIRE(builder.register_element(nucleus::element("server", nucleus::anchor::root())));
+    REQUIRE(builder.register_element(nucleus::primary_key_element("name", nucleus::anchor::keyspace("server"))));
+    REQUIRE(builder.register_element(tags));
     return nucleus::builder_result_test::built(builder);
+}
+
+nucleus::config_space untyped_space()
+{
+    return keyed_space(nucleus::element("tags", nucleus::anchor::keyspace("server")));
 }
 
 nucleus::config_space typed_space()
 {
-    nucleus::config_space_builder builder;
-    REQUIRE(builder.register_element(nucleus::typed_element<std::int32_t>(
-            "tags", nucleus::anchor::root())));
-    return nucleus::builder_result_test::built(builder);
+    return keyed_space(nucleus::typed_element<std::int32_t>("tags", nucleus::anchor::keyspace("server")));
 }
 
 }

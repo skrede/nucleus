@@ -29,7 +29,7 @@ public:
         for(const key_path &path : in.paths)
         {
             const std::string text = path.str();
-            if(auto fault = path_fault(in.schema, text, text))
+            if(auto fault = path_fault(in.schema, in.schema.canonical(text), text))
                 out.push_back(schema_violation{text, *std::move(fault)});
         }
     }

@@ -97,6 +97,31 @@ additions. Entries describe behavior, not internals.
   collection merged by key too. Under 0.4.2 the value was stored beside the container's
   children. This turns a previously clean load into a failure. Remove the value, or move
   it to a declared field.
+- **An ordinal on an element that does not repeat is now refused.** In
+  `cluster/server/a/name[0]`, `cluster/server/a/profile[0]/name` or `cluster[0]/mode` the
+  schema declares one element, not several, so the load fails with
+  `errc::schema_violation` naming the path and the element. Under 0.4.2 such a path
+  loaded, and the ordinal hid a primary-key value, a `unique` field or a member of a
+  constraint group from its check. This turns a previously clean load into a failure.
+  Drop the ordinal, or register the element with `repeated_element`. The container that
+  holds the primary key keeps its ordinals: `cluster/server[0]/name` beside
+  `cluster/server[1]/name` loads as before. So does any ordinal in a space that declares
+  nothing. A path declared only with `register_schema` does not repeat, so two schemas
+  that loaded under 0.4.2 need a change:
+  - `register_schema("tags")` with `tags[0]` and `tags[1]`: register `tags` with
+    `repeated_element` instead.
+  - `register_schema("cluster/node/port")` with `cluster/node[0]/port` and
+    `cluster/node[1]/port`: keep that path and add
+    `repeated_element("node", anchor::keyspace("cluster"))`.
+- **One load now names the instances of a primary-keyed container one way.** Either every
+  path names them by key, `cluster/server/a/port`, or every path by ordinal,
+  `cluster/server[0]/host`. A load that does both fails with `errc::schema_violation`
+  naming the path that differs and the first path it differs from, whatever sources the
+  two come from. The key field `cluster/server/name` names an instance by its key too, so
+  `--cluster-server-name=a` cannot stand beside `cluster/server[0]/host`. Under 0.4.2 the
+  indexed instance stayed in the result beside the selected one. This turns a previously
+  clean load into a failure. Name all of them one way. Content that names no instance,
+  such as `cluster/server/host`, still loads beside either.
 - **An empty XML element on a declared container now stores nothing.** `<server/>`, or one
   that holds only whitespace or comments, used to store `cluster/server` as the empty
   string; the key is now absent from the result &mdash; a silent value change. Text in a
@@ -115,8 +140,12 @@ additions. Entries describe behavior, not internals.
   before `errc::unresolved_token`; one with an undeclared path and an unknown token returns
   `errc::schema_violation`, before `errc::unresolved_token`. An undeclared path that runs
   through a repeated container without naming an instance returns `errc::schema_violation`,
-  before `errc::malformed_source`. These are changed error codes; every one of these loads
-  failed under 0.4.2 too.
+  before `errc::malformed_source`. An undeclared path, or another fault of a path or a
+  primary key, is also reported before the error of a later source in the stack, so the
+  load returns `errc::schema_violation` where 0.4.2 returned that source's own code, such
+  as `errc::malformed_source` for a document that does not parse; that error shows once
+  the paths are corrected. These are changed error codes; every one of these loads failed
+  under 0.4.2 too.
 - **Content beneath a primary key anchored at the root is now kept.** `a/name` and
   `a/port` load as `name` and `port`; under 0.4.2 the load succeeded and the result
   was empty &mdash; a silent value change.

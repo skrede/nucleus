@@ -105,10 +105,10 @@ public:
         {
             auto acquired = m_layers.acquire(*lh);
             if(!acquired)
-                return unexpected(acquired.error());
+                return m_entry.verdict(unexpected(acquired.error()));
             config_source_batch &batch = acquired.value();
             if(auto begun = m_layers.begin_layer(batch); !begun)
-                return unexpected(begun.error());
+                return m_entry.verdict(std::move(begun));
             m_divert.reset();
             for(const keyspace_entry &entry : batch.entries)
                 if(auto folded = m_entry.fold_one(entry, *lh); !folded)

@@ -82,10 +82,12 @@ How it realizes the seams:
   too, which is how the walk tells a declared child of an anonymous instance from a
   key segment.
 - **Primary keys.** The reader refuses a key that cannot name an instance before it
-  emits an entry: one that holds a `/`, equals a declared child or is shaped like an
-  ordinal is an `errc::schema_violation`, an empty one an `errc::malformed_source`. It
-  reads the key as written, because that text becomes the path segment, so a `/` inside a
-  token counts too: `name="${rel:auth/user}"` is refused, `name="${rel:port}"` is not.
+  emits an entry, and stops at the first such key: one that holds a `/`, equals a
+  declared child or is shaped like an ordinal is an `errc::schema_violation`, an empty
+  one an `errc::malformed_source`. It reads the key as written, because that text becomes
+  the path segment, so a `/` inside a token counts too: `name="${rel:auth/user}"` is
+  refused, `name="${rel:port}"` is not. An instance written `name="${env.K}"` is selected
+  by that text, not by the value of `K`, even though it loads as `name=a` when `K` is `a`.
 - **Empty elements.** An element without text, such as `<server/>`, stores nothing when
   the schema declares children beneath it, and the empty string when it is a leaf. A
   CDATA section is text even when it is empty, so one on a container is refused like any
