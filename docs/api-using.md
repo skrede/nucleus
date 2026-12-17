@@ -623,7 +623,8 @@ stack can pre-flight via `check_capabilities()` and then load, or load more
 than once. Any failure — a source pull error, a gate refusal, a token error, a
 schema or conversion violation — returns an [`error`](#expected) whose `code`
 names the failing pipeline stage and whose `message` carries the verbatim
-reason.
+reason. A [moved-from space](#config_space--the-sealed-space) is refused before any stage, with
+`errc::sealed_builder`.
 
 ```cpp
 const char *document = R"(<server host="127.0.0.1" mode="http"/>)";
@@ -661,7 +662,8 @@ host can validate fit ahead of a load; the pre-flight and the load never
 disagree. The stack is borrowed const — it stays intact for the `load_config()` that
 follows it. `gate_result` is `expected<gated_features, error>` — the honored
 capabilities plus the observable degradations, or the hard-shortfall error
-(`errc::unmet_capability`).
+(`errc::unmet_capability`). A chain document that cannot be read and a moved-from
+space are refused here too, each with its own code.
 
 The derivation is shape-driven (`"nucleus/schema/capability_requirements.h"`,
 `derive_capability_requirements(std::span<const schema_element>)`): any

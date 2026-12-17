@@ -68,8 +68,8 @@ inline registration_result registration_ok()
 }
 
 // The outcome of load_config: the immutable config, or an error whose code
-// names the pipeline stage that failed (source, inheritance, gate, layering,
-// tokens, selection, schema, conversion) with the verbatim reason in message.
+// names the pipeline stage that failed (source, inheritance, gate, layering, tokens, selection, schema, conversion),
+// or sealed_builder for a moved-from space, with the verbatim reason in message.
 using load_result = expected<config, error>;
 
 class config_space;

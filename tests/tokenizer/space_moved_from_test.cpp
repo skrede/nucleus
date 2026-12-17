@@ -117,6 +117,17 @@ TEST_CASE("a copy of a moved-from space refuses to load", "[space]")
     require_refusal(assigned);
 }
 
+TEST_CASE("moving a moved-from space on leaves both ends refusing to load", "[space]")
+{
+    nucleus::config_space       space = named_space();
+    const nucleus::config_space taken(std::move(space));
+    // NOLINTNEXTLINE(bugprone-use-after-move): the moved-from space is the object under test
+    const nucleus::config_space next(std::move(space));
+    require_refusal(next);
+    // NOLINTNEXTLINE(bugprone-use-after-move): the moved-from space is the object under test
+    require_refusal(space);
+}
+
 TEST_CASE("a moved-from space loads again once another space is assigned to it", "[space]")
 {
     nucleus::config_space       space = named_space();
