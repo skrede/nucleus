@@ -55,9 +55,9 @@ struct schema_element
     // Role constraint: this element is its parent container's primary key. At
     // most one per container; implies value-uniqueness across instances.
     bool identity = false;
-    // Constraint: this element's value is unique across sibling container
-    // instances. Many allowed; carries no selector role. (A primary key is
-    // implicitly unique whether or not this is also set.)
+    // Constraint: the value is distinct across the instances of the innermost
+    // container above this element that repeats or holds the primary key. Many
+    // allowed; carries no selector role.
     bool unique = false;
     // Collection mode: N sibling instances each occupy a distinct ordinal slot.
     // Legal on any element -- leaf (scalar instances) or container (structured instances).
@@ -127,25 +127,24 @@ inline schema_element element(std::string name, anchor at)
 {
     schema_element e;
     e.name = std::move(name);
-    e.at = std::move(at);
+    e.at   = std::move(at);
     return e;
 }
 
 inline schema_element required_element(std::string name, anchor at)
 {
     schema_element e = element(std::move(name), std::move(at));
-    e.required = true;
+    e.required       = true;
     return e;
 }
 
 // The primary key of its parent container: the single slice selector for the whole
-// schema hierarchy (exactly one per config space). A key VALUE must not shadow
-// a declared sibling element's name (the load rejects the collision loudly).
-// `primary_key_element` is an alias for hosts that think in primary-key terms.
+// schema hierarchy (exactly one per config space). Its value becomes a path segment, so
+// the load refuses one that holds a '/', looks like an ordinal or names a declared child.
 inline schema_element identity_element(std::string name, anchor at)
 {
     schema_element e = element(std::move(name), std::move(at));
-    e.identity = true;
+    e.identity       = true;
     return e;
 }
 
@@ -154,12 +153,12 @@ inline schema_element primary_key_element(std::string name, anchor at)
     return identity_element(std::move(name), std::move(at));
 }
 
-// A field whose value must be distinct across sibling instances of its parent
-// container, without being the selector. Many such fields may exist per container.
+// A field whose value must be distinct across instances without being the selector.
+// build() refuses one when no container above it repeats or holds the primary key.
 inline schema_element unique_element(std::string name, anchor at)
 {
     schema_element e = element(std::move(name), std::move(at));
-    e.unique = true;
+    e.unique         = true;
     return e;
 }
 
@@ -168,7 +167,7 @@ inline schema_element unique_element(std::string name, anchor at)
 inline schema_element repeated_element(std::string name, anchor at)
 {
     schema_element e = element(std::move(name), std::move(at));
-    e.repeated = true;
+    e.repeated       = true;
     return e;
 }
 
@@ -189,7 +188,7 @@ inline schema_element merging(schema_element e, merge_mode mode)
 inline schema_element keyref_element(std::string name, anchor at, std::string into)
 {
     schema_element e = element(std::move(name), std::move(at));
-    e.keyref_into = std::move(into);
+    e.keyref_into    = std::move(into);
     return e;
 }
 
@@ -197,7 +196,7 @@ inline schema_element keyref_element(std::string name, anchor at, std::string in
 // validation allow-list (a resolved value outside the set is rejected) and the
 // candidate list the projected shell completion offers for this flag.
 inline schema_element enum_element(std::string name, anchor at,
-                                                 std::vector<std::string> values)
+                                   std::vector<std::string> values)
 {
     schema_element e = element(std::move(name), std::move(at));
     e.allowed_values = std::move(values);

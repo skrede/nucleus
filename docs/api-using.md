@@ -148,7 +148,7 @@ struct schema_element {
     anchor at = anchor::root();              // where it attaches
     bool required = false;                   // must carry a value at load
     bool identity = false;                   // the parent container's primary key / slice selector
-    bool unique = false;                     // value distinct across sibling instances
+    bool unique = false;                     // value distinct across instances, see the keying model
     bool repeated = false;                   // N instances each occupy a distinct ordinal slot
     std::vector<std::string> allowed_values; // closed set; empty = unconstrained
     // plus the typed seam: converter, type_identity (set by typed_element<T>)
@@ -340,16 +340,18 @@ the field, that is repeated or holds the primary key; plain containers in betwee
 matter. The instances of a repeated container compete only within one instance of the
 repeated or keyed container around them: two nodes may each have a route on port 8080, two
 routes of one node may not. Keyed instances are compared before one is selected, so a value
-shared with an unselected instance refuses the load too. When no such container exists the
-value can never be compared, and `build()` refuses the schema with
-`errc::rejected_registration`.
+shared with an unselected instance refuses the load too. At that point a tree reference is
+still text: two keyed instances that both hold `${rel:base}` are refused even if it resolves
+to different values, and one that holds it beside the value it resolves to is not. When no
+such container exists the value can never be compared, and `build()` refuses the schema
+with `errc::rejected_registration` and leaves the builder usable.
 
 A primary-key value names one path segment. A value that holds a `/`, equals a
 declared child of its container (`port` in `cluster/server`) or is shaped like an
 ordinal (`x[0]`) refuses the load with `errc::schema_violation`, from every source. A
 key written in the path has to agree with the key field: `cluster/server/a/name=a`
-loads, `cluster/server/a/name=b` is refused with the same code, naming both. Every value
-a source supplies is checked after token expansion, in unselected instances too. A value
+loads, `cluster/server/a/name=b` is refused with the same code, naming both. Every entry
+a source emits is checked after token expansion, in unselected instances too. A value
 that still holds a tree reference, such as `${rel:port}`, is checked after the reference
 is resolved, so one in an instance that is not selected, or in a value a higher layer
 replaces, is not checked.
@@ -640,10 +642,11 @@ struct load_options {
    named error, a soft one degrades observably (no host call required);
 3. folds all layers onto one keyspace, checking the path of every entry against
    the schema as it arrives and then expanding the `${...}` tokens in its value;
-   every undeclared path is collected and reported in one error, before anything
-   is selected — documents (and their inheritance chains) occupy the lowest ranks,
-   then the stack's sources in stack order above them, so a stack source
-   overrides document content, except a keyed value in the selected strain:
+   the undeclared paths and the refused primary-key values are collected and
+   reported in one error, before anything is selected — documents (and their
+   inheritance chains) occupy the lowest ranks, then the stack's sources in stack
+   order above them, so a stack source overrides document content, except a keyed
+   value in the selected strain:
    that obeys the scope policy like a document's, so under `file_level` and the
    default policy it does not replace content the policy keeps;
 4. slices the selected strain, validates the values against the schema, converts

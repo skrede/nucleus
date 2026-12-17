@@ -19,34 +19,8 @@
 
 namespace nucleus {
 
-// Validates a resolved keyspace against the registered schema -- the step that
-// makes the schema authoritative over CONTENT, not just shape. Four independent
-// checks, mirroring four distinct concepts:
-//
-//   * unknown paths   -- every value in the keyspace must correspond to a
-//                        declared element (the schema is the single authority;
-//                        a value at an undeclared path is rejected).
-//   * required        -- every element marked required must carry a value, checked
-//                        per concrete instance of its innermost repeated ancestor
-//                        so a populated sibling cannot vouch for an empty one. The
-//                        identity (primary-key) element imposes NO presence
-//                        obligation of its own: anonymous (keyless) strains are
-//                        legal and collapse into the config space.
-//                        Marking the identity element required is the host's
-//                        knob for demanding a NAMED strain -- a sliced strain
-//                        satisfies it structurally (the key value named the
-//                        instance and was consumed), anonymous-only content
-//                        violates it.
-//   * allowed values  -- when an element declares a closed value set, a present
-//                        value outside that set is rejected; the nearest allowed
-//                        value (by edit distance) is offered as a suggestion.
-//   * unique          -- a non-identity `unique` leaf's value must be distinct
-//                        within one concrete instance of the repeated scope
-//                        enclosing its container, not across unrelated outer
-//                        instances.
-//
-// The enforcer borrows the schema and the keyspace as parameters -- it stores
-// neither and holds no registry reference, in keeping with the flat topology.
+// Judges the resolved keyspace only: an undeclared path is already refused when its entry arrives, and a `unique` value
+// is compared across primary-keyed instances by the slice, which is the last step that sees them all.
 class schema_enforcer
 {
 public:
@@ -78,9 +52,9 @@ public:
 
 private:
     static validation_input materialize(const schema_registry &schema,
-                                        const keyspace &resolved)
+                                        const keyspace        &resolved)
     {
-        std::vector<key_path> paths = resolved.paths();
+        std::vector<key_path>    paths = resolved.paths();
         std::vector<std::string> keys;
         keys.reserve(paths.size());
         for(const key_path &path : paths)

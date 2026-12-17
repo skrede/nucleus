@@ -119,7 +119,8 @@ additions. Entries describe behavior, not internals.
   failed under 0.4.2 too.
 - **Content beneath a primary key anchored at the root is now kept.** `a/name` and
   `a/port` load as `name` and `port`; under 0.4.2 the load succeeded and the result
-  was empty &mdash; a silent value change.
+  was empty &mdash; a silent value change. A field of the selected instance that a second
+  layer sets again is still missing from the result, and no error says so.
 - **An XML document whose anonymous instance holds a repeated container now loads.**
   Every instance keeps its ordinal. Under 0.4.2 the load failed with
   `errc::malformed_source`, so this turns a failure into a clean load. The routes an
@@ -177,6 +178,8 @@ additions. Entries describe behavior, not internals.
   `cluster/server/a/profile/name` and `cluster/server/b/profile/name`, fail the load with
   `errc::layering_violation`, selected or not. Under 0.4.2 only a field directly in the
   keyed container was compared, so this turns a previously clean load into a failure.
+  Tree references are compared as text, before they are resolved: two instances that both
+  hold `${rel:base}` are refused even when it resolves to different values.
 - **A `unique` element that can never be compared is now refused.**
   `config_space_builder::build()` returns `errc::rejected_registration` naming the
   element when no container at or above it repeats or holds the primary key, and leaves
@@ -190,7 +193,9 @@ additions. Entries describe behavior, not internals.
   `cluster/server/name`, and is judged after token expansion. Under 0.4.2 such a value
   loaded from a flat source, and an XML instance named `web/route` or `route` could write
   its content into another instance without an error. This turns a previously clean load
-  into a failure. Rename the instance.
+  into a failure. Rename the instance. A document source of your own that writes the key
+  into a path has to refuse such a value itself; the new `schema_projection::key_fault()`
+  gives it the reason.
 - **A primary-key value that disagrees with the key in its path is now refused.**
   `cluster/server/a/name=b` fails the load with `errc::schema_violation` naming both;
   `cluster/server/a/name=a` still loads. Under 0.4.2 it loaded, and selecting `a` gave

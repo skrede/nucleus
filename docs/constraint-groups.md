@@ -13,7 +13,7 @@ Duplicate-identifier and uniqueness failures use the vocabulary of the stage tha
 | Detection stage | Error code | When it fires |
 |-----------------|------------|---------------|
 | Source parsing | `errc::malformed_source` | One document is malformed in itself, such as two primary-keyed instances carrying the same key. |
-| Layer composition | `errc::layering_violation` | Combining layers finds an identity collision before instances have final ordinals, so the diagnostic names layers rather than positions. |
+| Layer composition | `errc::layering_violation` | Combining layers finds an identity collision before instances have final ordinals, so the diagnostic names layers rather than positions. Also when primary-keyed instances share a `unique` value, even within one layer: they are compared before one is selected, and the diagnostic names the instances. |
 | Resolved-tree validation | `errc::schema_violation` | Validation finds an identity or uniqueness collision after concrete paths exist, so the diagnostic names those paths. |
 
 The error code alone is the discriminator a host branches on; the message supplies human detail in
