@@ -63,7 +63,13 @@ is repeated or holds the primary key:
 
 With the group on `server/auth` and a keyed `server`, a configuration without any server
 loads, and a selected server without `auth` is refused. A repeated `server` behaves the same
-for each of its instances.
+for each of its instances, and so do servers
+[named by ordinal](api-using.md#ordinal-instances). Beside those, content that names no
+instance is not checked as a server that lacks `auth`, and a server without `auth` is not
+refused when that content holds `auth`: `server/host=h` beside `server[0]/auth/cert=c` loads.
+What that content does hold is checked where it stands: `server/auth/mode=m` beside
+`server[0]/auth/cert=c` is refused when `mode` is not a member. A group on `server` itself
+checks that content like a server.
 
 `at_most(n)` and a host validator (`validate_group`) run only on a container that is present.
 
@@ -146,7 +152,11 @@ builder.register_identity_group(
   different element-types is also an error (a reference by name would be ambiguous).
   The diagnostic names both colliders and their element-types.
 - Uniqueness scope is the resolved slice: with a primary key, each selected strain owns
-  an independent namespace, so a name may recur across strains.
+  an independent namespace, so a name may recur across strains. Each instance
+  [named by ordinal](api-using.md#ordinal-instances) and each instance of a repeated
+  container owns a namespace too. An identifier in content that names no instance competes
+  with those of every instance named by ordinal, unless the group is anchored at or below a
+  nested repeated container.
 - The identifier is a **handle**, not a second primary key: it does not slice and is
   never consumed. It survives as readable data — the merge key for keyed composition and
   the target of a keyref.
@@ -155,14 +165,9 @@ builder.register_identity_group(
 
 ### Keyrefs beneath repetition
 
-An identity namespace declared beneath a repeated container is local to each concrete enclosing
-instance, so sibling instances may each declare the same identifier. A keyref into that namespace
-does not carry an enclosing-instance qualifier, and dereferencing it through the read API is not
-supported while the namespace container lies beneath repetition.
-
-Declare a referenced namespace above the repetition instead. If several repeated instances
-contribute identifiers to that lifted namespace, keep those identifiers globally distinct so a
-keyref names exactly one target.
+A keyref inside an instance finds its target in the namespace of that instance, in validation
+and in `follow_keyref()`; one outside searches every instance. See
+[Repeated-scope candidate derivation](keyref.md#repeated-scope-candidate-derivation).
 
 ## What is out of scope
 

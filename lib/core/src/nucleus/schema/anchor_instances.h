@@ -4,6 +4,7 @@
 #include "nucleus/schema/instance_paths.h"
 #include "nucleus/schema/schema_registry.h"
 #include "nucleus/schema/schema_containers.h"
+#include "nucleus/schema/lacking_instances.h"
 
 #include "nucleus/keyspace/key_path.h"
 
@@ -24,19 +25,12 @@ inline std::vector<std::string> anchor_instances(const schema_registry &schema, 
     // instances_of always names the root, which a root-anchored primary key makes an instance like any other.
     if(multiplied && multiplied->empty() && keys.empty())
         return {};
-    const key_path        scope = multiplied.value_or(key_path{});
-    const std::string     rest  = anchor.relative_to(scope).str();
-    std::set<std::string> instances;
-    std::set<std::string> occupied;
-    for(const std::string &instance : instances_of(schema, keys, anchor))
-    {
-        instances.insert(instance);
-        if(!instance.empty())
-            occupied.insert(instance_prefix(schema, key_path::parse(instance).value(), scope.str()));
-    }
-    for(const std::string &outer : instances_of(schema, keys, scope))
-        if(!occupied.contains(outer))
-            instances.insert(join_segment(outer, rest));
+    const key_path                 scope   = multiplied.value_or(key_path{});
+    const std::string              rest    = anchor.relative_to(scope).str();
+    const std::vector<std::string> present = instances_of(schema, keys, anchor);
+    std::set<std::string>          instances(present.begin(), present.end());
+    for(const std::string &outer : lacking_instances(schema, keys, scope, anchor))
+        instances.insert(join_segment(outer, rest));
     return {instances.begin(), instances.end()};
 }
 

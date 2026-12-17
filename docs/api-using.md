@@ -178,9 +178,13 @@ source and whether or not the entry would reach the result: a misspelled key
 refuses the load in an instance that is not selected too. A container carries no
 value of its own, so a value on a path with declared children, the empty string
 included, is refused as well. `required` and `allowed_values` are checked on the
-resolved configuration. A space whose schema declares no elements and no paths
-applies no content gate — an empty schema is not a claim that nothing is allowed.
-One path declared with `register_schema` is enough to have the gate.
+resolved configuration. A `required` field is checked on every instance of the
+innermost container, at or above it, that is repeated or holds the primary key,
+and once when there is no such container. Without any instance a required
+`cluster/server/port` is missing when `server` holds the primary key, and is not
+asked for when `server` is repeated. A space whose schema declares no elements
+and no paths applies no content gate — an empty schema is not a claim that nothing
+is allowed. One path declared with `register_schema` is enough to have the gate.
 
 ```cpp
 if(!builder.register_element(nucleus::element("server", nucleus::anchor::root())))
@@ -342,7 +346,8 @@ primary-key element is allowed per configuration space.
 
 `unique_element` constrains sibling values to be distinct without taking on the
 selector role; many unique fields may coexist per container. A primary key is
-implicitly unique.
+implicitly unique: two instances [named by ordinal](#ordinal-instances) with one key
+value refuse the load with `errc::schema_violation`, and two empty values count as equal.
 
 A unique value is compared between the instances of the innermost container, at or above
 the field, that is repeated or holds the primary key; plain containers in between do not
@@ -386,11 +391,32 @@ segment is not a key, so `cluster/server/primary/prot` and
 `cluster/server/primary/extra/port` are undeclared and refuse the load, whichever
 instance is selected.
 
+<a id="ordinal-instances"></a>
 A flat source may name the instances by ordinal instead: `cluster/server[0]/port`,
 `cluster/server[1]/port`. Then no path of the load may name one by its key, and the key field
 `cluster/server/name` counts as doing so; a mix refuses the load with
 `errc::schema_violation`. Nothing is selected: every instance is in the result under its
-ordinal, and a selection is refused with `errc::invalid_selection`.
+ordinal, and a selection is refused with `errc::invalid_selection`. On the command line the
+bracket is written out, `--cluster-server[0]-port`, because `--cluster-server-0-port` reads
+`0` as a key; a source that refuses unknown flags takes neither.
+
+Constraints judge an instance named by ordinal as they judge one named by key. The one
+exception is a `unique` field that holds a tree reference: instances named by ordinal are
+compared after it is resolved. Two that both hold `${rel:host}` load when their hosts
+differ, and one that holds it beside the value it resolves to is refused.
+
+An instance named by ordinal does not inherit content that names no instance, such as
+`cluster/server/host`. That content stays in the result as it is written, and it loads only
+while no indexed instance holds the same field. It is not refused for lacking a required
+field outside a nested repeated container, or for lacking the container of a
+[minimum group](constraint-groups.md#absent-containers), and an indexed instance that lacks
+one of these is not refused when this content holds it. What the content does hold is judged
+where it stands. These are refused whatever the indexed instances hold:
+
+- a repeated `node` in it that lacks a required field of `node`;
+- a container in it that lacks the members an `exactly` or `at_least` group on that
+  container asks for, the keyed container itself included;
+- a member of an identity group in it that lacks its identifier.
 
 Selection is a per-load parameter (`load_options::selection`, below). Rules:
 
@@ -668,14 +694,18 @@ struct load_options {
    The refused paths and primary-key values are collected and reported in one
    error, before anything is selected. They are also reported when a later source
    of the stack fails, whose own error then shows once they are corrected. Two
-   faults are never listed with others: the error of a document in
-   `document_paths`, because every document and its chain is read before the first
-   entry is checked, and the first bad primary key of a document, because the
-   reader stops there. Documents (and their inheritance chains) occupy the lowest
-   ranks, then the stack's sources in stack order above them, so a stack source
-   overrides document content, except a keyed value in the selected strain:
-   that obeys the scope policy like a document's, so under `file_level` and the
-   default policy it does not replace content the policy keeps;
+   faults are reported alone: the error of a document in `document_paths`, because
+   every document and its chain is read before the first entry is checked, and the
+   first bad primary key of a document, because the reader stops there. Any other
+   fault of an entry ends the load at once, so what follows it is not checked.
+   Examples are a path that does not parse, a path through a repeated container
+   without an ordinal, a token that does not resolve, and an entry that does not
+   fit a collection merged by key. Refused paths and key values collected before
+   such a fault are reported in its place. Documents (and their inheritance
+   chains) occupy the lowest ranks, then the stack's sources in stack order above
+   them, so a stack source overrides document content, except a keyed value in the
+   selected strain: that obeys the scope policy like a document's, so under
+   `file_level` and the default policy it does not replace content the policy keeps;
 4. slices the selected strain, validates the values against the schema, converts
    typed paths, and freezes the result into an immutable `config`.
 

@@ -4,6 +4,8 @@
 #include "nucleus/schema/schema.h"
 #include "nucleus/schema/instance_paths.h"
 #include "nucleus/schema/path_admission.h"
+#include "nucleus/schema/schema_containers.h"
+#include "nucleus/schema/lacking_instances.h"
 #include "nucleus/schema/schema_validation.h"
 
 #include "nucleus/format.h"
@@ -13,6 +15,7 @@
 #include <string>
 #include <vector>
 #include <utility>
+#include <optional>
 #include <algorithm>
 
 namespace nucleus {
@@ -35,11 +38,11 @@ public:
     }
 
     // Presence, checked against the concrete instances of the element's innermost
-    // repeated ancestor rather than pooled across them: a sibling instance that
-    // supplies the value no longer satisfies the ones that do not. Without such an
-    // ancestor there is no per-instance dimension and the declared path is checked
-    // directly. A sliced strain satisfies a required identity element structurally
-    // -- its key value named the instance and was consumed, so no leaf can exist.
+    // repeated or keyed ancestor rather than pooled across them. Where no ordinal
+    // names an instance there is no per-instance dimension and the declared path
+    // is checked directly. A sliced strain satisfies a required identity element
+    // structurally -- its key value named the instance and was consumed, so no
+    // leaf can exist.
     static void
     check_required(const validation_input &in, const schema_element &el,
                    const std::vector<std::string> &keyed_satisfied,
@@ -47,24 +50,30 @@ public:
     {
         if(!el.required)
             return;
-        const std::string container = el.container().str();
-        if(el.identity && std::ranges::find(keyed_satisfied, container) != keyed_satisfied.end())
+        const key_path container = el.container();
+        if(el.identity && std::ranges::find(keyed_satisfied, container.str()) != keyed_satisfied.end())
             return;
-        const std::string declared = el.declared_path().str();
-        const std::string scope    = repeated_scope_of(in.repeated_declared, container);
-        if(scope.empty())
-        {
-            if(!present_at(in, declared))
-                out.push_back(missing(declared));
-            return;
-        }
-        require_per_instance(in, declared, scope, out);
+        const key_path                declared = el.declared_path();
+        const std::optional<key_path> scope    = multiplying_scope(in.schema.elements(), container);
+        if(scope && !has_primary_key(in.schema.elements(), scope->str()))
+            require_per_instance(in, declared.str(), scope->str(), out);
+        else if(!scope || ordinal_named_container(in.schema, in.keys).empty())
+            require_once(in, declared.str(), out);
+        else
+            for(const std::string &instance : lacking_instances(in.schema, in.keys, *scope, declared))
+                out.push_back(missing(join_segment(instance, declared.relative_to(*scope).str())));
     }
 
 private:
     static schema_violation missing(const std::string &path)
     {
         return {path, nucleus::format("required field '{}' is missing", path)};
+    }
+
+    static void require_once(const validation_input &in, const std::string &declared, std::vector<schema_violation> &out)
+    {
+        if(!present_at(in, declared))
+            out.push_back(missing(declared));
     }
 
     // Presence at the declared path itself: a value written there, or any concrete

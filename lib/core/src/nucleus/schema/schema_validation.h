@@ -8,7 +8,6 @@
 #include "nucleus/keyspace/key_path.h"
 #include "nucleus/keyspace/keyspace.h"
 
-#include <set>
 #include <string>
 #include <vector>
 
@@ -31,11 +30,10 @@ using schema_validation = expected<void, std::vector<schema_violation>>;
 // enumeration tests against.
 struct validation_input
 {
-    const keyspace &resolved;
-    std::vector<key_path> paths;
+    const keyspace          &resolved;
+    std::vector<key_path>    paths;
     std::vector<std::string> keys;
-    const schema_registry &schema;
-    std::set<std::string> repeated_declared;
+    const schema_registry   &schema;
 };
 
 }

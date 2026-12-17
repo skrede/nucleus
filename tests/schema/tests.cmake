@@ -16,6 +16,9 @@ nucleus_add_test(entry_admission_test LINK nucleus::runtime)
 nucleus_add_test(ordinal_rule_test
     SOURCES ordinal_rule_test.cpp instance_naming_test.cpp
     LINK nucleus::runtime nucleus::env nucleus::argv)
+nucleus_add_test(indexed_instance_test
+    SOURCES indexed_instance_test.cpp unnamed_content_test.cpp
+    LINK nucleus::runtime)
 nucleus_add_test(structural_value_test LINK nucleus::runtime nucleus::env nucleus::argv)
 nucleus_add_test(projection_test)
 nucleus_add_test(cli_bijection_test LINK nucleus::argv)

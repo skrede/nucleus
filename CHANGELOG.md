@@ -105,9 +105,9 @@ additions. Entries describe behavior, not internals.
   constraint group from its check. This turns a previously clean load into a failure.
   Drop the ordinal, or register the element with `repeated_element`. The container that
   holds the primary key keeps its ordinals: `cluster/server[0]/name` beside
-  `cluster/server[1]/name` loads as before. So does any ordinal in a space that declares
-  nothing. A path declared only with `register_schema` does not repeat, so two schemas
-  that loaded under 0.4.2 need a change:
+  `cluster/server[1]/name` loads as before with different values. So does any ordinal in a
+  space that declares nothing. A path declared only with `register_schema` does not repeat,
+  so two schemas that loaded under 0.4.2 need a change:
   - `register_schema("tags")` with `tags[0]` and `tags[1]`: register `tags` with
     `repeated_element` instead.
   - `register_schema("cluster/node/port")` with `cluster/node[0]/port` and
@@ -121,7 +121,8 @@ additions. Entries describe behavior, not internals.
   `--cluster-server-name=a` cannot stand beside `cluster/server[0]/host`. Under 0.4.2 the
   indexed instance stayed in the result beside the selected one. This turns a previously
   clean load into a failure. Name all of them one way. Content that names no instance,
-  such as `cluster/server/host`, still loads beside either.
+  such as `cluster/server/host`, still loads beside instances named by key, and beside
+  instances named by ordinal as long as none of them holds the same field.
 - **An empty XML element on a declared container now stores nothing.** `<server/>`, or one
   that holds only whitespace or comments, used to store `cluster/server` as the empty
   string; the key is now absent from the result &mdash; a silent value change. Text in a
@@ -197,15 +198,20 @@ additions. Entries describe behavior, not internals.
   `errc::malformed_source`, which turns a previously clean rendering into a failure.
 - **An XML document whose anonymous instance holds a repeated container now loads.**
   Every instance keeps its ordinal. Under 0.4.2 the load failed with
-  `errc::malformed_source`, so this turns a failure into a clean load. What an anonymous
-  instance supplies to a collection merged by key is still lost, without an error, when the
-  named instance supplies to that collection too. When the selected instance holds the same
-  ordinal, the result is one instance with the fields of both, as it already was from a flat
-  source: `<server><node><port>80</port><host>h</host></node></server>` beside
+  `errc::malformed_source`, so this turns a failure into a clean load. When the selected
+  instance holds the same ordinal, the result is one instance with the fields of both, as it
+  already was from a flat source:
+  `<server><node><port>80</port><host>h</host></node></server>` beside
   `<server name="a"><node><port>81</port></node></server>` loads
   `cluster/server/node[0]/host` as `h` and `cluster/server/node[0]/port` as `81`, and no
   error says so. State every field of the node in the named instance, or keep repeated
-  containers out of the anonymous one.
+  containers out of the anonymous one. The same holds for a collection merged by key, where
+  the behavior is that of 0.4.2: what the anonymous instance supplies is combined with the
+  elements of the named one by position and field by field, whatever their keys.
+  `<server><route id="x" port="80"/></server>` beside
+  `<server name="a"><route id="y"/></server>` loads `cluster/server/route[0]/id` as `y` and
+  `cluster/server/route[0]/port` as `80`, and no error says so. State every field of such an
+  element in the named instance.
 - **The query context canonicalizes a path by the schema's rule.**
   `schema_query_context::canonicalize` now recognizes a path declared through
   `register_schema` and keeps an undeclared segment after the key; under 0.4.2 it
@@ -251,8 +257,11 @@ additions. Entries describe behavior, not internals.
   `server/auth` that no source mentions now fails the load with
   `errc::schema_violation`; under 0.4.2 nothing was checked. This turns a previously
   clean load into a failure. Supply a member, or anchor the group at or below a
-  repeated or keyed container, where a missing instance is not checked. `at_most` and
-  `validate_group` still look at a present container only.
+  repeated or keyed container, where a missing instance is not checked. Beside instances
+  named by ordinal, content that names no instance is not checked as one that lacks the
+  container, and an instance that lacks it is not refused when that content holds it:
+  `cluster/server/host=h` beside `cluster/server[0]/auth/cert=c` loads, as under 0.4.2.
+  `at_most` and `validate_group` still look at a present container only.
 - **An `exactly` or `at_least` group at a root that holds the primary key now accepts an
   empty load.** With no key present there is no instance to check; under 0.4.2 the load
   failed with `errc::schema_violation`. This turns a failure into a clean load.
@@ -267,6 +276,23 @@ additions. Entries describe behavior, not internals.
   keyed container was compared, so this turns a previously clean load into a failure.
   Tree references are compared as text, before they are resolved: two instances that both
   hold `${rel:base}` are refused even when it resolves to different values.
+- **A `required` field is now checked on every instance named by ordinal.**
+  `cluster/server[0]/port=1` beside `cluster/server[1]/host=h` fails the load with
+  `errc::schema_violation` naming `cluster/server[1]/port`. Under 0.4.2 one instance that
+  held the field satisfied all of them, so this turns a previously clean load into a
+  failure. Supply the field in every instance. A value that names no instance,
+  `cluster/server/port=1`, still satisfies all of them.
+- **Two instances named by ordinal can no longer share a primary-key value.**
+  `cluster/server[0]/name=a` beside `cluster/server[1]/name=a` fails the load with
+  `errc::schema_violation` naming both paths; two empty values count as equal. Under 0.4.2
+  both were loaded, so this turns a previously clean load into a failure. Give each
+  instance its own key.
+- **A nested `unique` field or identifier is now compared within one instance named by
+  ordinal.** The same value in `cluster/server[0]/node[0]/user` and
+  `cluster/server[1]/node[0]/user`, and the same identifier in an identity group of two
+  servers, now load, as they do with servers named by key, and a keyref in one of the
+  servers finds its target there. Under 0.4.2 each was refused with
+  `errc::schema_violation`. This turns a failure into a clean load.
 - **A `unique` element that can never be compared is now refused.**
   `config_space_builder::build()` returns `errc::rejected_registration` naming the
   element when no container at or above it repeats or holds the primary key, and leaves

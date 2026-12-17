@@ -40,6 +40,7 @@ nucleus::config_space anonymous_space()
     using nucleus::anchor;
     nucleus::config_space_builder builder;
     REQUIRE(builder.register_element(nucleus::element("cluster", anchor::root())));
+    REQUIRE(builder.register_element(nucleus::element("mode", anchor::keyspace("cluster"))));
     REQUIRE(builder.register_element(nucleus::element("server", anchor::keyspace("cluster"))));
     REQUIRE(builder.register_element(nucleus::primary_key_element("name", anchor::keyspace("cluster/server"))));
     REQUIRE(builder.register_element(nucleus::element("host", anchor::keyspace("cluster/server"))));
@@ -122,4 +123,21 @@ TEST_CASE("an excluded document leaves a general field beside a key at the root"
         const std::string host = scope == policy::file_level ? "host = h1" + base_origin : "host = h2" + derived_origin;
         nucleus::shapes::require_lines(load_named_chain(root_keyed_space(), documents, scope), {host, "port = 1" + base_origin}, {});
     }
+}
+
+TEST_CASE("an excluded document brings back nothing of an instance that is not selected", "[collection_shapes][restoration]")
+{
+    const chain                documents = {{"base.xml", "<cluster><server name='primary'><port>1</port></server><server name='other'><host>h1</host><tag>t1</tag></server></cluster>"},
+                                            {"derived.xml", "<cluster inherit='base.xml'><server name='other' extend='narrow'><host>h2</host><tag>t2</tag></server></cluster>"}};
+    const nucleus::load_result loaded    = nucleus::shapes::load_chain(anonymous_space(), documents, "derived.xml", policy::file_level);
+    REQUIRE(loaded);
+    CHECK(loaded->keys() == std::vector<std::string>{"cluster/server/name", "cluster/server/port"});
+}
+
+TEST_CASE("a document that widens the selected instance leaves the content around it frozen", "[collection_shapes][restoration]")
+{
+    const chain documents = {{"base.xml", "<cluster><mode>1</mode><server><host>h1</host></server><server name='primary'><port>1</port></server></cluster>"},
+                             {"derived.xml", "<cluster inherit='base.xml'><mode>2</mode><server><host>h2</host></server><server name='primary' extend='wide'><port>2</port></server></cluster>"}};
+    nucleus::shapes::require_lines(nucleus::shapes::load_chain(anonymous_space(), documents, "derived.xml", policy::file_level),
+                                   {"cluster/mode = 1" + base_origin, "cluster/server/host = h1" + base_origin, "cluster/server/port = 2" + derived_origin}, {});
 }

@@ -93,6 +93,13 @@ deterministic, schema-free, and lossless.
 
 ## Interactions
 
-- No shipped mode field-merges, so a single resolved element is always wholly from one layer
-  — constraint groups (exclusion/choice) always see a single-layer element, unchanged.
+- No shipped mode field-merges, so a resolved element is wholly from one layer, with one
+  exception. What an instance without a primary key supplies to a collection is combined with
+  the elements of the named instance by position and field by field, whatever their keys, and
+  the named instance wins where both set a field:
+  `<server><route id="x" port="80"/></server>` beside
+  `<server name="a"><route id="y"/></server>` gives one route with `id` `y` and `port` `80`,
+  and no error says so. A constraint group (exclusion/choice) then sees an element made of
+  two, and can refuse a route that is valid on its own. State every field of such an element
+  in the named instance.
 - Identity-group uniqueness is enforced on the **merged** tree.

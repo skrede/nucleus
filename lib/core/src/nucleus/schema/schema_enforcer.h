@@ -59,8 +59,7 @@ private:
         keys.reserve(paths.size());
         for(const key_path &path : paths)
             keys.push_back(path.str());
-        return {resolved, std::move(paths), std::move(keys), schema,
-                repeated_declared_paths(schema)};
+        return {resolved, std::move(paths), std::move(keys), schema};
     }
 };
 

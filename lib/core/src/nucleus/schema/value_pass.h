@@ -3,6 +3,7 @@
 
 #include "nucleus/schema/schema.h"
 #include "nucleus/schema/instance_paths.h"
+#include "nucleus/schema/schema_containers.h"
 #include "nucleus/schema/schema_validation.h"
 
 #include "nucleus/format.h"
@@ -18,6 +19,7 @@
 #include <vector>
 #include <cstddef>
 #include <utility>
+#include <optional>
 #include <algorithm>
 
 namespace nucleus {
@@ -52,7 +54,7 @@ public:
     static void check_unique(const validation_input &in, const schema_element &el,
                              std::vector<schema_violation> &out)
     {
-        if(!el.unique || el.identity)
+        if(!el.unique && !el.identity)
             return;
         const std::string                                                       declared = el.declared_path().str();
         const std::string                                                       scope    = pool_scope_of(in, el);
@@ -105,14 +107,14 @@ private:
         out.push_back(schema_violation{instances.front(), nucleus::format("unique field '{}' has duplicate value '{}' across sibling instances {}", declared, text, parties)});
     }
 
-    // Values compete between the instances of the innermost repeated path at or above the field's container; each
-    // instance of the next repeated path above that one is a pool of its own.
+    // Values compete between the instances of the innermost repeated or keyed container at or above the field's own; each
+    // instance of the next such container above that one is a pool of its own.
     static std::string pool_scope_of(const validation_input &in, const schema_element &el)
     {
-        const auto compared = key_path::parse(repeated_scope_of(in.repeated_declared, el.container().str()));
-        if(!compared)
+        const std::optional<key_path> compared = multiplying_scope(in.schema.elements(), el.container());
+        if(!compared || compared->empty())
             return {};
-        return repeated_scope_of(in.repeated_declared, compared->parent().str());
+        return multiplying_scope(in.schema.elements(), compared->parent()).value_or(key_path{}).str();
     }
 
     static std::string pool_of(const validation_input &in, const key_path &path,
