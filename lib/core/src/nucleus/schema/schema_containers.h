@@ -10,6 +10,7 @@
 #include <set>
 #include <span>
 #include <string>
+#include <utility>
 #include <optional>
 #include <algorithm>
 
@@ -42,25 +43,13 @@ inline std::optional<key_path> multiplying_scope(std::span<const schema_element>
     }
 }
 
-// Paths of repeated elements that are containers (at least one other element is
-// anchored under them).
-inline std::set<std::string> repeated_containers(std::span<const schema_element> declared)
+// Paths of the repeated elements that hold anything, be it an element or a path declared on its own.
+inline std::set<std::string> repeated_containers(std::span<const schema_element> declared, const schema_defined_nodes &defined)
 {
     std::set<std::string> containers;
     for(const schema_element &el : declared)
-    {
-        if(!el.repeated)
-            continue;
-        const std::string dp = el.declared_path().str();
-        for(const schema_element &child : declared)
-        {
-            if(child.container().str() == dp)
-            {
-                containers.insert(dp);
-                break;
-            }
-        }
-    }
+        if(std::string path = el.declared_path().str(); el.repeated && defined.has_child(path))
+            containers.insert(std::move(path));
     return containers;
 }
 
@@ -77,7 +66,7 @@ inline schema_projection projection_of(std::span<const schema_element> declared,
         if(el.identity)
             proj.set_key(el.container().str(), el.name);
     }
-    for(const std::string &path : repeated_containers(declared))
+    for(const std::string &path : repeated_containers(declared, defined))
         proj.set_repeated_container(path);
     return proj;
 }

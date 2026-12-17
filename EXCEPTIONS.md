@@ -94,7 +94,7 @@ current working branch.
 | | Over the line ceiling | Over the function ceiling |
 |---|---|---|
 | Before the resolution-context and schema-registry decomposition | 46 units | 62 functions in 25 files |
-| Now | 47 units | 35 functions in 20 files |
+| Now | 47 units | 34 functions in 19 files |
 
 Two units left the register: `resolution_context.h` fell from 1890 lines to 196, and
 `schema_registry.h` from 534 to 178. The twenty-nine units split out of them are all inside both
@@ -131,7 +131,9 @@ helpers inside the ceiling, and its longest function now measures 21 lines.
 
 Three over-ceiling functions have since gone, one each from `xml_source.cpp`,
 `schema_query_context.h` and `configuration_space.cpp`, when every path came to be canonicalized
-by one rule. All three files keep a row, and the units split out are inside both ceilings.
+by one rule. The units split out are inside both ceilings. `schema_query_context.h` has since
+left the function table: it now asks the schema's projection for a node's role instead of deriving
+it. The other two files keep a row.
 
 The "before" figures needed a correction before they could be compared against. The earlier
 tables covered C++ files only, while the gate has always measured CMake units by name as well;
@@ -326,7 +328,7 @@ example's output, so a shorter walkthrough would mean editing the gate that chec
 
 ## Carried — library functions over the 25-line ceiling
 
-35 functions across 20 files. Listed per file, since a file's largest function is the one that
+34 functions across 19 files. Listed per file, since a file's largest function is the one that
 sets the decomposition problem.
 
 | File | Functions over ceiling | Longest |
@@ -339,7 +341,6 @@ sets the decomposition problem.
 | `lib/core/src/nucleus/tokenizer/tokenizer.cpp` | 1 | 63 |
 | `lib/core/src/nucleus/tokenizer/builtin_tokenizers.cpp` | 1 | 61 |
 | `lib/argv/include/nucleus/argv/cli_surface.h` | 1 | 57 |
-| `lib/core/include/nucleus/query/schema_query_context.h` | 1 | 57 |
 | `lib/core/include/nucleus/config.h` | 1 | 52 |
 | `lib/core/include/nucleus/config_source/feature_gate.h` | 2 | 47 |
 | `lib/core/src/nucleus/tokenizer/token_lexer.cpp` | 4 | 46 |

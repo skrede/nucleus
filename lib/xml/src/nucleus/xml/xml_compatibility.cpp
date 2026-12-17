@@ -6,6 +6,9 @@
 #include "nucleus/expected.h"
 #include "nucleus/config_space.h"
 
+#include "nucleus/query/node_role.h"
+#include "nucleus/query/schema_query_context.h"
+
 #include "nucleus/schema/schema.h"
 
 #include "nucleus/keyspace/key_path.h"
@@ -42,12 +45,13 @@ struct schema_view
 };
 schema_view view_of(const config_space &space)
 {
-    schema_view view;
-    const auto  elements = space.schema_elements();
-    for(const schema_element &element : elements)
+    const schema_query_context roles = space.query_context();
+    schema_view                view;
+    for(const schema_element &element : space.schema_elements())
     {
         const std::string path = element.declared_path().str();
-        view.roles.emplace(path, schema_role{element.repeated, schema_path_has_children(space, path), element.identity});
+        const node_role   role = roles.role_of(path);
+        view.roles.emplace(path, schema_role{element.repeated, role != node_role::leaf && role != node_role::primary_key, element.identity});
         if(element.identity && element.required)
             view.required = required_primary{path, element.container().str(),
                                              element.name};

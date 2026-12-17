@@ -10,7 +10,6 @@
 #include "nucleus/schema/identity_group.h"
 
 #include <map>
-#include <set>
 #include <span>
 #include <string>
 #include <utility>
@@ -41,58 +40,28 @@ public:
 
         for(const schema_element &el : elements)
         {
-            const std::string dp = el.declared_path().str();
-            const std::string cp = el.container().str();
-
+            const std::string path = el.declared_path().str();
             // Index keyref leaves by their canonical declared path so a keyref node
             // can be dereferenced into its named identity namespace.
             if(!el.keyref_into.empty())
-                m_keyref_into.emplace(dp, el.keyref_into);
-
-            if(el.identity)
-            {
-                m_roles[dp]      = node_role::primary_key;
-                m_pkey_field     = el.name;
-                m_pkey_container = cp;
-            }
-            else if(el.repeated)
-            {
-                bool has_children = false;
-                for(const schema_element &other : elements)
-                {
-                    if(other.container().str() == dp)
-                    {
-                        has_children = true;
-                        break;
-                    }
-                }
-                m_roles[dp] = has_children ? node_role::repeated_container
-                                           : node_role::leaf;
-                if(has_children)
-                    m_repeated_containers.insert(dp);
-            }
-            else
-            {
-                bool has_children = false;
-                for(const schema_element &other : elements)
-                {
-                    if(other.container().str() == dp)
-                    {
-                        has_children = true;
-                        break;
-                    }
-                }
-                m_roles[dp] = has_children ? node_role::container : node_role::leaf;
-            }
+                m_keyref_into.emplace(path, el.keyref_into);
+            if(!el.identity)
+                continue;
+            m_pkey_path      = path;
+            m_pkey_field     = el.name;
+            m_pkey_container = el.container().str();
         }
     }
 
-    // Looks up the schema-authoritative role for a canonical path.
-    // Returns node_role::leaf for paths not in the role index.
+    // Looks up the schema-authoritative role for a canonical path; node_role::leaf for an undeclared one.
     node_role role_of(std::string_view canonical_path) const
     {
-        auto it = m_roles.find(canonical_path);
-        return it != m_roles.end() ? it->second : node_role::leaf;
+        const std::string path(canonical_path);
+        if(!path.empty() && path == m_pkey_path)
+            return node_role::primary_key;
+        if(m_projection.is_repeated_container(path))
+            return node_role::repeated_container;
+        return m_projection.is_container(path) ? node_role::container : node_role::leaf;
     }
 
     // Returns the owner token for a canonical declared path, if one was recorded.
@@ -107,7 +76,7 @@ public:
     // True when the canonical path is a declared repeated container.
     bool is_repeated_container(std::string_view canonical_path) const
     {
-        return m_repeated_containers.contains(std::string(canonical_path));
+        return m_projection.is_repeated_container(canonical_path);
     }
 
     // The identity group a keyref leaf (by canonical declared path) points into, or
@@ -131,12 +100,11 @@ public:
 
 private:
     schema_projection                               m_projection;
-    std::map<std::string, node_role, std::less<>>   m_roles;
     std::map<std::string, owner_token, std::less<>> m_owners;
-    std::set<std::string>                           m_repeated_containers;
     // Identity namespaces by name, and keyref canonical declared path -> namespace name.
     std::map<std::string, identity_group_spec, std::less<>> m_namespaces;
     std::map<std::string, std::string, std::less<>>         m_keyref_into;
+    std::string                                             m_pkey_path;
     std::string                                             m_pkey_field;
     std::string                                             m_pkey_container;
 };

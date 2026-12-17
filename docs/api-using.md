@@ -205,6 +205,9 @@ each occupy a distinct zero-based ordinal slot in the resolved keyspace:
   `cluster/node[1]/port`.
 - **Nested repetition** — composes: `cluster/node[0]/route[1]/target`.
 
+An element is a container as soon as anything is declared beneath it, whether by
+`register_element` or by `register_schema`.
+
 Ordinals are zero-based and assigned in document order. Replacement across
 layers is per concrete instance: a higher-precedence source layer replaces each
 instance it addresses — wholly, never field by field — and leaves instances it

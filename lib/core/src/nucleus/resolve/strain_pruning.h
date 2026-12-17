@@ -32,16 +32,16 @@ class strain_pruning
 
 public:
     strain_pruning(keyspace &building, provenance &prov,
-                   const schema_registry &schema,
+                   const schema_registry   &schema,
                    const keyed_merge_state &keyed)
-        : m_building(building)
-        , m_provenance(prov)
-        , m_schema(schema)
-        , m_keyed(keyed)
+            : m_building(building)
+            , m_provenance(prov)
+            , m_schema(schema)
+            , m_keyed(keyed)
     {
     }
 
-    void prune(const key_path &container, std::string_view identity_path,
+    void prune(const std::string &chosen_prefix, std::string_view identity_path,
                const strain_buckets &strains, const std::string &chosen,
                strain_scope_policy policy, std::size_t defining_layer,
                const std::set<std::size_t> &wide_ranks)
@@ -49,8 +49,6 @@ public:
         prune_unchosen(strains, chosen);
         if(policy != strain_scope_policy::file_level)
             return;
-        const std::string chosen_prefix =
-            container.str() + key_path::separator + chosen + key_path::separator;
         file_level(prepass_bounds{chosen_prefix, identity_path,
                                   defining_layer, wide_ranks});
     }

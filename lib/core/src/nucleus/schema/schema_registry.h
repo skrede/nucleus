@@ -149,7 +149,7 @@ public:
     // is why a schema change moves both at once.
     std::vector<key_path> surface() const { return m_defined.surface(); }
 
-    std::set<std::string> repeated_container_paths() const { return repeated_containers(m_elements); }
+    std::set<std::string> repeated_container_paths() const { return repeated_containers(m_elements, m_defined); }
 
 private:
     schema_defined_nodes                   m_defined;

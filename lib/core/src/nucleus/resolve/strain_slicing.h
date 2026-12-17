@@ -20,6 +20,7 @@
 #include "nucleus/keyspace/key_path.h"
 #include "nucleus/keyspace/keyspace.h"
 #include "nucleus/keyspace/provenance.h"
+#include "nucleus/keyspace/canonical_path.h"
 
 #include "nucleus/schema/schema.h"
 #include "nucleus/schema/schema_registry.h"
@@ -59,11 +60,11 @@ public:
     }
 
     // `m_relay` is constructed from `m_compaction`, so a copy or a move would leave the relay driving the source's compaction.
-    strain_slicing(const strain_slicing &) = delete;
+    strain_slicing(const strain_slicing &)            = delete;
     strain_slicing &operator=(const strain_slicing &) = delete;
-    strain_slicing(strain_slicing &&) = delete;
-    strain_slicing &operator=(strain_slicing &&) = delete;
-    ~strain_slicing() = default;
+    strain_slicing(strain_slicing &&)                 = delete;
+    strain_slicing &operator=(strain_slicing &&)      = delete;
+    ~strain_slicing()                                 = default;
 
     expected<void, resolve_fold_error>
     slice(const std::optional<std::string> &selection, strain_scope_policy policy)
@@ -93,9 +94,9 @@ private:
     strain_restoration        m_restoration;
 
     expected<void, resolve_fold_error>
-    slice_container(const schema_element &el,
+    slice_container(const schema_element             &el,
                     const std::optional<std::string> &selection,
-                    strain_scope_policy policy)
+                    strain_scope_policy               policy)
     {
         const key_path container = el.container();
         const auto     selected  = m_selection.select(container, selection);
@@ -110,19 +111,20 @@ private:
     expected<void, resolve_fold_error>
     apply_strain(const key_path &container, std::string_view identity_path,
                  const strain_selection::chosen_strain &selected,
-                 strain_scope_policy policy)
+                 strain_scope_policy                    policy)
     {
-        const strain_buckets &strains = selected.strains;
-        const std::string    &chosen  = selected.chosen;
+        const strain_buckets &strains        = selected.strains;
+        const std::string    &chosen         = selected.chosen;
         const std::size_t     defining_layer = selected.defining_layer;
         const auto            bounds         = m_layer_rules.enforce(container, strains, chosen, defining_layer);
         if(!bounds)
             return unexpected(bounds.error());
-        const std::set<std::size_t> &wide = bounds.value().wide_ranks;
-        m_pruning.prune(container, identity_path, strains, chosen, policy, defining_layer, wide);
+        const std::set<std::size_t> &wide          = bounds.value().wide_ranks;
+        const std::string            chosen_prefix = extended_path(container.str(), chosen) + key_path::separator;
+        m_pruning.prune(chosen_prefix, identity_path, strains, chosen, policy, defining_layer, wide);
         const strain_scope_bounds scope{identity_path, policy, defining_layer,
                                         bounds.value().competitor_layer, wide};
-        if(auto r = restore_and_relay(container, selected, scope); !r)
+        if(auto r = restore_and_relay(container, chosen_prefix, selected, scope); !r)
             return r;
         m_keyed_satisfied.push_back(container.str());
         return {};
@@ -132,12 +134,12 @@ private:
     // restoration put back.
     expected<void, resolve_fold_error>
     restore_and_relay(const key_path                        &container,
+                      const std::string                     &chosen_prefix,
                       const strain_selection::chosen_strain &selected,
                       const strain_scope_bounds             &scope)
     {
         const std::string &chosen = selected.chosen;
-        m_restoration.restore(container.str() + key_path::separator + chosen + key_path::separator,
-                              selected.strains.at(chosen), scope);
+        m_restoration.restore(chosen_prefix, selected.strains.at(chosen), scope);
         const auto restored = m_selection.select(container, chosen);
         if(!restored)
             return unexpected(restored.error());

@@ -12,7 +12,6 @@
 #include <vector>
 #include <cstddef>
 #include <utility>
-#include <algorithm>
 #include <string_view>
 
 namespace nucleus::xml {
@@ -121,15 +120,6 @@ error xml_incompatible(const std::string &key, std::string reason)
 {
     return error{errc::malformed_source,
                  nucleus::format("xml emit: key '{}': {}", key, reason)};
-}
-
-bool schema_path_has_children(const config_space &space,
-                              const std::string  &path)
-{
-    const auto elements = space.schema_elements();
-    return std::any_of(elements.begin(), elements.end(),
-                       [&path](const schema_element &child)
-                       { return child.container().str() == path; });
 }
 
 std::string document_path_prefix(const std::vector<std::string> &segments,

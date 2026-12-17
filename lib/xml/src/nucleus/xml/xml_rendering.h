@@ -41,9 +41,6 @@ struct validated_document_plan
 
 error xml_incompatible(const std::string &key, std::string reason);
 
-bool schema_path_has_children(const config_space &space,
-                              const std::string  &path);
-
 bool entry_matches_parent(const validated_document_entry &entry,
                           const std::vector<std::string> &parent);
 

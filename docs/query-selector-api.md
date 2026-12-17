@@ -31,10 +31,11 @@ schema_query_context ctx = space.query_context();
 ```
 
 Builds a transient `schema_query_context` from the sealed `config_space`.
-The context pre-builds two indices at construction time:
+The context holds two lookups by canonical declared path:
 
-- a role index (canonical declared path → `node_role`)
-- an owner index (canonical declared path → `owner_token`)
+- the role (`node_role`), read from everything the schema declares, by
+  `register_element` or by `register_schema`
+- the owner (`owner_token`)
 
 **Lifetime:** `ctx` is a self-contained snapshot &mdash; it may safely outlive the
 `config_space` it was built from. The `selector` copies it in by value.
@@ -155,8 +156,8 @@ For schema-authoritative role classification, use `role()` instead (see below).
 
 ## Schema-Role Selectors
 
-Schema-role selectors use the `schema_query_context` role index, which is
-built from the declared schema, not from the live config tree. This makes them
+Schema-role selectors use the `schema_query_context` role lookup, which is
+answered from the declared schema, not from the live config tree. This makes them
 correct at the zero-instance boundary.
 
 ```cpp
@@ -167,11 +168,11 @@ selector role(node_role r);
 |-------------|---------|
 | `node_role::primary_key` | The declared identity (pkey) leaf. |
 | `node_role::leaf` | Declared leaf elements (non-identity). |
-| `node_role::container` | Declared container elements (non-repeated). |
-| `node_role::repeated_container` | Declared repeated containers with children. |
+| `node_role::container` | Non-repeated elements and paths with anything declared beneath them. |
+| `node_role::repeated_container` | Repeated elements with anything declared beneath them. |
 
 **Zero-instance boundary:** A declared-repeated container with no live instances
-classifies as `repeated_container` via the schema index even when no config keys
+classifies as `repeated_container` via the schema even when no config keys
 exist for it. This is schema authority: the role comes from the declaration, not
 from the tree.
 

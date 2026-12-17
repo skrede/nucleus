@@ -119,8 +119,41 @@ additions. Entries describe behavior, not internals.
   failed under 0.4.2 too.
 - **Content beneath a primary key anchored at the root is now kept.** `a/name` and
   `a/port` load as `name` and `port`; under 0.4.2 the load succeeded and the result
-  was empty &mdash; a silent value change. A field of the selected instance that a second
-  layer sets again is still missing from the result, and no error says so.
+  was empty &mdash; a silent value change.
+- **Content the `file_level` policy excludes no longer erases what an anonymous instance
+  supplied.** Take a base document with `<server><host>h1</host></server>` beside a named
+  server, and a derived document with `<server><host>h2</host></server>`. Selecting the
+  named server now loads `host` as `h1`; under 0.4.2 the result held no `host` and no
+  error said so &mdash; a silent value change. Repeated leaves and repeated containers of an
+  anonymous instance are kept the same way.
+- **A repeated element whose only children are declared with `register_schema` is now a
+  repeated container.** Take a repeated `cluster/node` and a path
+  `register_schema("cluster/node/endpoint")`. Before, only children registered as elements
+  made the element a container. The consequences:
+  - An XML document keeps every instance, and the keys carry an ordinal, also when there
+    is only one: `cluster/node[0]/endpoint/port`. Under 0.4.2 the key was
+    `cluster/node/endpoint/port` and the last instance won &mdash; a silent value change.
+  - A `unique` field beneath such a child is compared across the document's instances, so a
+    shared value fails with `errc::schema_violation`. This turns a previously clean load into
+    a failure.
+  - A constraint group beneath such a child is judged per instance, so `exactly(1)` accepts
+    two instances with one member each. This turns a failure into a clean load.
+  - A flat path without an ordinal, `cluster/node/endpoint/port`, returns
+    `errc::malformed_source`. This turns a previously clean load into a failure. Write
+    `cluster/node[0]/endpoint/port`.
+  - A higher layer that addresses an instance replaces it whole, where fields it did not set
+    used to stay &mdash; a silent value change.
+  - A flag such as `--cluster-node-0-endpoint-port=90` addresses an existing instance; it was
+    refused as undeclared. This turns a failure into a clean load. Generated completions offer
+    the ordinal form beside the plain one.
+  - `extend=` on such an element returns `errc::layering_violation`, not
+    `errc::malformed_source` &mdash; a changed error code.
+- **The query context and the emitters count children declared with `register_schema`.**
+  `schema_query_context::role_of` reports a container for an element or a path that has only
+  such children, where it reported a leaf, and `is_repeated_container` is true for a repeated
+  one &mdash; a silent value change for role selectors. Env and argv templates no longer list
+  such a container as a field. Rendering an XML document that holds a value on one returns
+  `errc::malformed_source`, which turns a previously clean rendering into a failure.
 - **An XML document whose anonymous instance holds a repeated container now loads.**
   Every instance keeps its ordinal. Under 0.4.2 the load failed with
   `errc::malformed_source`, so this turns a failure into a clean load. The routes an

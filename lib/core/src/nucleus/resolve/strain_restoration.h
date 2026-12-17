@@ -10,8 +10,8 @@
 #include "nucleus/keyspace/key_path.h"
 #include "nucleus/keyspace/keyspace.h"
 #include "nucleus/keyspace/provenance.h"
+#include "nucleus/keyspace/canonical_path.h"
 
-#include "nucleus/schema/schema.h"
 #include "nucleus/schema/schema_registry.h"
 
 #include <map>
@@ -145,12 +145,12 @@ private:
     region region_of(const key_path &path, const std::string &chosen_prefix,
                      const strain_scope_bounds &bounds) const
     {
-        const std::string canonical = m_schema.canonical_text(path);
-        if(canonical == bounds.identity_path || m_keyed.under_keyed_merge(canonical))
+        const canonical_path at = m_schema.canonical(path.str());
+        if(at.declared == bounds.identity_path || m_keyed.under_keyed_merge(at.declared))
             return region::outside;
         if(path.str().starts_with(chosen_prefix))
             return region::chosen;
-        if(bounds.policy != strain_scope_policy::file_level || under_keyed_container(canonical))
+        if(bounds.policy != strain_scope_policy::file_level || !at.key.empty())
             return region::outside;
         return region::general;
     }
@@ -162,14 +162,6 @@ private:
             return !scope_excludes(bounds.policy, rank, bounds.defining_layer, bounds.competing_layer,
                                    bounds.wide_ranks);
         return !chain || rank <= bounds.defining_layer;
-    }
-
-    bool under_keyed_container(const std::string &canonical) const
-    {
-        for(const schema_element &el : m_schema.elements())
-            if(el.identity && canonical.starts_with(el.container().str() + key_path::separator))
-                return true;
-        return false;
     }
 };
 

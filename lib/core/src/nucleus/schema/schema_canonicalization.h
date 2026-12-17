@@ -85,7 +85,7 @@ inline bool recognizes_with_ordinal(const key_path                 &path,
 {
     if(defined.declares(path.str()))
         return true; // already a declared path
-    const std::set<std::string> containers = repeated_containers(declared);
+    const std::set<std::string> containers = repeated_containers(declared, defined);
     std::string                 collapsed;
     for(const std::string &segment : path.segments())
     {

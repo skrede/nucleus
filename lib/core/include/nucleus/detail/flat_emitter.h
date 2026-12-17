@@ -11,12 +11,14 @@
 #include "nucleus/expected.h"
 #include "nucleus/config_space.h"
 
+#include "nucleus/query/node_role.h"
+#include "nucleus/query/schema_query_context.h"
+
 #include "nucleus/schema/schema.h"
 
 #include "nucleus/keyspace/key_path.h"
 #include "nucleus/keyspace/ordinal_sort_key.h"
 
-#include <span>
 #include <string>
 #include <vector>
 #include <utility>
@@ -32,14 +34,10 @@ struct selected_flat_key
     key_path    relative;
 };
 
-inline bool is_flat_leaf(const schema_element           &element,
-                         std::span<const schema_element> elements)
+inline bool is_flat_leaf(const schema_element &element, const schema_query_context &roles)
 {
-    const std::string prefix = element.declared_path().str() + key_path::separator;
-    for(const schema_element &other : elements)
-        if(other.declared_path().str().starts_with(prefix))
-            return false;
-    return true;
+    const node_role role = roles.role_of(element.declared_path().str());
+    return role == node_role::leaf || role == node_role::primary_key;
 }
 
 inline expected<key_path, error> parse_flat_key(std::string_view key)
@@ -152,11 +150,11 @@ expected<std::vector<flat_template_record>, error> preflight_flat_template(
 {
     if(auto valid = validate_flat_prefix(prefix); !valid)
         return unexpected(valid.error());
-    const std::span<const schema_element> elements = space.schema_elements();
-    std::vector<flat_template_record>     records;
-    for(const schema_element &element : elements)
+    const schema_query_context        roles = space.query_context();
+    std::vector<flat_template_record> records;
+    for(const schema_element &element : space.schema_elements())
     {
-        if(!is_flat_leaf(element, elements))
+        if(!is_flat_leaf(element, roles))
             continue;
         auto relative = select_flat_path(element.declared_path(), anchor);
         if(!relative)
