@@ -138,7 +138,18 @@ additions. Entries describe behavior, not internals.
   `node`, `<node><tls/></node>` loads, where 0.4.2 refused it with "required field
   'cluster/server/node[0]/h' is missing", which turns a failure into a clean load. A later
   instance keeps its ordinal, so `<node><tls/></node><node><h>1</h></node>` loads
-  `cluster/server/node[1]/h=1`. An emitted document leaves the element out, where 0.4.2
+  `cluster/server/node[1]/h=1`. A repeated instance of a later source that holds only
+  empty container elements replaces no instance of an earlier source at its ordinal, and
+  its elements join that instance: `<node><auth/></node>` above
+  `<node><port>1</port></node><node><port>2</port></node>` loads `cluster/node[0]/port=1`
+  and `cluster/node[1]/port=2`, where 0.4.2 replaced the first instance with
+  `cluster/node[0]/auth` as the empty string &mdash; a silent value change. An instance
+  that holds a value beside such an element still replaces the earlier one whole. A group
+  therefore sees the elements of both: with `exactly(1)` over `tls` and `plain` on the
+  repeated `node`, `<node><plain/></node>` above `<node><tls><ca>c</ca></tls></node>` is
+  refused for two active members in `cluster/server/node[0]`, where 0.4.2 loaded
+  `cluster/server/node[0]/plain` as the empty string, which turns a previously clean load
+  into a failure. An emitted document leaves the element out, where 0.4.2
   refused to emit the configuration, so a group that only the element satisfied refuses the
   document when it is loaded again. A document source of your own reports such a node with
   the new `value::empty_element()`; an empty string on a container is refused, where 0.4.2

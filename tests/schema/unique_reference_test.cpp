@@ -61,14 +61,14 @@ values both(values first, const values &second)
 
 std::string by_key(const values &first, const values &second, const load_options &options = select_a)
 {
-    return outcome(load_values(sealed_space(server_elements(true)), both(at("/a", first), at("/b", second)), options));
+    return outcome_with_reason(load_values(sealed_space(server_elements(true)), both(at("/a", first), at("/b", second)), options));
 }
 
-std::string over(const values &below, const values &above, strain_scope_policy scope)
+load_result over(const values &below, const values &above, strain_scope_policy scope)
 {
     load_options options = select_a;
     options.scope        = scope;
-    return outcome(load_config(sealed_space(server_elements(true)), source_stack{runtime_source(below), runtime_source(above)}, options));
+    return load_config(sealed_space(server_elements(true)), source_stack{runtime_source(below), runtime_source(above)}, options);
 }
 
 // By key with either instance selected, by ordinal, and as a repeated container.
@@ -128,12 +128,12 @@ TEST_CASE("a reference of an instance reads what that instance would load", "[sc
 TEST_CASE("a reference of an instance reads only what the scope admits for it", "[schema][unique]")
 {
     const values below = both(at("/a", {{"host", "1"}, {"user", "${rel:host}"}}), at("/b", {{"host", "2"}, {"user", "${rel:host}"}}));
-    CHECK(over(below, at("/b", {{"host", "1"}}), strain_scope_policy::space_open_container_closed) == "loaded cluster/server/host=1 cluster/server/user=1");
-    CHECK(over(below, at("/b", {{"host", "1"}}), strain_scope_policy::container_open_until_next_strain) == "layering_violation");
-    CHECK(over(below, at("", {{"host", "7"}}), strain_scope_policy::space_open_container_closed) == "layering_violation");
-    CHECK(over(below, at("/b", {{"host", "1"}}), strain_scope_policy::file_level) == "loaded cluster/server/host=1 cluster/server/user=1");
+    CHECK(outcome(over(below, at("/b", {{"host", "1"}}), strain_scope_policy::space_open_container_closed)) == "loaded cluster/server/host=1 cluster/server/user=1");
+    check_shared(over(below, at("/b", {{"host", "1"}}), strain_scope_policy::container_open_until_next_strain), "user", "1");
+    check_shared(over(below, at("", {{"host", "7"}}), strain_scope_policy::space_open_container_closed), "user", "7");
+    CHECK(outcome(over(below, at("/b", {{"host", "1"}}), strain_scope_policy::file_level)) == "loaded cluster/server/host=1 cluster/server/user=1");
     const values alike = both(at("/a", {{"host", "2"}, {"user", "${rel:host}"}}), at("/b", {{"host", "2"}, {"user", "${rel:host}"}}));
-    CHECK(over(alike, at("/b", {{"host", "1"}}), strain_scope_policy::file_level) == "layering_violation");
+    check_shared(over(alike, at("/b", {{"host", "1"}}), strain_scope_policy::file_level), "user", "2");
 }
 
 TEST_CASE("a reference that does not resolve is reported only for the selected instance", "[schema][unique]")
@@ -143,7 +143,8 @@ TEST_CASE("a reference that does not resolve is reported only for the selected i
     CHECK(by_key({{"user", "1"}}, {{"user", "${rel:user}"}}) == loaded);
     CHECK(by_key({{"user", "1"}}, {{"user", "${rel:host}"}, {"host", "${rel:alias}"}, {"alias", "${rel:host}"}}) == loaded);
     CHECK(by_key({{"user", "1"}}, {{"user", "${rel:../../../x}"}}) == loaded);
-    CHECK(by_key({{"user", "1"}}, {{"user", "${rel:host}"}}, {.selection = "b"}) == "unresolved_token");
+    CHECK(by_key({{"user", "1"}}, {{"user", "${rel:host}"}}, {.selection = "b"}) ==
+          "unresolved_token: reference resolution failed for 'cluster/server/user': absent relative reference target 'cluster/server/host'");
 }
 
 TEST_CASE("references of an instance that is not selected cost the load nothing", "[schema][unique]")

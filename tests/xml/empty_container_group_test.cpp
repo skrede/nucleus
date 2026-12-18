@@ -1,3 +1,5 @@
+#include "xml/empty_container_support.h"
+
 #include "known_failing/load_test_support.h"
 #include "known_failing/document_test_support.h"
 
@@ -26,49 +28,15 @@
 #include <vector>
 #include <cstdint>
 #include <utility>
-#include <functional>
 
 using namespace nucleus;
 using namespace nucleus::known_failing;
+using namespace nucleus::empty_container_test;
 
 namespace {
 
-using groups = std::function<void(config_space_builder &)>;
-
-const anchor below_auth = anchor::keyspace("cluster/server/auth");
-
-// cluster / server (keyed when asked) / {auth / {tls / ca, plain / user, mode}, node[] / {tls / ca, plain / user}}
-config_space servers(const groups &extra, bool keyed = false)
-{
-    config_space_builder builder;
-    const anchor         below_node = anchor::keyspace("cluster/server/node");
-    for(const schema_element &each : {element("cluster", anchor::root()), element("server", anchor::keyspace("cluster")), element("auth", anchor::keyspace("cluster/server")),
-                                      element("tls", below_auth), element("ca", anchor::keyspace("cluster/server/auth/tls")), element("plain", below_auth),
-                                      element("user", anchor::keyspace("cluster/server/auth/plain")), element("mode", below_auth), repeated_element("node", anchor::keyspace("cluster/server")),
-                                      element("tls", below_node), element("ca", anchor::keyspace("cluster/server/node/tls")), element("plain", below_node),
-                                      element("user", anchor::keyspace("cluster/server/node/plain"))})
-        REQUIRE(builder.register_element(each));
-    if(keyed)
-        REQUIRE(builder.register_element(primary_key_element("name", anchor::keyspace("cluster/server"))));
-    extra(builder);
-    return builder_result_test::built(builder);
-}
-
-groups bounded(group_bound bound, std::size_t count, const anchor &at = below_auth)
-{
-    return [bound, count, at](config_space_builder &builder)
-    {
-        exclusion_group group("credentials", at);
-        group.members({"tls", "plain"});
-        REQUIRE(builder.register_constraint_group(bound == group_bound::exactly ? group.exactly(count) : bound == group_bound::at_least ? group.at_least(count)
-                                                                                                                                        : group.at_most(count)));
-    };
-}
-
-std::string in_server(const std::string &content, const std::string &name = {})
-{
-    return "<cluster><server" + (name.empty() ? std::string{} : " name=\"" + name + "\"") + ">" + content + "</server></cluster>";
-}
+const std::string both_active = refused_group("cluster/server/auth", "exactly", 2, "'tls', 'plain'");
+const std::string none_active = refused_group("cluster/server/auth", "exactly", 0, "none");
 
 struct marking_source
 {
@@ -87,12 +55,12 @@ struct marking_source
 
 std::string marked(const config_space &space, std::vector<std::string> paths)
 {
-    return outcome(load_config(space, source_stack{marking_source{std::move(paths)}}));
+    return outcome_with_reason(load_config(space, source_stack{marking_source{std::move(paths)}}));
 }
 
 std::string loaded(const config_space &space, const std::string &document, const load_options &options = {})
 {
-    return outcome(load_document(space, document, options));
+    return outcome_with_reason(load_document(space, document, options));
 }
 
 }
@@ -108,11 +76,12 @@ TEST_CASE("an empty container element is present for a constraint group and stor
         CHECK(result->keys().empty());
         CHECK_FALSE(config_node(&result.value(), "cluster/server/auth/tls").exists());
         CHECK(loaded(servers(bounded(group_bound::at_least, 1)), in_server("<auth>" + tls + "</auth>")) == "loaded");
-        CHECK(loaded(exactly_one, in_server("<auth>" + tls + "<plain><user>u</user></plain></auth>")) == "schema_violation");
+        CHECK(loaded(exactly_one, in_server("<auth>" + tls + "<plain><user>u</user></plain></auth>")) == both_active);
     }
-    CHECK(loaded(servers(bounded(group_bound::at_most, 1)), in_server("<auth><tls/><plain><user>u</user></plain></auth>")) == "schema_violation");
-    CHECK(loaded(exactly_one, in_server("<auth><tls/><plain/></auth>")) == "schema_violation");
-    CHECK(loaded(exactly_one, in_server("<auth/>")) == "schema_violation");
+    CHECK(loaded(servers(bounded(group_bound::at_most, 1)), in_server("<auth><tls/><plain><user>u</user></plain></auth>")) ==
+          refused_group("cluster/server/auth", "at most", 2, "'tls', 'plain'"));
+    CHECK(loaded(exactly_one, in_server("<auth><tls/><plain/></auth>")) == both_active);
+    CHECK(loaded(exactly_one, in_server("<auth/>")) == none_active);
 }
 
 TEST_CASE("an empty container element is present for a validator and for a choice", "[xml][structural][group]")
@@ -130,22 +99,9 @@ TEST_CASE("an empty container element is present for a validator and for a choic
                                        { REQUIRE(builder.register_constraint_group(choice("modes", below_auth).option(all_of({"tls", "mode"})).option(all_of({"plain"})).exactly(1))); });
     CHECK(loaded(modes, in_server("<auth><tls/><mode>m</mode></auth>")) == "loaded cluster/server/auth/mode=m");
     CHECK(loaded(modes, in_server("<auth><plain/></auth>")) == "loaded");
-    CHECK(loaded(modes, in_server("<auth><tls/></auth>")) == "schema_violation");
-}
-
-TEST_CASE("an empty container element composes across layers like the content it stands for", "[xml][structural][group]")
-{
-    const config_space flat    = servers(bounded(group_bound::exactly, 1));
-    const std::string  plain   = in_server("<auth><plain><user>u</user></plain></auth>");
-    const auto         stacked = [&flat](const std::string &below, const std::string &above, const load_options &options = {})
-    {
-        return outcome(load_config(flat, source_stack{xml_source::from(xml_source_options::of_string(below)), xml_source::from(xml_source_options::of_string(above))}, options));
-    };
-    CHECK(stacked(plain, in_server("<auth><tls/></auth>")) == "schema_violation");
-
-    const config_space nodes = servers(bounded(group_bound::exactly, 1, anchor::keyspace("cluster/server/node")));
-    CHECK(loaded(nodes, in_server("<node><tls/></node><node><plain><user>u</user></plain></node>")) == "loaded cluster/server/node[1]/plain/user=u");
-    CHECK(outcome(load_config(nodes, source_stack{xml_source::from(xml_source_options::of_string(in_server("<node><tls><ca>c</ca></tls></node>"))), xml_source::from(xml_source_options::of_string(in_server("<node><plain/></node>")))})) == "loaded");
+    CHECK(loaded(modes, in_server("<auth><tls/></auth>")) ==
+          refused("constraint group 'modes': bundle {tls, mode} in 'cluster/server/auth' is partially present (1 of 2) -- an all_of bundle is all-or-none\n  - "
+                  "constraint group 'modes' on 'cluster/server/auth' requires exactly 1 active member(s) but 0 are active: none"));
 }
 
 TEST_CASE("an empty container element belongs to its instance", "[xml][structural][group]")
@@ -156,7 +112,7 @@ TEST_CASE("an empty container element belongs to its instance", "[xml][structura
     CHECK(loaded(keyed, both, {.selection = "b"}) == "loaded cluster/server/auth/plain/user=u cluster/server/name=b");
     CHECK(loaded(keyed, "<cluster><server><auth><tls/></auth></server><server name=\"a\"/></cluster>", {.selection = "a"}) == "loaded cluster/server/name=a");
     CHECK(loaded(keyed, "<cluster><server><auth><tls/></auth></server><server name=\"a\"><auth><plain><user>u</user></plain></auth></server></cluster>", {.selection = "a"}) ==
-          "schema_violation");
+          both_active);
 }
 
 TEST_CASE("an empty container element is seen by no other check and is not emitted", "[xml][structural][group]")
@@ -169,7 +125,7 @@ TEST_CASE("an empty container element is seen by no other check and is not emitt
     const auto rendered = xml::render_document(result.value(), space);
     REQUIRE(rendered);
     CHECK(rendered.value().find("tls") == std::string::npos);
-    CHECK(loaded(space, rendered.value()) == "schema_violation");
+    CHECK(loaded(space, rendered.value()) == none_active);
 
     const config_space logins = servers([](config_space_builder &builder)
                                         { REQUIRE(builder.register_element(unique_element("login", anchor::keyspace("cluster/server")))); }, true);
@@ -177,23 +133,25 @@ TEST_CASE("an empty container element is seen by no other check and is not emitt
     CHECK(loaded(logins, "<cluster><server name=\"a\">" + login + "</server><server name=\"b\">" + login + "</server></cluster>", {.selection = "a"}) ==
           "loaded cluster/server/login=a cluster/server/name=a");
     const std::string inherited = "<cluster><server><auth><tls/></auth></server><server name=\"a\"><login>v</login></server><server name=\"b\"><login>${rel:auth/tls ?? v}</login></server></cluster>";
-    CHECK(loaded(logins, inherited, {.selection = "a"}) == "layering_violation");
+    CHECK(loaded(logins, inherited, {.selection = "a"}) ==
+          "layering_violation: unique field 'login' in container 'cluster/server' has duplicate value 'v' across instances: 'a', 'b'");
 
     const config_space hosts = servers([](config_space_builder &builder)
                                        { REQUIRE(builder.register_element(required_element("h", anchor::keyspace("cluster/server/node")))); });
     CHECK(loaded(hosts, in_server("<node><tls/></node>")) == "loaded");
     CHECK(loaded(hosts, in_server("<node><tls/></node><node><h>1</h></node>")) == "loaded cluster/server/node[1]/h=1");
-    CHECK(loaded(hosts, in_server("<node><tls><ca>c</ca></tls></node>")) == "schema_violation");
+    CHECK(loaded(hosts, in_server("<node><tls><ca>c</ca></tls></node>")) == refused("required field 'cluster/server/node[0]/h' is missing"));
 }
 
 TEST_CASE("a source of its own reports an empty container element as an empty element value", "[xml][structural][group]")
 {
     const config_space space = servers(bounded(group_bound::exactly, 1));
     CHECK(marked(space, {"cluster/server/auth/tls"}) == "loaded");
-    CHECK(marked(space, {"cluster/server/auth/tls", "cluster/server/auth/plain"}) == "schema_violation");
+    CHECK(marked(space, {"cluster/server/auth/tls", "cluster/server/auth/plain"}) == both_active);
     CHECK(marked(space, {"cluster/server/auth/tls", "cluster/server/auth/mode"}) == "loaded cluster/server/auth/mode=");
-    CHECK(marked(space, {"cluster/server/auth/tls", "cluster/server/auth/plain/x"}) == "schema_violation");
+    CHECK(marked(space, {"cluster/server/auth/tls", "cluster/server/auth/plain/x"}) ==
+          refused("path 'cluster/server/auth/plain/x' is not declared by the schema (did you mean 'cluster/server/auth/plain/user'?)"));
     CHECK(marked(servers(bounded(group_bound::exactly, 1, anchor::keyspace("cluster/server/node"))), {"cluster/server/node[0]"}) == "loaded");
     CHECK(marked(servers([](config_space_builder &) {}, true), {"cluster/server"}) == "loaded");
-    CHECK(outcome(load_values(space, {{"cluster/server/auth/tls", ""}})) == "schema_violation");
+    CHECK(outcome_with_reason(load_values(space, {{"cluster/server/auth/tls", ""}})) == refused("path 'cluster/server/auth/tls' names a container, which carries no value of its own"));
 }

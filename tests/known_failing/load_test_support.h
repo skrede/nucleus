@@ -45,6 +45,14 @@ inline std::string outcome(const load_result &result)
     return text;
 }
 
+// As `outcome`, with the message a user would see after the code name of a refusal.
+inline std::string outcome_with_reason(const load_result &result)
+{
+    if(!result)
+        return std::string(to_string(result.error().code)) + ": " + result.error().message;
+    return outcome(result);
+}
+
 // A refusal counts only as a schema violation whose message holds the misspelled segment. Every other message is returned.
 inline std::string verdict_on_misspelled(const std::string &segment, const load_result &result)
 {

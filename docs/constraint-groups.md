@@ -77,8 +77,10 @@ A container is present when the configuration holds a value in it, or when a doc
 it as an empty element, such as `<tls/>`. Such an element stores nothing, yet a validator on
 it runs, as a member of a group it is active, and a minimum counts it. A validator sees it as
 a node that holds the empty string. Only constraint groups see it: a document emitted from the
-result leaves it out. On a repeated container, or on the one that holds the primary key, an
-empty element adds nothing.
+result leaves it out. On a repeated instance of a later source that holds nothing else, it
+replaces no earlier instance and joins the one at that ordinal: `<node><plain/></node>` above
+`<node><tls><ca>c</ca></tls></node>` makes both members active in `node[0]`. On a repeated
+container, or on the one that holds the primary key, an empty element adds nothing.
 
 ### Member activation — `when_value`
 

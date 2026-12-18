@@ -13,6 +13,7 @@
 #include "nucleus/keyspace/key_path.h"
 
 #include "nucleus/schema/instance_paths.h"
+#include "nucleus/schema/path_admission.h"
 #include "nucleus/schema/schema_registry.h"
 
 #include <string>
@@ -31,6 +32,7 @@ class repeated_placement
         std::string           scope;
         key_path              sweep_unit;
         bool                  scope_is_leaf;
+        bool                  empty_container;
     };
 
 public:
@@ -48,17 +50,16 @@ public:
     place(const key_path &path, const keyspace_entry &entry, std::string &text,
           const layered_handle &layer)
     {
-        const std::string canonical = m_schema.canonical_text(path);
-        const std::string scope =
-                repeated_scope_of(m_layers.repeated_declared(), canonical);
+        const canonical_path at    = m_schema.canonical(path.str());
+        const std::string    scope = repeated_scope_of(m_layers.repeated_declared(), at.declared);
         if(scope.empty())
             return false;
         // A repeated leaf has no declared sub-structure, so an entry deeper than
         // the leaf itself addresses no instance of it and stores plainly.
         const bool scope_is_leaf = !m_layers.repeated_containers().contains(scope);
-        if(scope_is_leaf && canonical != scope)
+        if(scope_is_leaf && at.declared != scope)
             return false;
-        entry_site site{path, entry, layer, scope, {}, scope_is_leaf};
+        entry_site site{path, entry, layer, scope, {}, scope_is_leaf, entry.value.is_empty_element() && names_container(m_schema, at)};
         if(auto swept = sweep_and_store(site, text); !swept)
             return unexpected(swept.error());
         return true;
@@ -79,7 +80,9 @@ private:
         auto target = sweep_target(site);
         if(!target)
             return unexpected(std::move(target).error());
-        sweep_once(site);
+        // An instance that holds only empty container elements replaces no earlier one; any other entry of it sweeps as usual.
+        if(!site.empty_container)
+            sweep_once(site);
         m_layers.state().written.insert(target.value().str());
         m_sweep.store_entry(target.value(), std::move(text), site.layer);
         return {};
