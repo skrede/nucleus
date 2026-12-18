@@ -120,9 +120,11 @@ concept inheriting_source =
   a forged one from a genuine child. Ask `schema_projection::key_fault(container, key)`
   before emitting anything beneath the key. It returns the reason to report, with
   `errc::schema_violation`, or `nullopt` when the value can name an instance.
-  An entry on a container is refused, an empty one included, so a source leaves out an
-  empty node whose `declared` path `schema_projection::is_container()` confirms, unless
-  the path `ends_in_key`: that node is undeclared, and leaving it out would hide it.
+  An entry on a container is refused, an empty one included. A source reports an empty
+  node whose `declared` path `schema_projection::is_container()` confirms with
+  `value::empty_element()`, which makes the container present for constraint groups and
+  stores nothing, unless the path `ends_in_key`: that node is undeclared, and an ordinary
+  entry gets it refused rather than hidden.
 - `inheritance() const` — called by the chain walker after `pull()` completes;
   returns the source's [`inherit_declaration`](#inheritance).
 
@@ -178,6 +180,7 @@ A `value` (`"nucleus/keyspace/value.h"`) is **view-or-owned**:
 ```cpp
 static value value::view(std::string_view text);           // zero-copy; backing must outlive reads
 static value value::owned(std::string text);               // self-contained
+static value value::empty_element();                       // an element that holds nothing; its text is empty
 std::string_view text() const;
 value to_owned() const;
 ```

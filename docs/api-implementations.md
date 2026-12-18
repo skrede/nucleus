@@ -88,11 +88,13 @@ How it realizes the seams:
   the path segment, so a `/` inside a token counts too: `name="${rel:auth/user}"` is
   refused, `name="${rel:port}"` is not. An instance written `name="${env.K}"` is selected
   by that text, not by the value of `K`, even though it loads as `name=a` when `K` is `a`.
-- **Empty elements.** An element without text, such as `<server/>`, stores nothing when
-  the schema declares children beneath it, and the empty string when it is a leaf. A
-  CDATA section is text even when it is empty, so one on a container is refused like any
-  other value there. An undeclared element is always passed on, also when it is empty or
-  holds only empty containers, so the load refuses it instead of losing it.
+- **Empty elements.** An element without text, such as `<tls/>`, stores nothing when the
+  schema declares children beneath it, and the empty string when it is a leaf. On a
+  container it is passed on as `value::empty_element()`, which makes the container present
+  for [constraint groups](constraint-groups.md#absent-containers). A CDATA section is text
+  even when it is empty, so one on a container is refused like any other value there. An
+  undeclared element is always passed on, also when it is empty or holds only empty
+  containers, so the load refuses it instead of losing it.
 - **Inheritance.** It is the only shipped source that participates in
   inheritance chains, via two grammar attributes:
   - `inherit=` on the **document root** populates `inheritance()`:

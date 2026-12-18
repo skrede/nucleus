@@ -123,24 +123,24 @@ additions. Entries describe behavior, not internals.
   clean load into a failure. Name all of them one way. Content that names no instance,
   such as `cluster/server/host`, still loads beside instances named by key, and beside
   instances named by ordinal as long as none of them holds the same field.
-- **An empty XML element on a declared container now stores nothing.** `<server/>`, or one
-  that holds only whitespace or comments, used to store `cluster/server` as the empty
-  string; the key is now absent from the result &mdash; a silent value change. Text in a
-  CDATA section is a value, even an empty one, and is refused. An empty element on a leaf
-  still stores the empty string. A document source of your own has to leave such an entry
-  out too; the new `schema_projection::is_container()` tells it which paths are containers.
-  Constraint groups count such an element as absent. Take `auth` with the containers `tls`
-  and `plain`:
-  - A `validate_group` on `auth/tls` no longer runs for `<tls/>`, so what it refused now
-    loads. `<tls/>` beside a filled `<plain>` satisfies `mutually_exclusive`, `at_most(1)`
-    and `exactly(1)`, where 0.4.2 counted two active members. Each turns a failure into a
-    clean load, and nothing reports it.
-  - `<tls/>` alone no longer satisfies `exactly(1)` or `at_least(1)`. This turns a
-    previously clean load into a failure with `errc::schema_violation`.
-
-  An element without content cannot choose a mode any more. Give the container a field that
-  does, such as `<tls><mode>on</mode></tls>`, or make the group's members plain fields and
-  activate them with `when_value`.
+- **An empty XML element on a declared container now stores nothing.** `<tls/>`, or one
+  that holds only whitespace or comments, used to store `cluster/server/auth/tls` as the
+  empty string; the key is now absent from the result, so the query API and the emitters
+  no longer see it &mdash; a silent value change. Text in a CDATA section is a value, even
+  an empty one, and is refused. An empty element on a leaf still stores the empty string.
+  Constraint groups count the container as present, as under 0.4.2: a `validate_group` on
+  it runs, and it is an active member of `mutually_exclusive`, `at_most`, `exactly`,
+  `at_least` and a `choice`, so `<tls/>` still chooses a mode. Nothing else sees it. A tree
+  reference to it finds no target, where 0.4.2 read the empty string, and an identity group
+  no longer counts `<r><tls/></r>` as a member that lacks its identifier; each can turn a
+  clean load into a failure or the reverse. An emitted document leaves the element out,
+  where 0.4.2 refused to emit the configuration, so a group that only the element satisfied
+  refuses the document when it is loaded again. A document source of your own reports such
+  a node with the new `value::empty_element()`; an empty string on a container is refused,
+  where 0.4.2 stored it. An empty element on the container that holds the primary key,
+  such as `<server/>`, names no instance and is not present for a group, where 0.4.2 stored
+  the empty string and counted it; this can turn a clean load into a failure. One on a
+  repeated container, such as `<node/>`, adds nothing, as under 0.4.2.
 - **An XML child element named `extend` of a repeated instance is now read like any other
   element.** Under 0.4.2 `<node><extend>x</extend></node>` dropped it without an error;
   only the attribute `extend=` is grammar. It is refused with `errc::schema_violation` when

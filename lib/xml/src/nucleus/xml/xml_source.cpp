@@ -2,6 +2,7 @@
 
 #include "xml_reader.h"
 #include "instance_key.h"
+#include "empty_instance.h"
 #include "inherit_attr_rule.h"
 
 #include "nucleus/error.h"
@@ -118,15 +119,14 @@ bool is_leaf_element(const pugi::xml_node &node, std::string_view node_path,
     return node.attributes().empty() && !has_element_child(node) && !proj.is_repeated_container(proj.canonical(node_path).declared);
 }
 
-// A declared container that holds no text has no value to store. An undeclared element beneath an anonymous instance reads
-// as that instance's key, so its declared form is the container; it is emitted all the same, and the core refuses it.
+// An undeclared element beneath an anonymous instance reads as that instance's key, so its declared form is the container; it
+// is emitted as a value all the same, and the core refuses it.
 void emit_leaf(config_source_batch &batch, const pugi::xml_node &leaf, const std::string &path,
                const capability_descriptor &caps, const schema_projection &proj)
 {
-    const canonical_path at = proj.canonical(path);
-    if(!at.ends_in_key && proj.is_container(at.declared) && !has_text_content(leaf))
-        return;
-    batch.entries.push_back(make_entry(path, read_leaf_value(leaf), caps));
+    const canonical_path at    = proj.canonical(path);
+    const bool           empty = !at.ends_in_key && proj.is_container(at.declared) && !has_text_content(leaf);
+    batch.entries.push_back(make_entry(path, empty ? value::empty_element() : read_leaf_value(leaf), caps));
 }
 
 // The value of an element's primary-key field: the attribute named `key_field`,
@@ -432,8 +432,6 @@ walk(const pugi::xml_node &node, std::string_view path,
     return {};
 }
 
-// An undeclared element that reads as an instance key and holds only empty containers adds no entry, and would vanish
-// without an error. It gets one of its own for the core to refuse.
 expected<void, config_source_error>
 walk_undropped(const pugi::xml_node &node, const std::string &path,
                const capability_descriptor &caps, const schema_projection &proj,
@@ -445,8 +443,8 @@ walk_undropped(const pugi::xml_node &node, const std::string &path,
     const std::size_t before = batch.entries.size();
     if(auto r = walk(node, path, caps, proj, batch, {}, seen_keys, ordinal_counters, is_root, depth); !r)
         return r;
-    if(batch.entries.size() == before && proj.canonical(path).ends_in_key)
-        batch.entries.push_back(make_entry(path, value::view(std::string_view{}), caps));
+    if(proj.canonical(path).ends_in_key)
+        refuse_empty_instance(batch.entries, before, path, caps);
     return {};
 }
 

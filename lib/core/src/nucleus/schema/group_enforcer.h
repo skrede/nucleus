@@ -18,16 +18,22 @@ namespace nucleus {
 
 // Enforces container-scoped constraint groups, identity groups and key references
 // over the resolved, sliced configuration. Violations are collected rather than
-// thrown. The enforcer borrows the schema and config and stores neither.
+// thrown. The enforcer borrows the schema and config and stores neither. Only the
+// constraint groups see the empty container elements, in `marked`.
 class group_enforcer
 {
 public:
+    static std::vector<schema_violation> validate(const schema_registry &schema, const config &resolved)
+    {
+        return validate(schema, resolved, resolved);
+    }
+
     static std::vector<schema_violation>
-    validate(const schema_registry &schema, const config &resolved)
+    validate(const schema_registry &schema, const config &marked, const config &resolved)
     {
         std::vector<schema_violation> violations;
         for(const constraint_group &g : schema.constraint_groups())
-            constraint_pass::check_constraint_group(schema, resolved, g, violations);
+            constraint_pass::check_constraint_group(schema, marked, g, violations);
         for(const identity_group_spec &g : schema.identity_groups())
             identity_pass::check_identity_group(schema, resolved, g, violations);
         for(const schema_element &el : schema.elements())

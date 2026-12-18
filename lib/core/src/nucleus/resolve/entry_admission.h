@@ -19,6 +19,7 @@
 #include "nucleus/schema/schema.h"
 #include "nucleus/schema/path_admission.h"
 #include "nucleus/schema/schema_registry.h"
+#include "nucleus/schema/schema_containers.h"
 #include "nucleus/schema/violation_report.h"
 #include "nucleus/schema/schema_validation.h"
 
@@ -64,7 +65,8 @@ public:
         m_ordinals.reset();
     }
 
-    // False when the refusal was recorded. A path that cannot even be addressed is an error at once.
+    // False when the entry is not stored: its refusal was recorded, or it is an empty element on a container that holds instances,
+    // which adds nothing. A path that cannot even be addressed is an error at once.
     expected<bool, resolve_fold_error>
     admits_path(const key_path &path, const std::set<std::string> &repeated, const keyspace_entry &entry, const layered_handle &layer)
     {
@@ -75,11 +77,12 @@ public:
             return unexpected(addressed.error());
         const std::string          text  = addressed.value().str();
         const canonical_path       at    = m_schema.canonical(text);
-        std::optional<std::string> fault = path_fault(m_schema, at, path.str());
+        const bool                 mark  = entry.value.is_empty_element() && names_container(m_schema, at);
+        std::optional<std::string> fault = mark ? std::nullopt : path_fault(m_schema, at, path.str());
         if(!fault)
             fault = m_ordinals.fault(at, path.str());
         if(!fault)
-            return true;
+            return !mark || !holds_instances(m_schema.elements(), at.declared);
         if(auto named = require_instances(addressed.value(), entry, layer); !named)
             return unexpected(named.error());
         m_refused.push_back(schema_violation{text, *std::move(fault)});

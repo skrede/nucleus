@@ -25,18 +25,20 @@ inline bool has_primary_key(std::span<const schema_element> declared,
                                { return el.identity && el.container().str() == container; });
 }
 
-// The innermost container at or above `container` that can occur more than once: declared repeated, or holding the
-// primary key. The empty path is the root holding the primary key; nullopt means nothing multiplies the container.
+// Whether a container can occur more than once: declared repeated, or holding the primary key.
+inline bool holds_instances(std::span<const schema_element> declared, const std::string &container)
+{
+    return has_primary_key(declared, container) || std::ranges::any_of(declared, [&](const schema_element &el)
+                                                                       { return el.repeated && el.declared_path().str() == container; });
+}
+
+// The innermost container at or above `container` that holds instances. The empty path is the root holding the
+// primary key; nullopt means nothing multiplies the container.
 inline std::optional<key_path> multiplying_scope(std::span<const schema_element> declared, const key_path &container)
 {
-    const auto multiplies = [&](const key_path &at)
-    {
-        return has_primary_key(declared, at.str()) || std::ranges::any_of(declared, [&](const schema_element &el)
-                                                                          { return el.repeated && el.declared_path() == at; });
-    };
     for(key_path at = container;; at = at.parent())
     {
-        if(multiplies(at))
+        if(holds_instances(declared, at.str()))
             return at;
         if(at.empty())
             return std::nullopt;

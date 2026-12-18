@@ -9,6 +9,7 @@
 #include "nucleus/resolve/resolve_types.h"
 #include "nucleus/resolve/repeated_sweep.h"
 #include "nucleus/resolve/strain_slicing.h"
+#include "nucleus/resolve/container_marks.h"
 #include "nucleus/resolve/keyspace_values.h"
 #include "nucleus/resolve/displaced_values.h"
 #include "nucleus/resolve/typed_conversion.h"
@@ -65,12 +66,12 @@ public:
             , m_layers(m_schema, m_buffers, m_dispositions)
             , m_sweep(m_building, m_provenance, m_schema, m_displaced)
             , m_cli_ordinal(m_schema)
+            , m_marks(m_schema)
             , m_conversion(m_building, m_provenance, m_schema, m_converters, m_typed)
             , m_merge(m_building, m_provenance, m_keyed)
             , m_references(m_building, m_tree_tokenizer, m_budget)
-            , m_gate(m_building, m_schema, m_keyed_satisfied,
-                     [this]
-                     { return group_snapshot(); })
+            , m_gate(m_building, m_schema, m_keyed_satisfied, [this](bool marked)
+                     { return group_snapshot(marked); })
             , m_divert(m_keyed, m_schema)
             , m_slicing(m_building, m_provenance, m_schema, m_sweep, m_keyed, m_dispositions, m_keyed_satisfied, m_displaced, m_cli_ordinal,
                         m_tree_tokenizer, m_budget)
@@ -131,6 +132,7 @@ public:
 
     expected<void, resolve_fold_error> resolve_references(const std::optional<std::string> &selection = std::nullopt)
     {
+        m_marks.withdraw(m_building, m_provenance);
         return m_entry.settle_keys(m_references.resolve(), selection);
     }
 
@@ -153,7 +155,7 @@ public:
 
 private:
     // config's snapshot constructor is private with this class as its only friend.
-    config group_snapshot() const { return {owned_values(m_building), m_provenance}; }
+    config group_snapshot(bool marked) const { return {m_marks.shown_in(owned_values(m_building), marked), m_provenance}; }
 
     const schema_registry         &m_schema;
     const tokenizer_registry      &m_tokenizer;
@@ -179,6 +181,7 @@ private:
     layer_fold             m_layers;
     repeated_sweep         m_sweep;
     cli_ordinal            m_cli_ordinal;
+    container_marks        m_marks;
     keyed_merge_state      m_keyed;
     typed_conversion       m_conversion;
     keyed_collection_merge m_merge;

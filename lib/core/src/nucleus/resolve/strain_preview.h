@@ -3,6 +3,7 @@
 
 #include "nucleus/resolve/cli_ordinal.h"
 #include "nucleus/resolve/repeated_sweep.h"
+#include "nucleus/resolve/container_marks.h"
 #include "nucleus/resolve/preview_content.h"
 #include "nucleus/resolve/strain_bucketing.h"
 #include "nucleus/resolve/keyed_merge_state.h"
@@ -80,6 +81,7 @@ public:
             return unexpected(resolve_error(resolve_errc::missing_field, relayed.error().message));
         // An override of an ordinal that this instance lacks is refused only for the selected one.
         static_cast<void>(m_overrides.apply(m_view.building, m_view.origins));
+        container_marks(m_schema).withdraw(m_view.building, m_view.origins);
         m_view.building.set(container.join(field), own);
         return resolved(instance{container, key, scope}, container.join(field));
     }
@@ -120,6 +122,7 @@ private:
         repeated_sweep    sweep(part.building, part.origins, m_schema, part.displaced);
         strain_extraction extraction(part.building, part.origins, m_schema, sweep, m_keyed, part.displaced);
         extraction.isolate(previewed.container, strain_buckets{{previewed.key, {}}}, previewed.key, previewed.scope);
+        container_marks(m_schema).withdraw(part.building, part.origins);
         if(const value *held = part.building.find(target))
         {
             m_view.building.set(target, *held);

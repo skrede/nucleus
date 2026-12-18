@@ -73,10 +73,12 @@ checks that content like a server.
 
 `at_most(n)` and a host validator (`validate_group`) run only on a container that is present.
 
-A container is present when the configuration holds a value in it. An XML element that holds
-no text and no field, such as `<tls/>`, stores nothing on a declared container, so the
-container is absent: a validator on it does not run, as a member of a group it is not
-active, and a minimum does not count it.
+A container is present when the configuration holds a value in it, or when a document holds
+it as an empty element, such as `<tls/>`. Such an element stores nothing, yet a validator on
+it runs, as a member of a group it is active, and a minimum counts it. A validator sees it as
+a node that holds the empty string. Only constraint groups see it: a document emitted from the
+result leaves it out. On a repeated container, or on the one that holds the primary key, an
+empty element adds nothing.
 
 ### Member activation — `when_value`
 

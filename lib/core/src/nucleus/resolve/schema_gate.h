@@ -28,7 +28,7 @@ namespace nucleus {
 // Produces the transient config the group pass walks. Injected rather than
 // built here: config's snapshot constructor is private and the resolution
 // context is its only friend, so the gate cannot mint one itself.
-using config_snapshot_fn = std::function<config()>;
+using config_snapshot_fn = std::function<config(bool marked)>;
 
 // The content gate: the step that makes the schema authoritative over VALUES at
 // resolve time. It BORROWS the folded keyspace, the schema it gates against, and the
@@ -86,8 +86,7 @@ private:
     {
         if(!has_groups)
             return {};
-        const config snapshot = m_snapshot_cb();
-        return group_enforcer::validate(m_schema, snapshot);
+        return group_enforcer::validate(m_schema, m_snapshot_cb(true), m_snapshot_cb(false));
     }
 };
 
