@@ -50,11 +50,8 @@ class cli_ordinal
     };
 
 public:
-    cli_ordinal(keyspace &building, provenance &prov,
-                const schema_registry &schema)
-            : m_building(building)
-            , m_provenance(prov)
-            , m_schema(schema)
+    explicit cli_ordinal(const schema_registry &schema)
+            : m_schema(schema)
     {
     }
 
@@ -91,23 +88,30 @@ public:
         return key_path{std::move(state.segments)};
     }
 
-    expected<void, resolve_fold_error> apply()
+    expected<void, resolve_fold_error> apply(keyspace &building, provenance &prov) const
     {
-        for(pending_cli_ordinal &override : m_deferred_cli_overrides)
+        for(const pending_cli_ordinal &override : m_deferred_cli_overrides)
         {
-            const std::set<std::size_t> existing = existing_ordinals(override);
+            const std::set<std::size_t> existing = existing_ordinals(building, override);
             if(!existing.contains(override.ordinal))
                 return unexpected(error{errc::schema_violation, nucleus::format("argv ordinal {} for '{}' is out of range: "
                                                                                 "{} instance(s) exist; out of range",
                                                                                 override.ordinal, override.container_prefix, existing.size())});
-            write_back(override);
+            write_back(building, prov, override);
         }
         return {};
     }
 
+    // The instances that apply() looks for and writes into.
+    std::vector<std::string> instances() const
+    {
+        std::vector<std::string> named;
+        for(const pending_cli_ordinal &override : m_deferred_cli_overrides)
+            named.push_back(nucleus::format("{}[{}]", override.container_prefix, override.ordinal));
+        return named;
+    }
+
 private:
-    keyspace                        &m_building;
-    provenance                      &m_provenance;
     const schema_registry           &m_schema;
     std::vector<pending_cli_ordinal> m_deferred_cli_overrides;
 
@@ -154,11 +158,11 @@ private:
         return static_cast<std::size_t>(*ordinal);
     }
 
-    std::set<std::size_t> existing_ordinals(const pending_cli_ordinal &override) const
+    static std::set<std::size_t> existing_ordinals(const keyspace &building, const pending_cli_ordinal &override)
     {
         const std::string     bracket_prefix = override.container_prefix + "[";
         std::set<std::size_t> ordinals;
-        for(const key_path &bp : m_building.paths())
+        for(const key_path &bp : building.paths())
         {
             const std::string bps = bp.str();
             if(!bps.starts_with(bracket_prefix))
@@ -174,13 +178,13 @@ private:
         return ordinals;
     }
 
-    void write_back(const pending_cli_ordinal &override)
+    static void write_back(keyspace &building, provenance &prov, const pending_cli_ordinal &override)
     {
-        const origin *prior = m_provenance.of(override.rebracketed.str());
+        const origin *prior = prov.of(override.rebracketed.str());
         if(prior == nullptr || prior->rank <= override.prov.rank)
         {
-            m_building.set(override.rebracketed, override.val);
-            m_provenance.record(override.rebracketed.str(), override.prov);
+            building.set(override.rebracketed, override.val);
+            prov.record(override.rebracketed.str(), override.prov);
         }
     }
 };

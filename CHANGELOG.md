@@ -274,8 +274,19 @@ additions. Entries describe behavior, not internals.
   `cluster/server/a/profile/name` and `cluster/server/b/profile/name`, fail the load with
   `errc::layering_violation`, selected or not. Under 0.4.2 only a field directly in the
   keyed container was compared, so this turns a previously clean load into a failure.
-  Tree references are compared as text, before they are resolved: two instances that both
-  hold `${rel:base}` are refused even when it resolves to different values.
+- **A `unique` value that holds a tree reference is now compared as it resolves.** Under
+  0.4.2 primary-keyed instances were compared by the text of the reference. Two servers
+  that both hold `user=${rel:host}` now load when their hosts differ, which turns a failure
+  into a clean load. One with `host=1` and `user=${rel:host}` beside one with `user=1` now
+  fails the load with `errc::layering_violation`, whichever is selected, which turns a
+  previously clean load into a failure. A reference reads what its own instance would load
+  if it were selected. Instances named by key and by ordinal now get one verdict, with two
+  exceptions. A reference that does not resolve in an instance that is not selected is left
+  out of the comparison, so it fails only the load that selects the instance; named by
+  ordinal it fails every load. A tree tokenizer of your own is called for the selected
+  instance alone and never for the comparison, so its token is compared as written: two
+  values that it resolves alike but that were written differently load by key and are
+  refused by ordinal.
 - **A `required` field is now checked on every instance named by ordinal.**
   `cluster/server[0]/port=1` beside `cluster/server[1]/host=h` fails the load with
   `errc::schema_violation` naming `cluster/server[1]/port`. Under 0.4.2 one instance that

@@ -64,7 +64,7 @@ public:
             , m_budget(default_expansion_budget)
             , m_layers(m_schema, m_buffers, m_dispositions)
             , m_sweep(m_building, m_provenance, m_schema, m_displaced)
-            , m_cli_ordinal(m_building, m_provenance, m_schema)
+            , m_cli_ordinal(m_schema)
             , m_conversion(m_building, m_provenance, m_schema, m_converters, m_typed)
             , m_merge(m_building, m_provenance, m_keyed)
             , m_references(m_building, m_tree_tokenizer, m_budget)
@@ -72,8 +72,8 @@ public:
                      [this]
                      { return group_snapshot(); })
             , m_divert(m_keyed, m_schema)
-            , m_slicing(m_building, m_provenance, m_schema, m_sweep, m_keyed,
-                        m_dispositions, m_keyed_satisfied, m_displaced)
+            , m_slicing(m_building, m_provenance, m_schema, m_sweep, m_keyed, m_dispositions, m_keyed_satisfied, m_displaced, m_cli_ordinal,
+                        m_tree_tokenizer, m_budget)
             , m_entry(m_layers, m_sweep, m_cli_ordinal, m_divert, m_building,
                       m_provenance, m_schema, m_tokenizer, m_tree_tokenizer, m_budget, m_displaced)
     {
@@ -127,7 +127,7 @@ public:
         return m_slicing.slice(selection, policy);
     }
 
-    expected<void, resolve_fold_error> apply_deferred_cli_overrides() { return m_cli_ordinal.apply(); }
+    expected<void, resolve_fold_error> apply_deferred_cli_overrides() { return m_cli_ordinal.apply(m_building, m_provenance); }
 
     expected<void, resolve_fold_error> resolve_references(const std::optional<std::string> &selection = std::nullopt)
     {

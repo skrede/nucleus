@@ -65,6 +65,30 @@ public:
         return resolve_chosen(container, std::move(strains), selection);
     }
 
+    // First-introduction ranks, so a later overwrite does not move the defining layer. The fold
+    // records provenance with every set, so an entry with no recorded rank is an invariant violation.
+    expected<std::size_t, resolve_fold_error>
+    defining_layer(const key_path &container, const strain_buckets &strains,
+                   const std::string &chosen) const
+    {
+        std::size_t lowest    = 0;
+        bool        found_any = false;
+        for(const key_path &keyed : strains.at(chosen))
+        {
+            const std::size_t *first = m_provenance.first_rank_of(keyed.str());
+            if(first != nullptr && (!found_any || *first < lowest))
+            {
+                lowest    = *first;
+                found_any = true;
+            }
+        }
+        if(found_any)
+            return lowest;
+        return unexpected(error{errc::layering_violation, nucleus::format("strain '{}' in container '{}' has no recorded "
+                                                                          "provenance: resolve cannot bound its defining layer",
+                                                                          chosen, container.str())});
+    }
+
 private:
     strain_bucketing       m_bucketing;
     const provenance      &m_provenance;
@@ -112,30 +136,6 @@ private:
                                                                              "exactly one",
                                                                              container.str(), strains.size(), strain_values(strains))});
         return strains.begin()->first;
-    }
-
-    // First-introduction ranks, so a later overwrite does not move the defining layer. The fold
-    // records provenance with every set, so an entry with no recorded rank is an invariant violation.
-    expected<std::size_t, resolve_fold_error>
-    defining_layer(const key_path &container, const strain_buckets &strains,
-                   const std::string &chosen) const
-    {
-        std::size_t lowest    = 0;
-        bool        found_any = false;
-        for(const key_path &keyed : strains.at(chosen))
-        {
-            const std::size_t *first = m_provenance.first_rank_of(keyed.str());
-            if(first != nullptr && (!found_any || *first < lowest))
-            {
-                lowest    = *first;
-                found_any = true;
-            }
-        }
-        if(found_any)
-            return lowest;
-        return unexpected(error{errc::layering_violation, nucleus::format("strain '{}' in container '{}' has no recorded "
-                                                                          "provenance: resolve cannot bound its defining layer",
-                                                                          chosen, container.str())});
     }
 };
 

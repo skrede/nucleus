@@ -467,7 +467,7 @@ expected<config_space, error> config_space_builder::build()
         std::string const category = std::string(key_path::base_name(el.container().leaf()));
         if(m_impl->tree_tokenizer.find(category) != nullptr)
             continue; // host shadow wins
-        m_impl->tree_tokenizer.add(make_pkey_tree_tokenizer(el), core);
+        m_impl->tree_tokenizer.add_engine_built(make_pkey_tree_tokenizer(el), core);
     }
 
     // Created before any sealed space exists, so no later move can be the one to allocate them.

@@ -57,6 +57,10 @@ public:
         m_swept.push_back(swept_unit{unit, sweeper.rank, sweeper.inheritance_layer.has_value()});
     }
 
+    void keep(const displaced_value &value) { m_displaced.push_back(value); }
+
+    void keep(const swept_unit &unit) { m_swept.push_back(unit); }
+
     const std::vector<displaced_value> &all() const { return m_displaced; }
 
     const std::vector<swept_unit> &sweeps() const { return m_swept; }

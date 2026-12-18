@@ -353,12 +353,18 @@ A unique value is compared between the instances of the innermost container, at 
 the field, that is repeated or holds the primary key; plain containers in between do not
 matter. The instances of a repeated container compete only within one instance of the
 repeated or keyed container around them: two nodes may each have a route on port 8080, two
-routes of one node may not. Keyed instances are compared before one is selected, so a value
-shared with an unselected instance refuses the load too. At that point a tree reference is
-still text: two keyed instances that both hold `${rel:base}` are refused even if it resolves
-to different values, and one that holds it beside the value it resolves to is not. When no
-such container exists the value can never be compared, and `build()` refuses the schema
-with `errc::rejected_registration` and leaves the builder usable.
+routes of one node may not. Every keyed instance is compared, so a value shared with an
+unselected instance refuses the load too. When no such container exists the value can never
+be compared, and `build()` refuses the schema with `errc::rejected_registration` and leaves
+the builder usable.
+
+A value that holds a tree reference is compared as it resolves. In a keyed instance the
+reference reads what that instance would load if it were selected: two servers that both
+hold `${rel:host}` load when their hosts differ, and one that holds it beside the value it
+resolves to is refused. Only the selected instance has to resolve: a value of another one
+that does not is left out of the comparison. A tree tokenizer that you install is not called
+for the others either. Its token stays text, so two values that were written alike and
+differ in nothing else count as equal, and any other pair does not.
 
 The primary key carries a value, so nothing can be declared beneath it, and an element
 that already has a child cannot become the primary key. Either registration returns
@@ -400,10 +406,11 @@ ordinal, and a selection is refused with `errc::invalid_selection`. On the comma
 bracket is written out, `--cluster-server[0]-port`, because `--cluster-server-0-port` reads
 `0` as a key; a source that refuses unknown flags takes neither.
 
-Constraints judge an instance named by ordinal as they judge one named by key. The one
-exception is a `unique` field that holds a tree reference: instances named by ordinal are
-compared after it is resolved. Two that both hold `${rel:host}` load when their hosts
-differ, and one that holds it beside the value it resolves to is refused.
+Constraints judge an instance named by ordinal as they judge one named by key, with two
+exceptions for a `unique` value that holds a tree reference. Since nothing is selected, every
+reference has to resolve, so one that does not fails the load. And a tree tokenizer that you
+install is called for every instance, so two values that it resolves alike are refused even
+when they were written differently.
 
 An instance named by ordinal does not inherit content that names no instance, such as
 `cluster/server/host`. That content stays in the result as it is written, and it loads only

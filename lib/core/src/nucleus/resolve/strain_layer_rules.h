@@ -3,85 +3,95 @@
 
 #include "nucleus/resolve/resolve_types.h"
 #include "nucleus/resolve/strain_bucketing.h"
-#include "nucleus/resolve/strain_unique_fields.h"
+#include "nucleus/resolve/strain_scope_bounds.h"
 
 #include "nucleus/error.h"
 #include "nucleus/format.h"
 #include "nucleus/expected.h"
+#include "nucleus/strain_scope.h"
 
 #include "nucleus/keyspace/key_path.h"
-#include "nucleus/keyspace/keyspace.h"
 #include "nucleus/keyspace/provenance.h"
-
-#include "nucleus/schema/schema_registry.h"
 
 #include "nucleus/config_source/inherit_declaration.h"
 
+#include <map>
 #include <set>
 #include <limits>
 #include <string>
 #include <vector>
 #include <cstddef>
 #include <utility>
+#include <string_view>
 #include <initializer_list>
 
 namespace nucleus {
+
+struct sliced_container
+{
+    const key_path                              &container;
+    std::string_view                             identity_path;
+    const strain_buckets                        &strains;
+    strain_scope_policy                          policy;
+    std::map<std::size_t, std::set<std::string>> introduced;
+};
 
 class strain_layer_rules
 {
     using disposition_index = std::set<std::pair<std::string, std::string>>;
 
 public:
-    struct strain_bounds
-    {
-        std::size_t           competitor_layer;
-        std::set<std::size_t> wide_ranks;
-    };
-
-    strain_layer_rules(const keyspace &building, const provenance &prov,
-                       const schema_registry                 &schema,
-                       const std::vector<ranked_disposition> &dispositions)
-            : m_unique(building, schema)
-            , m_provenance(prov)
+    strain_layer_rules(const provenance &prov, const std::vector<ranked_disposition> &dispositions)
+            : m_provenance(prov)
             , m_dispositions(dispositions)
     {
     }
 
-    expected<strain_bounds, resolve_fold_error>
-    enforce(const key_path &container, const strain_buckets &strains,
-            const std::string &chosen, std::size_t defining_layer) const
+    sliced_container sliced(const key_path &container, std::string_view identity_path, const strain_buckets &strains,
+                            strain_scope_policy policy) const
     {
-        const std::size_t       bound = competitor_layer(strains, chosen, defining_layer);
+        sliced_container sliced{container, identity_path, strains, policy, {}};
+        for(const auto &[key_value, paths] : strains)
+            for(const key_path &keyed : paths)
+                if(const std::size_t *first = m_provenance.first_rank_of(keyed.str()))
+                    sliced.introduced[*first].insert(key_value);
+        return sliced;
+    }
+
+    strain_scope_bounds scope_of(const sliced_container &sliced, const std::string &chosen, std::size_t defining_layer) const
+    {
+        return {sliced.identity_path, sliced.policy, defining_layer, competitor_layer(sliced, chosen, defining_layer),
+                wide_ranks(sliced.container, chosen)};
+    }
+
+    // A flat source carries no inheritance layer and forms one flat layer by design, so it is never
+    // a re-open error.
+    expected<void, resolve_fold_error>
+    check_reopen(const key_path &container, const strain_buckets &strains) const
+    {
         const disposition_index disposed = index_dispositions();
-        if(auto reopened = check_reopen(container, strains, disposed); !reopened)
-            return unexpected(reopened.error());
-        if(auto unique = m_unique.check(container, strains); !unique)
-            return unexpected(unique.error());
-        return strain_bounds{bound, wide_ranks(container, chosen)};
+        for(const auto &[key_value, paths] : strains)
+        {
+            const std::set<std::size_t> layers = inheritance_layers(paths);
+            if(layers.empty())
+                continue;
+            auto checked = check_strain(container, key_value, layers.size() > 1, disposed);
+            if(!checked)
+                return unexpected(checked.error());
+        }
+        return {};
     }
 
 private:
-    strain_unique_fields                   m_unique;
     const provenance                      &m_provenance;
     const std::vector<ranked_disposition> &m_dispositions;
 
-    std::size_t competitor_layer(const strain_buckets &strains,
-                                 const std::string &chosen,
-                                 std::size_t defining_layer) const
+    static std::size_t competitor_layer(const sliced_container &sliced, const std::string &chosen, std::size_t defining_layer)
     {
-        std::size_t nearest = std::numeric_limits<std::size_t>::max();
-        for(const auto &[key_value, paths] : strains)
-        {
-            if(key_value == chosen)
-                continue;
-            for(const key_path &keyed : paths)
-            {
-                const std::size_t *first = m_provenance.first_rank_of(keyed.str());
-                if(first != nullptr && *first > defining_layer && *first < nearest)
-                    nearest = *first;
-            }
-        }
-        return nearest;
+        for(auto rank = sliced.introduced.upper_bound(defining_layer); rank != sliced.introduced.end(); ++rank)
+            if(rank->second.size() > 1 || !rank->second.contains(chosen))
+                return rank->first;
+        return std::numeric_limits<std::size_t>::max();
     }
 
     disposition_index index_dispositions() const
@@ -99,24 +109,6 @@ private:
             if(d.strength == extend_strength::wide && d.key_value == chosen && d.container_path == container.str())
                 ranks.insert(rank);
         return ranks;
-    }
-
-    // A flat source carries no inheritance layer and forms one flat layer by design, so it is never
-    // a re-open error.
-    expected<void, resolve_fold_error>
-    check_reopen(const key_path &container, const strain_buckets &strains,
-                 const disposition_index &disposed) const
-    {
-        for(const auto &[key_value, paths] : strains)
-        {
-            const std::set<std::size_t> layers = inheritance_layers(paths);
-            if(layers.empty())
-                continue;
-            auto checked = check_strain(container, key_value, layers.size() > 1, disposed);
-            if(!checked)
-                return unexpected(checked.error());
-        }
-        return {};
     }
 
     // A path counts at its first and its last chain writer, neither of which a
@@ -139,18 +131,16 @@ private:
     {
         const bool has_disposition = disposed.contains({container.str(), key_value});
         if(cross_layer && !has_disposition)
-            return unexpected(error{errc::layering_violation, nucleus::format(
-                "primary-key value '{}' in container '{}' is introduced "
-                "at multiple layers without an extend disposition: "
-                "re-opening a named instance in a derived file requires "
-                "an explicit extend attribute",
-                key_value, container.str())});
+            return unexpected(error{errc::layering_violation, nucleus::format("primary-key value '{}' in container '{}' is introduced "
+                                                                              "at multiple layers without an extend disposition: "
+                                                                              "re-opening a named instance in a derived file requires "
+                                                                              "an explicit extend attribute",
+                                                                              key_value, container.str())});
         if(has_disposition && !cross_layer)
-            return unexpected(error{errc::layering_violation, nucleus::format(
-                "extend disposition for '{}' in container '{}' has no "
-                "base: no layer below the extending layer provides "
-                "entries for this instance",
-                key_value, container.str())});
+            return unexpected(error{errc::layering_violation, nucleus::format("extend disposition for '{}' in container '{}' has no "
+                                                                              "base: no layer below the extending layer provides "
+                                                                              "entries for this instance",
+                                                                              key_value, container.str())});
         return {};
     }
 };

@@ -43,8 +43,11 @@ public:
     {
     }
 
+    // The schema is sealed for the whole load, so its lookups are made once however many strains are relayed.
     const std::set<std::string> &begin_relay()
     {
+        if(m_relay_open)
+            return m_repeated_containers;
         m_repeated_declared   = repeated_declared_paths(m_schema);
         m_repeated_containers = m_schema.repeated_container_paths();
         m_relay_open          = true;

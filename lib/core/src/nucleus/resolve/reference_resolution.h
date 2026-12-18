@@ -17,10 +17,13 @@
 #include "nucleus/tokenizer/tree_resolver_scope.h"
 #include "nucleus/tokenizer/tree_tokenizer_registry.h"
 
+#include <limits>
 #include <string>
 #include <vector>
+#include <cstddef>
 #include <utility>
 #include <optional>
+#include <functional>
 #include <string_view>
 #include <unordered_map>
 
@@ -33,13 +36,13 @@ namespace nucleus {
 class reference_resolution
 {
 public:
-    reference_resolution(keyspace &building,
-                         const tree_tokenizer_registry &tree_tokenizer,
-                         substitution_budget &budget)
-        : m_building(building)
-        , m_tree_tokenizer(tree_tokenizer)
-        , m_budget(budget)
-        , m_dispatch_guard(default_expansion_depth_cap)
+    reference_resolution(keyspace &building, const tree_tokenizer_registry &tree_tokenizer, substitution_budget &budget)
+            : m_building(building)
+            , m_tree_tokenizer(tree_tokenizer)
+            , m_budget(budget)
+            , m_dispatch_guard(default_expansion_depth_cap)
+            , m_copies_left(std::numeric_limits<std::size_t>::max())
+            , m_reaching_cb([](const key_path &) {})
     {
     }
 
@@ -54,7 +57,7 @@ public:
         if(auto scanned = scan_structural_keys(); !scanned)
             return scanned;
 
-        expansion_guard leaf_guard(default_reference_depth_cap);
+        expansion_guard                              leaf_guard(default_reference_depth_cap);
         std::unordered_map<std::string, std::string> resolved_cache;
 
         // Snapshot the paths: resolving writes back through m_building.set().
@@ -63,6 +66,18 @@ public:
             if(auto one = resolve_leaf(kp, leaf_guard, resolved_cache); !one)
                 return one;
         return {};
+    }
+
+    // Resolves only `leaf` and what it reads, each path shown to `reaching` first, until references have copied more than `copied_bytes`.
+    token_result resolved(const key_path &leaf, std::size_t copied_bytes, std::function<void(const key_path &)> reaching)
+    {
+        m_copies_left = copied_bytes;
+        m_reaching_cb = std::move(reaching);
+        expansion_guard                              leaf_guard(default_reference_depth_cap);
+        std::unordered_map<std::string, std::string> resolved_cache;
+        if(auto one = resolve_one_leaf(leaf, leaf_guard, resolved_cache); !one)
+            return unexpected(std::move(one).error());
+        return resolved_cache.at(leaf.str());
     }
 
 private:
@@ -74,7 +89,9 @@ private:
     // reset it and the reachable nesting is the cap rather than its product with
     // the cross-leaf cap. It stays separate from the cross-leaf chain, so a token
     // label and a key path never appear in one cycle report.
-    expansion_guard                m_dispatch_guard;
+    expansion_guard                       m_dispatch_guard;
+    std::size_t                           m_copies_left;
+    std::function<void(const key_path &)> m_reaching_cb;
 
     // The tree shape is frozen by slice(), so a reference may only appear in a
     // value; one in a key segment would make the tree untraversable.
@@ -84,8 +101,8 @@ private:
             for(const std::string &seg : kp.segments())
                 if(seg.find("${") != std::string::npos)
                     return unexpected(error{errc::unresolved_token,
-                        nucleus::format("reference in structural key position: '{}'",
-                                       kp.str())});
+                                            nucleus::format("reference in structural key position: '{}'",
+                                                            kp.str())});
         return {};
     }
 
@@ -102,8 +119,8 @@ private:
         if(one)
             return {};
         return unexpected(error{errc::unresolved_token,
-            nucleus::format("reference resolution failed for '{}': {}",
-                           kp.str(), one.error().message)});
+                                nucleus::format("reference resolution failed for '{}': {}",
+                                                kp.str(), one.error().message)});
     }
 
     // Recursive single-leaf resolver: resolves `kp`'s value by first ensuring
@@ -114,9 +131,8 @@ private:
     resolve_one_leaf(const key_path &kp, expansion_guard &leaf_guard,
                      std::unordered_map<std::string, std::string> &resolved_cache)
     {
-        const std::string path_str = kp.str();
-        const std::optional<std::string_view> text =
-            pending_text(kp, path_str, resolved_cache);
+        const std::string                     path_str = kp.str();
+        const std::optional<std::string_view> text     = pending_text(kp, path_str, resolved_cache);
         if(!text.has_value())
             return {};
         // Enter the cross-leaf guard -- it detects A -> B -> A cycles, and must
@@ -149,21 +165,32 @@ private:
 
     expected<void, resolve_error>
     expand_leaf(const key_path &kp, std::string_view text,
-                expansion_guard &leaf_guard,
+                expansion_guard                              &leaf_guard,
                 std::unordered_map<std::string, std::string> &resolved_cache)
     {
-        ensure_resolved_fn ensure = [&](const key_path &target)
-            -> expected<void, resolve_error>
+        ensure_resolved_fn ensure = [&](const key_path &target) -> expected<void, resolve_error>
         {
-            return resolve_one_leaf(target, leaf_guard, resolved_cache);
+            m_reaching_cb(target);
+            auto one = resolve_one_leaf(target, leaf_guard, resolved_cache);
+            return one ? charge_copy(target) : one;
         };
         tree_resolver_scope scope(m_building, kp, m_budget, m_dispatch_guard,
                                   std::move(ensure), &m_tree_tokenizer);
-        auto resolved = scope.resolve_value(text);
+        auto                resolved = scope.resolve_value(text);
         if(!resolved)
             return unexpected(std::move(resolved).error());
         resolved_cache[kp.str()] = resolved.value();
         m_building.set(kp, value::owned(std::move(resolved).value()));
+        return {};
+    }
+
+    expected<void, resolve_error> charge_copy(const key_path &target)
+    {
+        const value      *held   = m_building.find(target);
+        const std::size_t copied = held == nullptr ? 0 : held->text().size();
+        if(copied > m_copies_left)
+            return unexpected(resolve_error(resolve_errc::budget_exceeded, "references copy too much text"));
+        m_copies_left -= copied;
         return {};
     }
 };

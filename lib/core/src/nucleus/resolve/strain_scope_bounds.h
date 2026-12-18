@@ -11,11 +11,11 @@ namespace nucleus {
 
 struct strain_scope_bounds
 {
-    std::string_view             identity_path;
-    strain_scope_policy          policy;
-    std::size_t                  defining_layer;
-    std::size_t                  competing_layer;
-    const std::set<std::size_t> &wide_ranks;
+    std::string_view      identity_path;
+    strain_scope_policy   policy;
+    std::size_t           defining_layer;
+    std::size_t           competing_layer;
+    std::set<std::size_t> wide_ranks;
 };
 
 // Tested per supplying rank rather than once per strain, because a wide re-open admits only the
