@@ -121,7 +121,7 @@ TEST_CASE("an empty container element is present for a validator and for a choic
     const auto   valve = [&calls](config_space_builder &builder)
     {
         REQUIRE(builder.register_constraint_group(validate_group("tls", anchor::keyspace("cluster/server/auth/tls"), [&calls](const config_node &tls) -> expected<void, std::string>
-                                                                 { ++calls; return tls.exists() ? expected<void, std::string>{} : unexpected(std::string("absent")); })));
+                                                                 { ++calls; return tls.exists() ? expected<void, std::string>{} : nucleus::unexpected(std::string("absent")); })));
     };
     CHECK(loaded(servers(valve), in_server("<auth><tls/></auth>")) == "loaded");
     CHECK(calls == 1);

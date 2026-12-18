@@ -9,7 +9,9 @@ nucleus_add_test(registration_order_test LINK nucleus::runtime)
 nucleus_add_test(unique_nesting_test LINK nucleus::runtime)
 nucleus_add_test(strain_unique_test LINK nucleus::runtime)
 nucleus_add_test(unique_reference_test LINK nucleus::runtime)
-nucleus_add_test(unique_reference_cost_test LINK nucleus::runtime)
+nucleus_add_test(unique_reference_cost_test
+    SOURCES unique_reference_cost_test.cpp ../known_failing/strain/counted_allocation.cpp ../known_failing/replaced_allocation.cpp
+    LINK nucleus::runtime)
 nucleus_add_test(empty_element_cost_test
     SOURCES empty_element_cost_test.cpp ../known_failing/strain/counted_allocation.cpp ../known_failing/replaced_allocation.cpp
     LINK nucleus::runtime)

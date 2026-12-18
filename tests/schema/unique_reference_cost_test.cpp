@@ -1,5 +1,7 @@
 #include "known_failing/load_test_support.h"
 
+#include "known_failing/strain/counted_allocation.h"
+
 #include "nucleus/config_space.h"
 
 #include "nucleus/schema/anchor.h"
@@ -7,39 +9,11 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <new>
-#include <atomic>
 #include <string>
 #include <vector>
 #include <cstddef>
 #include <cstdint>
-#include <cstdlib>
 #include <utility>
-
-namespace {
-
-std::atomic<std::uint64_t> allocations{0};
-
-}
-
-// Counting every allocation measures the work of a load without timing it.
-void *operator new(std::size_t size)
-{
-    ++allocations;
-    if(void *block = std::malloc(size == 0 ? 1 : size))
-        return block;
-    throw std::bad_alloc();
-}
-
-void operator delete(void *block) noexcept
-{
-    std::free(block);
-}
-
-void operator delete(void *block, std::size_t) noexcept
-{
-    std::free(block);
-}
 
 using namespace nucleus;
 using namespace nucleus::known_failing;
@@ -78,9 +52,9 @@ std::uint64_t allocations_of_load(std::int32_t servers, std::int32_t items)
 {
     load_input          input  = input_of(servers, items);
     const config_space  space  = sealed_space(input.elements);
-    const std::uint64_t before = allocations;
+    const std::uint64_t before = known_failing::allocation_calls();
     const load_result   loaded = load_values(space, std::move(input.entries), {.selection = "s0"});
-    const std::uint64_t spent  = allocations - before;
+    const std::uint64_t spent  = known_failing::allocation_calls() - before;
     INFO(outcome(loaded).substr(0, 80));
     REQUIRE(loaded);
     CHECK(loaded->get("cluster/server/user") == "0");

@@ -106,6 +106,7 @@ public:
     std::vector<std::string> instances() const
     {
         std::vector<std::string> named;
+        named.reserve(m_deferred_cli_overrides.size());
         for(const pending_cli_ordinal &override : m_deferred_cli_overrides)
             named.push_back(nucleus::format("{}[{}]", override.container_prefix, override.ordinal));
         return named;
