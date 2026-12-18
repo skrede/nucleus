@@ -249,6 +249,15 @@ additions. Entries describe behavior, not internals.
   its key. Under 0.4.2 such a schema was accepted and its documents loaded. This turns a
   previously accepted registration into a failure. Declare the child beside the key,
   `cluster/server/label` instead of `cluster/server/name/label`.
+- **A unique element can no longer have a child.** Registering an element or a path beneath a
+  `unique` element, with `register_element` or `register_schema`, and registering a `unique`
+  element over a path that already has something beneath it now return
+  `errc::rejected_registration`. A container carries no value, so `unique` on it could never
+  compare one. Under 0.4.2 such a schema was accepted: two instances that each wrote the
+  element empty refused the load with `errc::layering_violation` for a duplicate empty
+  value, and two that wrote different values beneath it loaded. This turns a previously
+  accepted registration into a failure. Put `unique` on the field beneath that
+  carries the value, `cluster/server/auth/user` instead of `cluster/server/auth`.
 - **A constraint group whose bound exceeds its member count is now refused.**
   `register_constraint_group` returns `errc::rejected_registration` when `exactly(n)`
   or `at_least(n)` asks for more members than the group declares; for a `choice` each

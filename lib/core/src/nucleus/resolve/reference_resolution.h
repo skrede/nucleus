@@ -46,12 +46,8 @@ public:
     {
     }
 
-    // Resolves all ${abs:} and ${rel:} tokens in the sliced keyspace, writing the
-    // resolved strings back to the same paths. Enforces:
-    //   - Value-only invariant: a key segment containing "${" is a loud error.
-    //   - Cross-leaf cycle detection via expansion_guard.
-    //   - Substitution-count budget: budget_exceeded stops billion-laughs.
-    //   - ?? chaining: missing_field falls through; all other errors propagate.
+    // Resolves every ${abs:} and ${rel:} token in the sliced keyspace in place. A token in a key segment is an error, a cross-leaf cycle
+    // and the substitution budget stop the expansion, and ?? falls through on missing_field alone.
     expected<void, resolve_fold_error> resolve()
     {
         if(auto scanned = scan_structural_keys(); !scanned)
@@ -77,7 +73,10 @@ public:
         std::unordered_map<std::string, std::string> resolved_cache;
         if(auto one = resolve_one_leaf(leaf, leaf_guard, resolved_cache); !one)
             return unexpected(std::move(one).error());
-        return resolved_cache.at(leaf.str());
+        const auto at = resolved_cache.find(leaf.str());
+        if(at == resolved_cache.end())
+            return unexpected(resolve_error(resolve_errc::missing_field, nucleus::format("no value at '{}'", leaf.str())));
+        return at->second;
     }
 
 private:

@@ -59,7 +59,7 @@ public:
     {
         bool opened = false;
         for(const schema_element &el : m_schema.elements())
-            if(el.unique && !el.identity && multiplying_scope(m_schema.elements(), el.container()) == sliced.container)
+            if(compared_in(el, sliced.container))
                 if(auto compared = check_field(sliced, el.declared_path(), opened); !compared)
                     return compared;
         return {};
@@ -75,6 +75,14 @@ private:
     static bool holds_token(std::string_view text) { return text.find("${") != std::string_view::npos; }
 
     static bool refers(const stated_value &each) { return holds_token(each.written); }
+
+    // A container carries no value to compare.
+    bool compared_in(const schema_element &el, const key_path &container) const
+    {
+        if(!el.unique || el.identity || multiplying_scope(m_schema.elements(), el.container()) != container)
+            return false;
+        return !m_schema.is_container(el.declared_path().str());
+    }
 
     // Content that names no instance at the field may replace an instance's own value, literal or not, so only then is a set of
     // literals previewed.

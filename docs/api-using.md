@@ -378,6 +378,11 @@ The primary key carries a value, so nothing can be declared beneath it, and an e
 that already has a child cannot become the primary key. Either registration returns
 `errc::rejected_registration`.
 
+A `unique` element carries a value as well, since a container has none to compare. Nothing
+can be declared beneath it, and an element that already has a child cannot become unique;
+either registration returns `errc::rejected_registration`. Put `unique` on the field beneath
+that carries the value, `cluster/server/auth/user` instead of `cluster/server/auth`.
+
 A primary-key value names one path segment. A value that holds a `/`, equals a
 declared child of its container (`port` in `cluster/server`) or is shaped like an
 ordinal (`x[0]`) refuses the load with `errc::schema_violation`, from every source. A
