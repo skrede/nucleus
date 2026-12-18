@@ -312,6 +312,17 @@ additions. Entries describe behavior, not internals.
   replacing value that holds a reference resolves in each instance. Content in an earlier
   source, or content that the scope policy keeps out, replaces nothing and changes no
   verdict. An instance that states no value of its own is still not compared.
+- **A `unique` value that the scope policy keeps out of its instance is no longer
+  compared.** Under 0.4.2 a primary-keyed instance was compared by the highest value
+  written for it, even one that the scope policy keeps out. Under the default policy a
+  keyed value written above the layer that introduced its instance is kept out, so
+  `cluster/server/a/user=1` and `cluster/server/b/user=1`, followed by a later source's
+  `cluster/server/b/user=2`, now fail the load with `errc::layering_violation`, since both
+  servers load `1`, which turns a previously clean load into a failure. `a/user=1` and
+  `b/user=2`, followed by `b/user=1`, now load, which turns a failure into a clean load.
+  The value that the scope admits in its place is compared, literal or reference. An
+  instance whose own values the scope all keeps out is not compared, even where it inherits
+  one.
 - **A `required` field is now checked on every instance named by ordinal.**
   `cluster/server[0]/port=1` beside `cluster/server[1]/host=h` fails the load with
   `errc::schema_violation` naming `cluster/server[1]/port`. Under 0.4.2 one instance that

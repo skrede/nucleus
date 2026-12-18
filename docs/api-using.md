@@ -371,8 +371,13 @@ instance replaces an instance's own value, the replacing value is compared in it
 resolved in that instance, whether either value is a literal or a reference. Beneath
 `cluster/server/user=2`, `cluster/server/a/user=1` and `cluster/server/b/user=2` refuse the
 load, since both servers load `2`. Content in an earlier source, or content that the scope
-policy keeps out, replaces nothing. An instance that states no value of its own is not
-compared, even where it inherits one.
+policy keeps out, replaces nothing. A value of the instance's own that the scope policy
+keeps out is not compared either; the value that the scope admits in its place is. Under the
+default policy, `cluster/server/a/user=1` and `cluster/server/b/user=1` followed by a later
+source's `cluster/server/b/user=2` refuse the load: the later value is written above the
+layer that introduced `b`, so both servers load `1`. An instance that states no value of its
+own, or whose own values the scope all keeps out, is not compared, even where it inherits
+one.
 
 The primary key carries a value, so nothing can be declared beneath it, and an element
 that already has a child cannot become the primary key. Either registration returns

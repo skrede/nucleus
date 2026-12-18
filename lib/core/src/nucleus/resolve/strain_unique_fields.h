@@ -31,8 +31,8 @@
 
 namespace nucleus {
 
-// Runs before pruning, so every strain is still visible. A value that holds a reference, or that content naming no instance replaces,
-// is compared as it would load.
+// Runs before pruning, so every strain is still visible. A value that holds a reference, that content naming no instance replaces, or
+// that the scope keeps out of its instance is compared as it would load.
 class strain_unique_fields
 {
     struct stated_value
@@ -40,7 +40,8 @@ class strain_unique_fields
         std::string                key;
         std::string                written;
         std::optional<std::string> text;
-        bool                       replaced;
+        bool                       above_defining;
+        bool                       changed;
     };
 
 public:
@@ -84,23 +85,23 @@ private:
         return !m_schema.is_container(el.declared_path().str());
     }
 
-    // Content that names no instance at the field may replace an instance's own value, literal or not, so only then is a set of
-    // literals previewed.
+    // Content that names no instance at the field may replace an instance's own value, and the scope may keep out an own value
+    // written above the instance's defining layer, literal or not, so only then is a set of literals previewed.
     expected<void, resolve_fold_error> check_field(const sliced_container &sliced, const key_path &declared, bool &opened)
     {
-        const key_path            field       = declared.relative_to(sliced.container);
-        std::vector<stated_value> stated      = stated_values(sliced, field);
-        const bool                replaceable = m_building.contains(declared);
-        const bool                literals    = std::ranges::none_of(stated, refers);
-        if(!replaceable)
+        const key_path            field      = declared.relative_to(sliced.container);
+        std::vector<stated_value> stated     = stated_values(sliced, field);
+        const bool                changeable = m_building.contains(declared) || std::ranges::any_of(stated, &stated_value::above_defining);
+        const bool                literals   = std::ranges::none_of(stated, refers);
+        if(!changeable)
             if(auto written = check_shared(sliced.container, field, stated, false); !written)
                 return written;
-        if(stated.size() < 2 || (literals && !replaceable))
+        if(stated.size() < 2 || (literals && !changeable))
             return {};
         if(!std::exchange(opened, true))
             m_preview.open();
         resolve(stated, sliced, field, literals);
-        if(replaceable)
+        if(changeable)
             if(auto written = check_shared(sliced.container, field, stated, false); !written)
                 return written;
         return check_shared(sliced.container, field, stated, true);
@@ -110,13 +111,16 @@ private:
     {
         std::vector<stated_value> stated;
         for(const auto &[key, _] : sliced.strains)
-            if(const value *v = m_building.find(sliced.container.child(key).join(field)))
-                stated.push_back({key, std::string(v->text()), std::string(v->text()), false});
+        {
+            const key_path own = sliced.container.child(key).join(field);
+            if(const value *v = m_building.find(own))
+                stated.push_back({key, std::string(v->text()), std::string(v->text()), m_layer_rules.above_defining_layer(sliced, key, own.str()), false});
+        }
         return stated;
     }
 
-    // An instance without a value there once selected is left out, except that a set of literals keeps as written each one that
-    // nothing replaced.
+    // An instance without a value there once selected is left out, except that a set of literals keeps as written each one whose
+    // folded own value is what loads.
     void resolve(std::vector<stated_value> &stated, const sliced_container &sliced, const key_path &field, bool literals)
     {
         for(stated_value &each : stated)
@@ -128,21 +132,21 @@ private:
                     each.text.reset();
                 continue;
             }
-            loading_value loading = m_preview.value_of(sliced, each.key, field, m_layer_rules.scope_of(sliced, each.key, defining.value()));
-            each.replaced         = loading.replaced;
-            if(literals && !loading.replaced)
+            loading_value loading = m_preview.value_of(sliced, each.key, field, each.written, m_layer_rules.scope_of(sliced, each.key, defining.value()));
+            each.changed          = loading.changed;
+            if(literals && !loading.changed)
                 continue;
-            if(loading.replaced)
+            if(loading.changed)
                 each.written = std::move(loading.written);
             each.text = loading.text ? std::optional<std::string>(std::move(loading.text).value()) : std::nullopt;
         }
     }
 
-    // Before anything resolves, two values that nothing replaced are compared as written.
+    // Before anything resolves, two values that nothing changed are compared as written.
     static const std::string *compared_text(const stated_value &each, bool resolved)
     {
         if(!resolved)
-            return each.replaced ? nullptr : &each.written;
+            return each.changed ? nullptr : &each.written;
         return each.text ? &each.text.value() : nullptr;
     }
 
@@ -158,7 +162,7 @@ private:
                 continue;
             auto &[keys, referred] = shared[{*text, holds_token(*text) ? each.written : std::string{}}];
             keys.push_back(each.key);
-            referred = referred || each.replaced || refers(each);
+            referred = referred || each.changed || refers(each);
         }
         for(const auto &[text, holders] : shared)
             if(holders.first.size() > 1 && holders.second == resolved)

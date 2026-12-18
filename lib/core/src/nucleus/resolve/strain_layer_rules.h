@@ -64,6 +64,18 @@ public:
                 wide_ranks(sliced.container, chosen)};
     }
 
+    // Every policy admits a rank at or below the instance's defining layer, so only an own value written above it can be kept out.
+    bool above_defining_layer(const sliced_container &sliced, const std::string &key, const std::string &own) const
+    {
+        const origin *written = m_provenance.of(own);
+        if(written == nullptr)
+            return false;
+        for(const auto &[rank, keys] : sliced.introduced)
+            if(keys.contains(key))
+                return written->rank > rank;
+        return false;
+    }
+
     // A flat source carries no inheritance layer and forms one flat layer by design, so it is never
     // a re-open error.
     expected<void, resolve_fold_error>

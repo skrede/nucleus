@@ -61,6 +61,33 @@ std::uint64_t allocations_of_load(std::int32_t servers, std::int32_t items)
     return spent;
 }
 
+constexpr std::int32_t literal_servers = 40;
+constexpr std::int32_t other_entries   = 3000;
+
+// Each other path is too long for a string's inline buffer under libstdc++, libc++ and MSVC alike. Every load states one user at
+// least, so that the validation of a unique field, which reads every path, is paid by both.
+std::uint64_t allocations_of_literals(std::int32_t stated)
+{
+    load_input input{{element("cluster", anchor::root()), element("server", anchor::keyspace("cluster")), primary_key_element("name", below_server),
+                      element("host", below_server), unique_element("user", below_server)},
+                     {}};
+    for(std::int32_t item = 0; item < other_entries; ++item)
+    {
+        const std::string name = "setting_with_a_long_name_" + std::to_string(item);
+        input.elements.push_back(element(name, anchor::keyspace("cluster")));
+        input.entries.emplace_back("cluster/" + name, "x");
+    }
+    for(std::int32_t server = 0; server < literal_servers; ++server)
+        input.entries.emplace_back("cluster/server/s" + std::to_string(server) + (server < stated ? "/user" : "/host"), "u" + std::to_string(server));
+    const config_space  space  = sealed_space(input.elements);
+    const std::uint64_t before = known_failing::allocation_calls();
+    const load_result   loaded = load_values(space, std::move(input.entries), {.selection = "s0"});
+    const std::uint64_t spent  = known_failing::allocation_calls() - before;
+    REQUIRE(loaded);
+    CHECK(loaded->get("cluster/server/user") == "u0");
+    return spent;
+}
+
 }
 
 TEST_CASE("comparing the references of keyed instances costs work in proportion to the instances and the content", "[schema][unique]")
@@ -71,4 +98,13 @@ TEST_CASE("comparing the references of keyed instances costs work in proportion 
     // Linear work doubles. Work that each instance spends on all the content, or on the whole schema, tends to fourfold and is
     // already past two and a half at these sizes.
     CHECK(2 * twice < 5 * single);
+}
+
+TEST_CASE("comparing literals that the scope leaves alone opens no preview", "[schema][unique]")
+{
+    const std::uint64_t compared = allocations_of_literals(literal_servers);
+    const std::uint64_t alone    = allocations_of_literals(1);
+    CAPTURE(compared, alone);
+    // A preview copies every folded path when it opens; a single stated value is never compared.
+    CHECK(compared < alone + other_entries);
 }

@@ -34,13 +34,15 @@
 #include <cstddef>
 #include <utility>
 #include <functional>
+#include <string_view>
 
 namespace nucleus {
 
-// What an instance loads in the field, and whether content of a higher rank replaced its own value there.
+// What an instance loads in the field, and whether that is not its folded own value: content of a higher rank replaced it, or
+// the scope admits another own value or none.
 struct loading_value
 {
-    bool         replaced;
+    bool         changed;
     std::string  written;
     token_result text;
 };
@@ -79,16 +81,19 @@ public:
 
     // Why it has none is the error: no own value that the scope admits, or a reference that does not resolve. A token of the host stays
     // in the text, since no tokenizer of the host is called for an instance that the load did not ask for.
-    loading_value value_of(const sliced_container &sliced, const std::string &key, const key_path &field, const strain_scope_bounds &scope)
+    loading_value value_of(const sliced_container &sliced, const std::string &key, const key_path &field, std::string_view folded,
+                           const strain_scope_bounds &scope)
     {
         const key_path &container = sliced.container;
         const key_path  leaf      = container.join(field);
         m_chosen                  = m_content.neighborhood(m_schema, m_overrides, container, key);
         m_view                    = m_content.laid(m_chosen);
         m_extraction.isolate(container, strain_buckets{{key, sliced.strains.at(key)}}, key, scope);
-        const key_path own = container.child(key).join(field);
-        if(!m_view.building.contains(own))
-            return {false, {}, unexpected(resolve_error(resolve_errc::missing_field, "no own value"))};
+        const key_path own      = container.child(key).join(field);
+        const value   *admitted = m_view.building.find(own);
+        if(admitted == nullptr)
+            return {true, {}, unexpected(resolve_error(resolve_errc::missing_field, "no own value"))};
+        const bool        rescoped = admitted->text() != folded;
         const std::size_t own_rank = rank_at(own.str());
         if(auto relayed = m_extraction.relay(container, key, scope); !relayed)
             return {false, {}, unexpected(resolve_error(resolve_errc::missing_field, relayed.error().message))};
@@ -97,7 +102,7 @@ public:
         m_marks.withdrawn_from(m_view.building, m_view.origins);
         const value *loading = m_view.building.find(leaf);
         std::string  written = loading != nullptr ? std::string(loading->text()) : std::string{};
-        return {rank_at(leaf.str()) != own_rank, std::move(written), resolved(instance{container, key, scope}, leaf)};
+        return {rescoped || rank_at(leaf.str()) != own_rank, std::move(written), resolved(instance{container, key, scope}, leaf)};
     }
 
 private:
