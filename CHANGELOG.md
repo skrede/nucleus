@@ -133,14 +133,19 @@ additions. Entries describe behavior, not internals.
   `at_least` and a `choice`, so `<tls/>` still chooses a mode. Nothing else sees it. A tree
   reference to it finds no target, where 0.4.2 read the empty string, and an identity group
   no longer counts `<r><tls/></r>` as a member that lacks its identifier; each can turn a
-  clean load into a failure or the reverse. An emitted document leaves the element out,
-  where 0.4.2 refused to emit the configuration, so a group that only the element satisfied
-  refuses the document when it is loaded again. A document source of your own reports such
-  a node with the new `value::empty_element()`; an empty string on a container is refused,
-  where 0.4.2 stored it. An empty element on the container that holds the primary key,
-  such as `<server/>`, names no instance and is not present for a group, where 0.4.2 stored
-  the empty string and counted it; this can turn a clean load into a failure. One on a
-  repeated container, such as `<node/>`, adds nothing, as under 0.4.2.
+  clean load into a failure or the reverse. A repeated instance that holds only empty
+  container elements is no instance for `required`: with `h` required in the repeated
+  `node`, `<node><tls/></node>` loads, where 0.4.2 refused it with "required field
+  'cluster/server/node[0]/h' is missing", which turns a failure into a clean load. A later
+  instance keeps its ordinal, so `<node><tls/></node><node><h>1</h></node>` loads
+  `cluster/server/node[1]/h=1`. An emitted document leaves the element out, where 0.4.2
+  refused to emit the configuration, so a group that only the element satisfied refuses the
+  document when it is loaded again. A document source of your own reports such a node with
+  the new `value::empty_element()`; an empty string on a container is refused, where 0.4.2
+  stored it. An empty element on the container that holds the primary key, such as
+  `<server/>`, names no instance and is not present for a group, where 0.4.2 stored the
+  empty string and counted it; this can turn a clean load into a failure. One on a repeated
+  container, such as `<node/>`, adds nothing, as under 0.4.2.
 - **An XML child element named `extend` of a repeated instance is now read like any other
   element.** Under 0.4.2 `<node><extend>x</extend></node>` dropped it without an error;
   only the attribute `extend=` is grammar. It is refused with `errc::schema_violation` when

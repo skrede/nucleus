@@ -5,6 +5,7 @@
 #include "nucleus/resolve/resolve_types.h"
 #include "nucleus/resolve/repeated_sweep.h"
 #include "nucleus/resolve/strain_preview.h"
+#include "nucleus/resolve/container_marks.h"
 #include "nucleus/resolve/displaced_values.h"
 #include "nucleus/resolve/strain_selection.h"
 #include "nucleus/resolve/keyed_merge_state.h"
@@ -49,10 +50,11 @@ public:
                    const displaced_values                &displaced,
                    const cli_ordinal                     &overrides,
                    const tree_tokenizer_registry         &tree_tokenizer,
-                   const substitution_budget             &budget)
+                   const substitution_budget             &budget,
+                   const container_marks                 &marks)
             : m_schema(schema)
             , m_keyed_satisfied(keyed_satisfied)
-            , m_preview(building, prov, schema, keyed, displaced, overrides, tree_tokenizer, budget)
+            , m_preview(building, prov, schema, marks, keyed, displaced, overrides, tree_tokenizer, budget)
             , m_selection(building, prov, schema)
             , m_extraction(building, prov, schema, sweep, keyed, displaced)
             , m_layer_rules(prov, dispositions)

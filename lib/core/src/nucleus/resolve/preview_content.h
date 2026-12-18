@@ -16,6 +16,7 @@
 #include <set>
 #include <string>
 #include <vector>
+#include <cassert>
 #include <cstddef>
 #include <algorithm>
 
@@ -127,8 +128,10 @@ public:
             const value *held   = parsed ? m_building.find(parsed.value()) : nullptr;
             if(held != nullptr)
             {
+                const origin *recorded = m_provenance.of(path);
+                assert(recorded != nullptr && "a stored path without provenance");
                 part.building.set(parsed.value(), *held);
-                part.origins.record(path, *m_provenance.of(path));
+                part.origins.record(path, *recorded);
             }
         }
         for(const std::size_t i : chosen.displaced)

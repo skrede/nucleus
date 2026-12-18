@@ -6,6 +6,7 @@
 #include "nucleus/resolve/keyed_divert.h"
 #include "nucleus/resolve/resolve_types.h"
 #include "nucleus/resolve/repeated_sweep.h"
+#include "nucleus/resolve/container_marks.h"
 #include "nucleus/resolve/entry_admission.h"
 #include "nucleus/resolve/displaced_values.h"
 #include "nucleus/resolve/repeated_placement.h"
@@ -43,7 +44,7 @@ public:
                keyed_divert &divert, keyspace &building, provenance &prov,
                const schema_registry &schema, const tokenizer_registry &tokenizer,
                const tree_tokenizer_registry &tree_tokenizer,
-               substitution_budget &budget, displaced_values &displaced)
+               substitution_budget &budget, displaced_values &displaced, container_marks &marks)
             : m_cli(cli)
             , m_layers(layers)
             , m_building(building)
@@ -54,7 +55,7 @@ public:
             , m_budget(budget)
             , m_displaced(displaced)
             , m_placement(layers, sweep, schema)
-            , m_admission(schema, cli, sweep)
+            , m_admission(schema, cli, sweep, marks)
     {
     }
 

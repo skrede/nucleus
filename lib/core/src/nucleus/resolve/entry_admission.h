@@ -5,6 +5,7 @@
 #include "nucleus/resolve/ordinal_rule.h"
 #include "nucleus/resolve/resolve_types.h"
 #include "nucleus/resolve/repeated_sweep.h"
+#include "nucleus/resolve/container_marks.h"
 
 #include "nucleus/error.h"
 #include "nucleus/format.h"
@@ -19,8 +20,8 @@
 #include "nucleus/schema/schema.h"
 #include "nucleus/schema/path_admission.h"
 #include "nucleus/schema/schema_registry.h"
-#include "nucleus/schema/schema_containers.h"
 #include "nucleus/schema/violation_report.h"
+#include "nucleus/schema/schema_containers.h"
 #include "nucleus/schema/schema_validation.h"
 
 #include "nucleus/utility/display_controls.h"
@@ -48,9 +49,10 @@ class entry_admission
     };
 
 public:
-    entry_admission(const schema_registry &schema, const cli_ordinal &cli, const repeated_sweep &sweep)
+    entry_admission(const schema_registry &schema, const cli_ordinal &cli, const repeated_sweep &sweep, container_marks &marks)
             : m_gated(false)
             , m_cli(cli)
+            , m_marks(marks)
             , m_sweep(sweep)
             , m_schema(schema)
             , m_ordinals(schema)
@@ -82,7 +84,7 @@ public:
         if(!fault)
             fault = m_ordinals.fault(at, path.str());
         if(!fault)
-            return !mark || !holds_instances(m_schema.elements(), at.declared);
+            return !mark || admits_mark(at);
         if(auto named = require_instances(addressed.value(), entry, layer); !named)
             return unexpected(named.error());
         m_refused.push_back(schema_violation{text, *std::move(fault)});
@@ -137,11 +139,20 @@ public:
 private:
     bool                          m_gated;
     const cli_ordinal            &m_cli;
+    container_marks              &m_marks;
     const repeated_sweep         &m_sweep;
     const schema_registry        &m_schema;
     ordinal_rule                  m_ordinals;
     std::vector<written_key>      m_pending;
     std::vector<schema_violation> m_refused;
+
+    bool admits_mark(const canonical_path &at)
+    {
+        if(holds_instances(m_schema.elements(), at.declared))
+            return false;
+        m_marks.admit();
+        return true;
+    }
 
     // A collection merged by key takes an entry without an ordinal, so only the others need one.
     expected<void, resolve_fold_error> require_instances(const key_path &path, const keyspace_entry &entry, const layered_handle &layer) const

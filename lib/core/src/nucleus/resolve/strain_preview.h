@@ -29,6 +29,7 @@
 #include "nucleus/tokenizer/tree_tokenizer_registry.h"
 
 #include <string>
+#include <cassert>
 #include <cstddef>
 #include <functional>
 
@@ -47,11 +48,12 @@ class strain_preview
     };
 
 public:
-    strain_preview(const keyspace &building, const provenance &prov, const schema_registry &schema,
+    strain_preview(const keyspace &building, const provenance &prov, const schema_registry &schema, const container_marks &marks,
                    const keyed_merge_state &keyed, const displaced_values &displaced, const cli_ordinal &overrides,
                    const tree_tokenizer_registry &tokenizers, const substitution_budget &load_budget)
             : m_content(building, prov, displaced)
             , m_schema(schema)
+            , m_marks(marks)
             , m_keyed(keyed)
             , m_overrides(overrides)
             , m_installed(tokenizers)
@@ -81,7 +83,7 @@ public:
             return unexpected(resolve_error(resolve_errc::missing_field, relayed.error().message));
         // An override of an ordinal that this instance lacks is refused only for the selected one.
         static_cast<void>(m_overrides.apply(m_view.building, m_view.origins));
-        container_marks(m_schema).withdraw(m_view.building, m_view.origins);
+        m_marks.withdrawn_from(m_view.building, m_view.origins);
         m_view.building.set(container.join(field), own);
         return resolved(instance{container, key, scope}, container.join(field));
     }
@@ -91,6 +93,7 @@ private:
 
     preview_content                m_content;
     const schema_registry         &m_schema;
+    const container_marks         &m_marks;
     const keyed_merge_state       &m_keyed;
     const cli_ordinal             &m_overrides;
     const tree_tokenizer_registry &m_installed;
@@ -122,11 +125,13 @@ private:
         repeated_sweep    sweep(part.building, part.origins, m_schema, part.displaced);
         strain_extraction extraction(part.building, part.origins, m_schema, sweep, m_keyed, part.displaced);
         extraction.isolate(previewed.container, strain_buckets{{previewed.key, {}}}, previewed.key, previewed.scope);
-        container_marks(m_schema).withdraw(part.building, part.origins);
+        m_marks.withdrawn_from(part.building, part.origins);
         if(const value *held = part.building.find(target))
         {
+            const origin *recorded = part.origins.of(path);
+            assert(recorded != nullptr && "a stored path without provenance");
             m_view.building.set(target, *held);
-            m_view.origins.record(path, *part.origins.of(path));
+            m_view.origins.record(path, *recorded);
         }
     }
 

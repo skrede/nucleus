@@ -178,6 +178,12 @@ TEST_CASE("an empty container element is seen by no other check and is not emitt
           "loaded cluster/server/login=a cluster/server/name=a");
     const std::string inherited = "<cluster><server><auth><tls/></auth></server><server name=\"a\"><login>v</login></server><server name=\"b\"><login>${rel:auth/tls ?? v}</login></server></cluster>";
     CHECK(loaded(logins, inherited, {.selection = "a"}) == "layering_violation");
+
+    const config_space hosts = servers([](config_space_builder &builder)
+                                       { REQUIRE(builder.register_element(required_element("h", anchor::keyspace("cluster/server/node")))); });
+    CHECK(loaded(hosts, in_server("<node><tls/></node>")) == "loaded");
+    CHECK(loaded(hosts, in_server("<node><tls/></node><node><h>1</h></node>")) == "loaded cluster/server/node[1]/h=1");
+    CHECK(loaded(hosts, in_server("<node><tls><ca>c</ca></tls></node>")) == "schema_violation");
 }
 
 TEST_CASE("a source of its own reports an empty container element as an empty element value", "[xml][structural][group]")
