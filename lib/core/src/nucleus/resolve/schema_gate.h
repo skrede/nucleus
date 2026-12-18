@@ -2,6 +2,7 @@
 #define HPP_GUARD_NUCLEUS_RESOLVE_SCHEMA_GATE_H
 
 #include "nucleus/resolve/resolve_types.h"
+#include "nucleus/resolve/container_marks.h"
 
 #include "nucleus/error.h"
 #include "nucleus/config.h"
@@ -38,10 +39,12 @@ class schema_gate
 public:
     schema_gate(const keyspace &building, const schema_registry &schema,
                 const std::vector<std::string> &keyed_satisfied,
+                const container_marks          &marks,
                 config_snapshot_fn              snapshot)
             : m_building(building)
             , m_schema(schema)
             , m_keyed_satisfied(keyed_satisfied)
+            , m_marks(marks)
             , m_snapshot_cb(std::move(snapshot))
     {
     }
@@ -76,17 +79,21 @@ private:
     const keyspace                 &m_building;
     const schema_registry          &m_schema;
     const std::vector<std::string> &m_keyed_satisfied;
+    const container_marks          &m_marks;
     config_snapshot_fn              m_snapshot_cb;
 
     // Container-scoped constraint and identity groups enforce over the resolved,
     // sliced tree, on a transient config snapshot so the host-validator valve and
     // member navigation use the real config_node walk. Skipped when no group is
-    // declared, so the common case pays nothing.
+    // declared, so the common case pays nothing. Without a withdrawn mark the two snapshots are equal, so one is built.
     std::vector<schema_violation> group_violations(bool has_groups) const
     {
         if(!has_groups)
             return {};
-        return group_enforcer::validate(m_schema, m_snapshot_cb(true), m_snapshot_cb(false));
+        const config resolved = m_snapshot_cb(false);
+        if(!m_marks.withdrew_any())
+            return group_enforcer::validate(m_schema, resolved);
+        return group_enforcer::validate(m_schema, m_snapshot_cb(true), resolved);
     }
 };
 

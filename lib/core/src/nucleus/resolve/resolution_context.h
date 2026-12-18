@@ -70,7 +70,7 @@ public:
             , m_conversion(m_building, m_provenance, m_schema, m_converters, m_typed)
             , m_merge(m_building, m_provenance, m_keyed)
             , m_references(m_building, m_tree_tokenizer, m_budget)
-            , m_gate(m_building, m_schema, m_keyed_satisfied, [this](bool marked)
+            , m_gate(m_building, m_schema, m_keyed_satisfied, m_marks, [this](bool marked)
                      { return group_snapshot(marked); })
             , m_divert(m_keyed, m_schema)
             , m_slicing(m_building, m_provenance, m_schema, m_sweep, m_keyed, m_dispositions, m_keyed_satisfied, m_displaced, m_cli_ordinal,

@@ -33,6 +33,8 @@ public:
 
     void withdraw(keyspace &building, provenance &prov) { m_marks = withdrawn_from(building, prov); }
 
+    bool withdrew_any() const { return !m_marks.empty(); }
+
     // The fold stores a mark as an owned empty string, so its text, not its tag, tells it apart.
     std::vector<std::string> withdrawn_from(keyspace &building, provenance &prov) const
     {

@@ -443,8 +443,7 @@ walk_undropped(const pugi::xml_node &node, const std::string &path,
     const std::size_t before = batch.entries.size();
     if(auto r = walk(node, path, caps, proj, batch, {}, seen_keys, ordinal_counters, is_root, depth); !r)
         return r;
-    if(proj.canonical(path).ends_in_key)
-        refuse_empty_instance(batch.entries, before, path, caps);
+    refuse_empty_instance(batch.entries, before, path, caps, proj);
     return {};
 }
 
