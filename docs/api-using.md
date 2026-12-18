@@ -366,6 +366,14 @@ that does not is left out of the comparison. A tree tokenizer that you install i
 for the others either. Its token stays text, so two values that were written alike and
 differ in nothing else count as equal, and any other pair does not.
 
+The value compared is the one that loads. Where a later source's content that names no
+instance replaces an instance's own value, the replacing value is compared in its place,
+resolved in that instance, whether either value is a literal or a reference. Beneath
+`cluster/server/user=2`, `cluster/server/a/user=1` and `cluster/server/b/user=2` refuse the
+load, since both servers load `2`. Content in an earlier source, or content that the scope
+policy keeps out, replaces nothing. An instance that states no value of its own is not
+compared, even where it inherits one.
+
 The primary key carries a value, so nothing can be declared beneath it, and an element
 that already has a child cannot become the primary key. Either registration returns
 `errc::rejected_registration`.

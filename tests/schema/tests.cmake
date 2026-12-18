@@ -46,6 +46,7 @@ if(NUCLEUS_BUILD_SOURCE_XML)
     nucleus_add_test(repeated_element_test
         LINK nucleus::xml nucleus::runtime nucleus::env)
     nucleus_add_test(typed_element_test LINK nucleus::xml)
+    nucleus_add_test(unique_replaced_value_test LINK nucleus::xml nucleus::runtime)
     nucleus_add_test(typed_shape_test LINK nucleus::xml nucleus::env)
     nucleus_add_test(path_declared_child_test
         LINK nucleus::xml nucleus::runtime nucleus::env nucleus::argv)

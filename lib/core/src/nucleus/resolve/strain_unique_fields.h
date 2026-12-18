@@ -25,19 +25,22 @@
 #include <string>
 #include <vector>
 #include <utility>
+#include <optional>
 #include <algorithm>
 #include <string_view>
 
 namespace nucleus {
 
-// Runs before pruning, so every strain is still visible. A value that holds a reference is compared as it would load.
+// Runs before pruning, so every strain is still visible. A value that holds a reference, or that content naming no instance replaces,
+// is compared as it would load.
 class strain_unique_fields
 {
     struct stated_value
     {
-        std::string key;
-        std::string written;
-        std::string text;
+        std::string                key;
+        std::string                written;
+        std::optional<std::string> text;
+        bool                       replaced;
     };
 
 public:
@@ -54,24 +57,11 @@ public:
     expected<void, resolve_fold_error>
     check(const sliced_container &sliced)
     {
-        const key_path &container = sliced.container;
-        bool            opened    = false;
+        bool opened = false;
         for(const schema_element &el : m_schema.elements())
-        {
-            if(!el.unique || el.identity || multiplying_scope(m_schema.elements(), el.container()) != container)
-                continue;
-            const key_path            field  = el.declared_path().relative_to(container);
-            std::vector<stated_value> stated = stated_values(sliced, field);
-            if(auto written = check_shared(container, field, stated, false); !written)
-                return written;
-            if(stated.size() < 2 || std::ranges::none_of(stated, refers))
-                continue;
-            if(!std::exchange(opened, true))
-                m_preview.open();
-            resolve(stated, sliced, field);
-            if(auto resolved = check_shared(container, field, stated, true); !resolved)
-                return resolved;
-        }
+            if(el.unique && !el.identity && multiplying_scope(m_schema.elements(), el.container()) == sliced.container)
+                if(auto compared = check_field(sliced, el.declared_path(), opened); !compared)
+                    return compared;
         return {};
     }
 
@@ -86,42 +76,81 @@ private:
 
     static bool refers(const stated_value &each) { return holds_token(each.written); }
 
+    // Content that names no instance at the field may replace an instance's own value, literal or not, so only then is a set of
+    // literals previewed.
+    expected<void, resolve_fold_error> check_field(const sliced_container &sliced, const key_path &declared, bool &opened)
+    {
+        const key_path            field       = declared.relative_to(sliced.container);
+        std::vector<stated_value> stated      = stated_values(sliced, field);
+        const bool                replaceable = m_building.contains(declared);
+        const bool                literals    = std::ranges::none_of(stated, refers);
+        if(!replaceable)
+            if(auto written = check_shared(sliced.container, field, stated, false); !written)
+                return written;
+        if(stated.size() < 2 || (literals && !replaceable))
+            return {};
+        if(!std::exchange(opened, true))
+            m_preview.open();
+        resolve(stated, sliced, field, literals);
+        if(replaceable)
+            if(auto written = check_shared(sliced.container, field, stated, false); !written)
+                return written;
+        return check_shared(sliced.container, field, stated, true);
+    }
+
     std::vector<stated_value> stated_values(const sliced_container &sliced, const key_path &field) const
     {
         std::vector<stated_value> stated;
         for(const auto &[key, _] : sliced.strains)
             if(const value *v = m_building.find(sliced.container.child(key).join(field)))
-                stated.push_back({key, std::string(v->text()), std::string(v->text())});
+                stated.push_back({key, std::string(v->text()), std::string(v->text()), false});
         return stated;
     }
 
-    // Keeps the instances that have a value there once selected.
-    void resolve(std::vector<stated_value> &stated, const sliced_container &sliced, const key_path &field)
+    // An instance without a value there once selected is left out, except that a set of literals keeps as written each one that
+    // nothing replaced.
+    void resolve(std::vector<stated_value> &stated, const sliced_container &sliced, const key_path &field, bool literals)
     {
-        std::vector<stated_value> resolved;
         for(stated_value &each : stated)
         {
             const auto defining = m_selection.defining_layer(sliced.container, sliced.strains, each.key);
             if(!defining)
+            {
+                if(!literals)
+                    each.text.reset();
                 continue;
-            auto text = m_preview.value_of(sliced, each.key, field, m_layer_rules.scope_of(sliced, each.key, defining.value()));
-            if(text)
-                resolved.push_back({std::move(each.key), std::move(each.written), std::move(text).value()});
+            }
+            loading_value loading = m_preview.value_of(sliced, each.key, field, m_layer_rules.scope_of(sliced, each.key, defining.value()));
+            each.replaced         = loading.replaced;
+            if(literals && !loading.replaced)
+                continue;
+            if(loading.replaced)
+                each.written = std::move(loading.written);
+            each.text = loading.text ? std::optional<std::string>(std::move(loading.text).value()) : std::nullopt;
         }
-        stated = std::move(resolved);
     }
 
-    // Two literals are refused before anything resolves. A token left in a resolved text is one that only the host can resolve, so the
-    // text alone does not show that two values are one.
+    // Before anything resolves, two values that nothing replaced are compared as written.
+    static const std::string *compared_text(const stated_value &each, bool resolved)
+    {
+        if(!resolved)
+            return each.replaced ? nullptr : &each.written;
+        return each.text ? &each.text.value() : nullptr;
+    }
+
+    // A token left in a resolved text is one that only the host can resolve, so the text alone does not show that two values are one.
     static expected<void, resolve_fold_error>
     check_shared(const key_path &container, const key_path &field, const std::vector<stated_value> &stated, bool resolved)
     {
         std::map<std::pair<std::string, std::string>, std::pair<std::vector<std::string>, bool>> shared;
         for(const stated_value &each : stated)
         {
-            auto &[keys, referred] = shared[{each.text, holds_token(each.text) ? each.written : std::string{}}];
+            const std::string *text = compared_text(each, resolved);
+            if(text == nullptr)
+                continue;
+            auto &[keys, referred] = shared[{*text, holds_token(*text) ? each.written : std::string{}}];
             keys.push_back(each.key);
-            referred = referred || refers(each);
+            referred = referred || each.replaced || refers(each);
         }
         for(const auto &[text, holders] : shared)
             if(holders.first.size() > 1 && holders.second == resolved)

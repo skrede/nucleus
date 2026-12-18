@@ -28,12 +28,22 @@
 #include "nucleus/tokenizer/substitution_budget.h"
 #include "nucleus/tokenizer/tree_tokenizer_registry.h"
 
+#include <limits>
 #include <string>
 #include <cassert>
 #include <cstddef>
+#include <utility>
 #include <functional>
 
 namespace nucleus {
+
+// What an instance loads in the field, and whether content of a higher rank replaced its own value there.
+struct loading_value
+{
+    bool         replaced;
+    std::string  written;
+    token_result text;
+};
 
 // What an instance would hold if the load selected it, worked out apart, so that the load itself neither sees nor pays for it
 // from its own expansion budget. The view holds the instance's own content and what its relay and the deferred argv ordinals
@@ -69,23 +79,25 @@ public:
 
     // Why it has none is the error: no own value that the scope admits, or a reference that does not resolve. A token of the host stays
     // in the text, since no tokenizer of the host is called for an instance that the load did not ask for.
-    token_result value_of(const sliced_container &sliced, const std::string &key, const key_path &field, const strain_scope_bounds &scope)
+    loading_value value_of(const sliced_container &sliced, const std::string &key, const key_path &field, const strain_scope_bounds &scope)
     {
         const key_path &container = sliced.container;
+        const key_path  leaf      = container.join(field);
         m_chosen                  = m_content.neighborhood(m_schema, m_overrides, container, key);
         m_view                    = m_content.laid(m_chosen);
         m_extraction.isolate(container, strain_buckets{{key, sliced.strains.at(key)}}, key, scope);
-        const value *stated = m_view.building.find(container.child(key).join(field));
-        if(stated == nullptr)
-            return unexpected(resolve_error(resolve_errc::missing_field, "no own value"));
-        const value own = *stated;
+        const key_path own = container.child(key).join(field);
+        if(!m_view.building.contains(own))
+            return {false, {}, unexpected(resolve_error(resolve_errc::missing_field, "no own value"))};
+        const std::size_t own_rank = rank_at(own.str());
         if(auto relayed = m_extraction.relay(container, key, scope); !relayed)
-            return unexpected(resolve_error(resolve_errc::missing_field, relayed.error().message));
+            return {false, {}, unexpected(resolve_error(resolve_errc::missing_field, relayed.error().message))};
         // An override of an ordinal that this instance lacks is refused only for the selected one.
         static_cast<void>(m_overrides.apply(m_view.building, m_view.origins));
         m_marks.withdrawn_from(m_view.building, m_view.origins);
-        m_view.building.set(container.join(field), own);
-        return resolved(instance{container, key, scope}, container.join(field));
+        const value *loading = m_view.building.find(leaf);
+        std::string  written = loading != nullptr ? std::string(loading->text()) : std::string{};
+        return {rank_at(leaf.str()) != own_rank, std::move(written), resolved(instance{container, key, scope}, leaf)};
     }
 
 private:
@@ -102,6 +114,13 @@ private:
     preview_selection              m_chosen;
     repeated_sweep                 m_sweep;
     strain_extraction              m_extraction;
+
+    // The relay keeps the own value unless an entry of a higher rank already holds the leaf.
+    std::size_t rank_at(const std::string &path) const
+    {
+        const origin *recorded = m_view.origins.of(path);
+        return recorded != nullptr ? recorded->rank : std::numeric_limits<std::size_t>::max();
+    }
 
     token_result resolved(const instance &previewed, const key_path &leaf)
     {

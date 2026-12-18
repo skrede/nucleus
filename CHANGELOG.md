@@ -292,6 +292,17 @@ additions. Entries describe behavior, not internals.
   instance alone and never for the comparison, so its token is compared as written: two
   values that it resolves alike but that were written differently load by key and are
   refused by ordinal.
+- **A `unique` value is now compared as it loads where content that names no instance
+  replaces it.** Under 0.4.2 a primary-keyed instance was compared by its own value even
+  when a later source replaced it with content that names no instance, such as
+  `cluster/server/user=2`. Beneath that line, `cluster/server/a/user=1` and
+  `cluster/server/b/user=2` now fail the load with `errc::layering_violation`, since both
+  servers load `2`, which turns a previously clean load into a failure. Two servers that
+  both state `user=1` now load when a source between the two replaces only the earlier one,
+  which turns a failure into a clean load. Literals and references are compared alike, and a
+  replacing value that holds a reference resolves in each instance. Content in an earlier
+  source, or content that the scope policy keeps out, replaces nothing and changes no
+  verdict. An instance that states no value of its own is still not compared.
 - **A `required` field is now checked on every instance named by ordinal.**
   `cluster/server[0]/port=1` beside `cluster/server[1]/host=h` fails the load with
   `errc::schema_violation` naming `cluster/server[1]/port`. Under 0.4.2 one instance that
