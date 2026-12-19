@@ -86,7 +86,7 @@ private:
         for(const displaced_value &d : displaced)
         {
             regions.push_back(region_of(d.path, chosen_prefix, bounds));
-            if(admits(regions.back(), d.displaced_by, d.displaced_by_chain, bounds))
+            if(!d.unit.empty() && admits(regions.back(), d.displaced_by, d.displaced_by_chain, bounds))
                 replaced_at[d.unit] = std::max(replaced_at[d.unit], d.displaced_by);
         }
         for(std::size_t i = displaced.size(); i-- > 0;)

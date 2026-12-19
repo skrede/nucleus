@@ -124,6 +124,11 @@ public:
         }
     }
 
+    void record_overwritten(const key_path &target, const layered_handle &displacer)
+    {
+        m_displaced.record(target, m_building, m_provenance, std::string{}, displacer);
+    }
+
     void store_entry(const key_path &target, std::string &&text, const layered_handle &lh)
     {
         m_building.set(target, value::owned(std::move(text)));

@@ -15,7 +15,8 @@
 namespace nucleus {
 
 // The unit is what the displacer replaced as a whole: one instance for a repeated sweep, the path
-// itself for a plain overwrite.
+// itself for a plain overwrite. An empty container element of a repeated instance replaces nothing as
+// a whole and records no unit, so only its own earlier version comes back.
 struct displaced_value
 {
     key_path    path;

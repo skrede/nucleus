@@ -80,9 +80,12 @@ private:
         auto target = sweep_target(site);
         if(!target)
             return unexpected(std::move(target).error());
-        // An instance that holds only empty container elements replaces no earlier one; any other entry of it sweeps as usual.
+        // An instance that holds only empty container elements replaces no earlier one, so an empty element records only
+        // the version it overwrites; any other entry of it sweeps as usual.
         if(!site.empty_container)
             sweep_once(site);
+        else
+            m_sweep.record_overwritten(target.value(), site.layer);
         m_layers.state().written.insert(target.value().str());
         m_sweep.store_entry(target.value(), std::move(text), site.layer);
         return {};
