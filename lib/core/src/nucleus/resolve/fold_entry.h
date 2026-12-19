@@ -145,7 +145,7 @@ private:
     void store_plainly(const key_path &path, const keyspace_entry &entry,
                        std::string &text, const layered_handle &layer)
     {
-        m_displaced.record(path, m_building, m_provenance, path.str(), layer);
+        m_displaced.record(path, m_building, m_provenance, entry.value.is_empty_element() ? std::string{} : path.str(), layer);
         m_building.set(path, value::owned(std::move(text)));
         m_provenance.record(entry.path, origin{layer.rank, layer.label, layer.owner, layer.inheritance_layer});
     }

@@ -149,7 +149,14 @@ additions. Entries describe behavior, not internals.
   repeated `node`, `<node><plain/></node>` above `<node><tls><ca>c</ca></tls></node>` is
   refused for two active members in `cluster/server/node[0]`, where 0.4.2 loaded
   `cluster/server/node[0]/plain` as the empty string, which turns a previously clean load
-  into a failure. An emitted document leaves the element out, where 0.4.2
+  into a failure. An empty element that the strain scope admits no longer hides what a
+  source the scope keeps out displaced beneath it, on a container that does not repeat as
+  well: under `container_open_until_next_strain`, with `<tls><ca>c</ca></tls>` in the
+  selected server `a`, then `<tls/>` in `a` in two later sources, then a source that adds
+  server `b` and holds `<tls><ca>d</ca></tls>` in `a`, the load gives
+  `cluster/server/tls/ca=c`, where 0.4.2 loaded `cluster/server/tls` as the empty string
+  and no `cluster/server/tls/ca` &mdash; a silent value change. An emitted document leaves
+  the element out, where 0.4.2
   refused to emit the configuration, so a group that only the element satisfied refuses the
   document when it is loaded again. A document source of your own reports such a node with
   the new `value::empty_element()`; an empty string on a container is refused, where 0.4.2
