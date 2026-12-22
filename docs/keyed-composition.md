@@ -59,8 +59,9 @@ duplicate-identifier and uniqueness failures.
 `unite` and `replace_by_key` merge **by the identity-group field value**, never by ordinal
 (the .NET `IConfiguration` array-merge-by-index bug is the canonical anti-pattern). They
 therefore **require an `identity_group`** (see [constraint-groups.md](constraint-groups.md))
-whose `field` is the merge key — a keyed mode with no covering identity group is a loud error,
-as is an instance missing its key:
+whose `field` is the merge key. A keyed mode with no covering identity group refuses to build:
+`config_space_builder::build()` returns `errc::rejected_registration`. An instance missing its
+key, or giving it an empty value, fails the load with `errc::schema_violation`:
 
 ```cpp
 builder.register_element(

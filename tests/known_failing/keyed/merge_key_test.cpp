@@ -11,7 +11,6 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <string>
-#include <vector>
 #include <utility>
 
 using namespace nucleus;
@@ -29,11 +28,18 @@ std::string build_outcome(config_space_builder builder)
 
 }
 
-TEST_CASE("a keyed merge mode without an identity group fails the build", "[known_failing][keyed][!shouldfail]")
+TEST_CASE("a keyed merge mode without an identity group fails the build", "[keyed]")
 {
-    const std::vector<std::string> outcomes{build_outcome(output_builder(merge_mode::unite, {})),
-                                            build_outcome(output_builder(merge_mode::replace_by_key, {}))};
-    REQUIRE(outcomes == std::vector<std::string>{"build refused", "build refused"});
+    for(const merge_mode mode : {merge_mode::unite, merge_mode::replace_by_key})
+    {
+        config_space_builder                builder = output_builder(mode, {});
+        const expected<config_space, error> refused = builder.build();
+        REQUIRE_FALSE(refused.has_value());
+        REQUIRE(refused.error().code == errc::rejected_registration);
+        REQUIRE(refused.error().message == "repeated element 'endpoints/output' declares a keyed merge mode but no identity group provides its merge key");
+        key_by_name(builder);
+        REQUIRE(build_outcome(std::move(builder)) == "built, then loaded endpoints/output[0]/name=a");
+    }
 }
 
 TEST_CASE("a keyed merge mode with an identity group and an ordinal mode without one build", "[keyed]")

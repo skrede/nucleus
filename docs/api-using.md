@@ -390,7 +390,9 @@ that carries the value, `cluster/server/auth/user` instead of `cluster/server/au
 
 A primary-key value names one path segment. A value that holds a `/`, equals a
 declared child of its container (`port` in `cluster/server`) or is shaped like an
-ordinal (`x[0]`) refuses the load with `errc::schema_violation`, from every source. A
+ordinal (`x[0]`) refuses the load with `errc::schema_violation`, from every source. An
+empty value names no instance: from a runtime, environment or argv source, such as
+`cluster/server/name=`, it is refused with the same code. A
 key written in the path has to agree with the key field: `cluster/server/a/name=a`
 loads, `cluster/server/a/name=b` is refused with the same code, naming both. Every entry
 a source emits is checked after token expansion, in unselected instances too. A value

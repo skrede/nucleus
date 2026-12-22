@@ -1,18 +1,12 @@
 #ifndef HPP_GUARD_NUCLEUS_RESOLVE_KEYED_MERGE_STATE_H
 #define HPP_GUARD_NUCLEUS_RESOLVE_KEYED_MERGE_STATE_H
 
-#include "nucleus/resolve/resolve_types.h"
-
-#include "nucleus/error.h"
-#include "nucleus/format.h"
-#include "nucleus/expected.h"
-
 #include "nucleus/keyspace/key_path.h"
 #include "nucleus/keyspace/provenance.h"
 
 #include "nucleus/schema/schema.h"
-#include "nucleus/schema/identity_group.h"
 #include "nucleus/schema/schema_registry.h"
+#include "nucleus/schema/schema_group_rules.h"
 
 #include <map>
 #include <set>
@@ -36,23 +30,20 @@ public:
         origin      prov;
     };
 
-    expected<void, resolve_fold_error> build(const schema_registry &schema)
+    void build(const schema_registry &schema)
     {
         for(const schema_element &el : schema.elements())
         {
             if(!el.repeated || el.merge == merge_mode::replace_by_ordinal)
                 continue;
             const std::string cpath = el.declared_path().str();
-            const std::string field = merge_key_field(schema, cpath);
+            const std::string field = merge_key_field(schema.identity_groups(), cpath);
             if(field.empty())
-                return unexpected(error{errc::schema_violation, nucleus::format(
-                    "repeated element '{}' declares a keyed merge mode but no identity "
-                    "group provides its merge key", cpath)});
-            m_keyed_modes[cpath] = el.merge;
+                continue;
+            m_keyed_modes[cpath]  = el.merge;
             m_keyed_fields[cpath] = field;
         }
         build_declared_suffixes(schema);
-        return {};
     }
 
     bool any_declared() const { return !m_keyed_modes.empty(); }
@@ -70,7 +61,7 @@ public:
     const std::set<std::string> &declared_suffixes(const std::string &canonical) const
     {
         static const std::set<std::string> undeclared;
-        const auto it = m_declared_suffixes.find(canonical);
+        const auto                         it = m_declared_suffixes.find(canonical);
         return it == m_declared_suffixes.end() ? undeclared : it->second;
     }
 
@@ -88,42 +79,22 @@ public:
         for(const auto &[cpath, mode] : m_keyed_modes)
         {
             const std::string cslash = cpath + key_path::separator;
-            if(canonical_path == cpath
-               || canonical_path.starts_with(cslash))
+            if(canonical_path == cpath || canonical_path.starts_with(cslash))
                 return true;
         }
         return false;
     }
 
 private:
-    // The two maps carry the same key set: a keyed mode without a covering identity group is
-    // rejected, never recorded.
-    std::map<std::string, merge_mode> m_keyed_modes;
+    // The two maps carry the same key set: a keyed mode without a covering identity group is refused when the space is built.
+    std::map<std::string, merge_mode>  m_keyed_modes;
     std::map<std::string, std::string> m_keyed_fields;
     // Taken from the schema rather than learned from the arriving data, so field-major arrival can
     // be told apart from instance-major arrival.
     std::map<std::string, std::set<std::string>> m_declared_suffixes;
     // Keyed by the actual container path, whose strain-key segments the slice has not yet stripped.
     std::map<std::string, std::vector<keyed_instance_entry>> m_keyed_accumulator;
-    std::map<std::string, std::string> m_actual_to_canonical;
-
-    static std::string merge_key_field(const schema_registry &schema, const std::string &cpath)
-    {
-        for(const identity_group_spec &g : schema.identity_groups())
-        {
-            const std::string parent = g.container().str();
-            for(const std::string &m : g.members)
-            {
-                std::string mp = parent;
-                if(!mp.empty())
-                    mp += key_path::separator;
-                mp += m;
-                if(mp == cpath)
-                    return g.field;
-            }
-        }
-        return {};
-    }
+    std::map<std::string, std::string>                       m_actual_to_canonical;
 
     void build_declared_suffixes(const schema_registry &schema)
     {

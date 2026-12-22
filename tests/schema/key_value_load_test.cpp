@@ -87,9 +87,9 @@ TEST_CASE("a key written in the path has to agree with the key field", "[schema]
 {
     const config_space space = servers();
     check_refused(load_values(space, {{"cluster/server/a/name", "b"}}, select_a), {"primary-key value 'b' at 'cluster/server/a/name' disagrees with the instance 'a' it is written in"});
-    check_refused(load_values(space, {{"cluster/server/a/name", ""}}, select_a), {"primary-key value '' at 'cluster/server/a/name' disagrees with the instance 'a' it is written in"});
+    check_refused(load_values(space, {{"cluster/server/a/name", ""}}, select_a), {"primary-key value '' in container 'cluster/server' is empty"});
     CHECK(outcome(load_values(space, {{"cluster/server/a/name", "a"}})) == "loaded cluster/server/name=a");
-    CHECK(outcome(load_values(space, {{"cluster/server/name", ""}})) == "loaded cluster/server/name=");
+    check_refused(load_values(space, {{"cluster/server/name", ""}}), {"primary-key value '' in container 'cluster/server' is empty"});
 }
 
 TEST_CASE("a key anchored at the root is held to the same rule", "[schema][key]")

@@ -98,8 +98,7 @@ public:
     fold(std::span<layered_handle> layers)
     {
         const std::vector<layered_handle *> ordered = m_layers.begin_fold(layers);
-        if(auto built = m_keyed.build(m_schema); !built)
-            return unexpected(built.error());
+        m_keyed.build(m_schema);
         m_cli_ordinal.reset();
         m_entry.reset();
         for(layered_handle *lh : ordered)

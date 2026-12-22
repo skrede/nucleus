@@ -279,7 +279,7 @@ instead, each into a second source of the same test executable, so none of them 
 | `tests/schema/constraint_group_test.cpp` | 312 |
 | `tests/completion/completion_test.cpp` | 311 |
 | `tests/runtime/load_front_door_test.cpp` | 297 |
-| `tests/schema/keyed_composition_test.cpp` | 291 |
+| `tests/schema/keyed_composition_test.cpp` | 288 |
 | `tests/resolve/resolution_test.cpp` | 289 |
 | `tests/schema/enforcer_test.cpp` | 273 |
 | `tests/completion/smoke_test.cpp` | 257 |

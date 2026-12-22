@@ -31,19 +31,16 @@ using namespace nucleus;
 
 namespace {
 
-// endpoints/output (repeated, `mode`) keyed by `name` via an identity group.
 config_space make_space(merge_mode mode, bool with_identity = true)
 {
     config_space_builder b;
     REQUIRE(b.register_element(element("endpoints", anchor::root())));
     REQUIRE(b.register_element(
-        merging(repeated_element("output", anchor::keyspace("endpoints")), mode)));
+            merging(repeated_element("output", anchor::keyspace("endpoints")), mode)));
     REQUIRE(b.register_element(element("name", anchor::keyspace("endpoints/output"))));
     REQUIRE(b.register_element(element("addr", anchor::keyspace("endpoints/output"))));
     if(with_identity)
-        REQUIRE(b.register_identity_group(
-            identity_group("output_names", anchor::keyspace("endpoints"))
-                .members({"output"}).field("name")));
+        REQUIRE(b.register_identity_group(identity_group("output_names", anchor::keyspace("endpoints")).members({"output"}).field("name")));
     return nucleus::builder_result_test::built(std::move(b));
 }
 
@@ -81,7 +78,7 @@ TEST_CASE("Unite — layers union; a duplicate identifier across layers is loud"
 {
     SECTION("base + override union into one collection")
     {
-        auto space = make_space(merge_mode::unite);
+        auto           space = make_space(merge_mode::unite);
         runtime_source base;
         base.set("endpoints/output[0]/name", "a").set("endpoints/output[1]/name", "b");
         runtime_source over;
@@ -95,11 +92,11 @@ TEST_CASE("Unite — layers union; a duplicate identifier across layers is loud"
     }
     SECTION("a duplicate identifier across layers is a strict-additive error")
     {
-        auto space = make_space(merge_mode::unite);
+        auto           space = make_space(merge_mode::unite);
         runtime_source base;
         base.set("endpoints/output[0]/name", "a");
         runtime_source over;
-        over.set("endpoints/output[0]/name", "a");  // same key, higher layer
+        over.set("endpoints/output[0]/name", "a"); // same key, higher layer
 
         auto r = load_config(space, source_stack{std::move(base), std::move(over)}, {});
         REQUIRE_FALSE(r.has_value());
@@ -108,10 +105,10 @@ TEST_CASE("Unite — layers union; a duplicate identifier across layers is loud"
     }
     SECTION("a duplicate identifier WITHIN one layer is also a strict-additive error")
     {
-        auto space = make_space(merge_mode::unite);
+        auto           space = make_space(merge_mode::unite);
         runtime_source dup;
         dup.set("endpoints/output[0]/name", "a");
-        dup.set("endpoints/output[1]/name", "a");  // same key, SAME layer
+        dup.set("endpoints/output[1]/name", "a"); // same key, SAME layer
 
         auto r = load_config(space, source_stack{std::move(dup)}, {});
         REQUIRE_FALSE(r.has_value());
@@ -123,19 +120,17 @@ TEST_CASE("Unite — layers union; a duplicate identifier across layers is loud"
 TEST_CASE("replace_by_key — a matching identifier replaces the whole element",
           "[keyed]")
 {
-    auto space = make_space(merge_mode::replace_by_key);
+    auto           space = make_space(merge_mode::replace_by_key);
     runtime_source base;
-    base.set("endpoints/output[0]/name", "a").set("endpoints/output[0]/addr", "base-a")
-        .set("endpoints/output[1]/name", "b").set("endpoints/output[1]/addr", "base-b");
+    base.set("endpoints/output[0]/name", "a").set("endpoints/output[0]/addr", "base-a").set("endpoints/output[1]/name", "b").set("endpoints/output[1]/addr", "base-b");
     runtime_source over;
-    over.set("endpoints/output[0]/name", "b").set("endpoints/output[0]/addr", "over-b")
-        .set("endpoints/output[1]/name", "c").set("endpoints/output[1]/addr", "over-c");
+    over.set("endpoints/output[0]/name", "b").set("endpoints/output[0]/addr", "over-b").set("endpoints/output[1]/name", "c").set("endpoints/output[1]/addr", "over-c");
 
     auto r = load_config(space, source_stack{std::move(base), std::move(over)}, {});
     REQUIRE(r.has_value());
     auto n = names(*r);
     std::sort(n.begin(), n.end());
-    REQUIRE(n == std::vector<std::string>{"a", "b", "c"});  // a kept, b replaced, c added
+    REQUIRE(n == std::vector<std::string>{"a", "b", "c"}); // a kept, b replaced, c added
 
     // b's whole element comes from the override layer (addr = over-b, not base-b).
     auto addrs = r->get_all("endpoints/output/addr");
@@ -143,14 +138,15 @@ TEST_CASE("replace_by_key — a matching identifier replaces the whole element",
     REQUIRE(std::find(addrs.begin(), addrs.end(), "base-b") == addrs.end());
 }
 
-TEST_CASE("A keyed mode without an identity group is a loud error", "[keyed]")
+TEST_CASE("A keyed mode without an identity group is refused when the space is built", "[keyed]")
 {
-    auto space = make_space(merge_mode::unite, /*with_identity=*/false);
-    runtime_source src;
-    src.set("endpoints/output[0]/name", "a");
-    auto r = load_config(space, source_stack{std::move(src)}, {});
-    REQUIRE_FALSE(r.has_value());
-    REQUIRE(mentions(r.error(), "no identity group"));
+    config_space_builder b;
+    REQUIRE(b.register_element(element("endpoints", anchor::root())));
+    REQUIRE(b.register_element(merging(repeated_element("output", anchor::keyspace("endpoints")), merge_mode::unite)));
+    auto space = b.build();
+    REQUIRE_FALSE(space.has_value());
+    REQUIRE(space.error().code == errc::rejected_registration);
+    REQUIRE(mentions(space.error(), "no identity group"));
 }
 
 TEST_CASE("Keyed merge composes with strain slicing (nested in a pkey strain)",
@@ -161,12 +157,10 @@ TEST_CASE("Keyed merge composes with strain slicing (nested in a pkey strain)",
     REQUIRE(b.register_element(element("server", anchor::keyspace("cluster"))));
     REQUIRE(b.register_element(primary_key_element("name", anchor::keyspace("cluster/server"))));
     REQUIRE(b.register_element(
-        merging(repeated_element("output", anchor::keyspace("cluster/server")),
-                merge_mode::unite)));
+            merging(repeated_element("output", anchor::keyspace("cluster/server")),
+                    merge_mode::unite)));
     REQUIRE(b.register_element(element("id", anchor::keyspace("cluster/server/output"))));
-    REQUIRE(b.register_identity_group(
-        identity_group("output_ids", anchor::keyspace("cluster/server"))
-            .members({"output"}).field("id")));
+    REQUIRE(b.register_identity_group(identity_group("output_ids", anchor::keyspace("cluster/server")).members({"output"}).field("id")));
     auto space = nucleus::builder_result_test::built(std::move(b));
 
     runtime_source base;
@@ -178,7 +172,7 @@ TEST_CASE("Keyed merge composes with strain slicing (nested in a pkey strain)",
         over.set("cluster/server/web/output[0]/id", "y");
         load_options opt;
         opt.selection = "web";
-        auto r = load_config(space, source_stack{std::move(base), std::move(over)}, opt);
+        auto r        = load_config(space, source_stack{std::move(base), std::move(over)}, opt);
         REQUIRE(r.has_value());
         auto ids = r->get_all("cluster/server/output/id");
         std::sort(ids.begin(), ids.end());
@@ -187,20 +181,21 @@ TEST_CASE("Keyed merge composes with strain slicing (nested in a pkey strain)",
     SECTION("a sibling strain's keyed collection does not leak into the selection")
     {
         base.set("cluster/server/web/output[0]/id", "x")
-            .set("cluster/server/api/output[0]/id", "p");  // a different strain
+                .set("cluster/server/api/output[0]/id", "p"); // a different strain
         over.set("cluster/server/web/output[0]/id", "y");
         load_options opt;
         opt.selection = "web";
-        auto r = load_config(space, source_stack{std::move(base), std::move(over)}, opt);
+        auto r        = load_config(space, source_stack{std::move(base), std::move(over)}, opt);
         REQUIRE(r.has_value());
         auto ids = r->get_all("cluster/server/output/id");
         std::sort(ids.begin(), ids.end());
-        REQUIRE(ids == std::vector<std::string>{"x", "y"});  // 'p' (api strain) excluded
+        REQUIRE(ids == std::vector<std::string>{"x", "y"}); // 'p' (api strain) excluded
     }
 }
 
 TEST_CASE("a CLI plain-ordinal path under a keyed-merge container is recognized "
-          "as an override, not swallowed as a flat leaf", "[keyed]")
+          "as an override, not swallowed as a flat leaf",
+          "[keyed]")
 {
     auto space = make_space(merge_mode::unite);
 
@@ -220,7 +215,8 @@ TEST_CASE("a CLI plain-ordinal path under a keyed-merge container is recognized 
 }
 
 TEST_CASE("flat multi-leaf entries under a keyed-merge container group per "
-          "(rank, container) into one instance", "[keyed]")
+          "(rank, container) into one instance",
+          "[keyed]")
 {
     auto space = make_space(merge_mode::unite);
 
@@ -229,10 +225,10 @@ TEST_CASE("flat multi-leaf entries under a keyed-merge container group per "
 
     runtime_source flat_override;
     flat_override.set("endpoints/output/name", "c")
-                 .set("endpoints/output/addr", "10.0.0.1");
+            .set("endpoints/output/addr", "10.0.0.1");
 
     auto r = load_config(space,
-        source_stack{std::move(base), std::move(flat_override)}, {});
+                         source_stack{std::move(base), std::move(flat_override)}, {});
     REQUIRE(r.has_value());
 
     auto n = names(*r);
@@ -259,9 +255,9 @@ TEST_CASE("flat multi-leaf entries under a keyed-merge container arriving "
     // "x"'s instance (or fabricate a spurious third instance).
     runtime_source flat_field_major;
     flat_field_major.set("endpoints/output/name", "x")
-                    .set("endpoints/output/name", "y")
-                    .set("endpoints/output/addr", "10.0.0.1")
-                    .set("endpoints/output/addr", "10.0.0.2");
+            .set("endpoints/output/name", "y")
+            .set("endpoints/output/addr", "10.0.0.1")
+            .set("endpoints/output/addr", "10.0.0.2");
 
     auto r = load_config(space, source_stack{std::move(flat_field_major)}, {});
     REQUIRE_FALSE(r.has_value());
@@ -271,7 +267,8 @@ TEST_CASE("flat multi-leaf entries under a keyed-merge container arriving "
 }
 
 TEST_CASE("a flat source without duplicate_keys cannot address two keyed "
-          "instances in one layer", "[keyed]")
+          "instances in one layer",
+          "[keyed]")
 {
     auto space = make_space(merge_mode::unite);
 

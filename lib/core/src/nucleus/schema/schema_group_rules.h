@@ -1,6 +1,7 @@
 #ifndef HPP_GUARD_NUCLEUS_SCHEMA_SCHEMA_GROUP_RULES_H
 #define HPP_GUARD_NUCLEUS_SCHEMA_SCHEMA_GROUP_RULES_H
 
+#include "nucleus/schema/schema.h"
 #include "nucleus/schema/identity_group.h"
 #include "nucleus/schema/constraint_group.h"
 #include "nucleus/schema/schema_attach_rules.h"
@@ -14,6 +15,7 @@
 
 #include "nucleus/utility/escaped_text.h"
 
+#include <span>
 #include <string>
 #include <vector>
 #include <algorithm>
@@ -149,6 +151,27 @@ inline schema_attach_result check_identity_group(const identity_group_spec  &gro
     if(auto r = check_identity_members_distinct(group); !r)
         return r;
     return check_identity_members_declared(group, defined);
+}
+
+inline std::string merge_key_field(std::span<const identity_group_spec> groups, const std::string &element_path)
+{
+    for(const identity_group_spec &g : groups)
+        for(const std::string &m : g.members)
+            if(extended_path(g.container().str(), m) == element_path)
+                return g.field;
+    return {};
+}
+
+// Judged on the finished schema: the identity group that provides the merge key is registered after the element.
+inline schema_attach_result check_keyed_merge_identified(std::span<const schema_element>      declared,
+                                                         std::span<const identity_group_spec> groups)
+{
+    for(const schema_element &el : declared)
+        if(el.repeated && el.merge != merge_mode::replace_by_ordinal && merge_key_field(groups, el.declared_path().str()).empty())
+            return unexpected(nucleus::format(
+                    "repeated element '{}' declares a keyed merge mode but no identity group provides its merge key",
+                    escaped_text(el.declared_path().str())));
+    return {};
 }
 
 }

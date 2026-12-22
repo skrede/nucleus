@@ -94,7 +94,12 @@ public:
 
     const std::vector<schema_element> &elements() const { return m_elements; }
 
-    schema_attach_result enforceable() const { return check_unique_can_fire(m_elements); }
+    schema_attach_result enforceable() const
+    {
+        if(auto refused = check_unique_can_fire(m_elements); !refused)
+            return refused;
+        return check_keyed_merge_identified(m_elements, m_identity_groups);
+    }
 
     schema_attach_result attach_constraint_group(constraint_group group)
     {

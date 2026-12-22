@@ -52,4 +52,5 @@ if(NUCLEUS_BUILD_SOURCE_XML)
     nucleus_add_test(typed_shape_test LINK nucleus::xml nucleus::env)
     nucleus_add_test(path_declared_child_test
         LINK nucleus::xml nucleus::runtime nucleus::env nucleus::argv)
+    nucleus_add_test(empty_identity_test LINK nucleus::xml nucleus::runtime nucleus::env nucleus::argv)
 endif()

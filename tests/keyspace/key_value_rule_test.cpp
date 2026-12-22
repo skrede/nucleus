@@ -36,9 +36,14 @@ TEST_CASE("a key value shaped like an ordinal cannot name an instance", "[keyspa
     CHECK(fault_in_server("x[0]") == "primary-key value 'x[0]' in container 'cluster/server' is shaped like a repeated-instance ordinal ('[n]'), which this container does not declare a repeated child at; rename the key value");
 }
 
+TEST_CASE("an empty key value names no instance", "[keyspace][key]")
+{
+    CHECK(fault_in_server("") == "primary-key value '' in container 'cluster/server' is empty: an empty value names no instance; give it a value or leave the entry out");
+}
+
 TEST_CASE("any other key value can name an instance", "[keyspace][key]")
 {
-    for(const std::string key : {"web", "webport", "Port", "x[y]", "[0]", "${env.X}", ""})
+    for(const std::string key : {"web", "webport", "Port", "x[y]", "[0]", "${env.X}"})
     {
         CAPTURE(key);
         CHECK(fault_in_server(key) == std::nullopt);

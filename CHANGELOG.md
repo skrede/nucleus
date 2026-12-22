@@ -394,6 +394,24 @@ additions. Entries describe behavior, not internals.
   to the name of a repeated child returned `errc::malformed_source`. Both return
   `errc::schema_violation` now &mdash; a changed error code. An override with a usable
   value still returns `errc::layering_violation`.
+- **An empty identity value is now refused.** An empty primary-key value from a runtime,
+  environment or argv source, such as `cluster/server/name=`, fails the load with
+  `errc::schema_violation` naming the container, and so does an empty identifier of a
+  collection merged by key, from any source, documents included: `endpoints/output/name=`,
+  `<output><name/></output>` and `<output name=""/>` name the identifier and the
+  collection. Under 0.4.2 each loaded as an instance with an empty name, for example from
+  an environment variable that was set but empty. This turns a previously clean load into
+  a failure. Give the value, or leave the entry out.
+
+### Keyed-merge collections
+
+- **A keyed merge mode without an identity group is now refused when the space is
+  built.** A repeated element merged by `merge_mode::unite` or `merge_mode::replace_by_key`
+  needs an identity group that provides its merge key. Without one,
+  `config_space_builder::build()` returns `errc::rejected_registration` naming the element,
+  and leaves the builder usable. Under 0.4.2 the space was built and every load failed with
+  `errc::schema_violation`. This turns a previously clean build into a failure and moves
+  the error from the load to `build()`. Register the identity group.
 
 ### Exception specifications
 
