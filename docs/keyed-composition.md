@@ -85,8 +85,9 @@ every value, at `endpoints/output[0]/tag[0]` and `endpoints/output[0]/tag[1]`.
 A path must give the ordinal of each repeated element nested in the instance or enclosing the
 collection (`endpoints/output[0]/hop[0]/host`), or the load fails with `errc::malformed_source`.
 The merge runs after all layers are folded and before strain slicing, so it sees every layer
-and the key is still present; it composes correctly with primary-key strain selection (a
-keyed collection nested inside a selected strain merges within that strain).
+and the key is still present; it composes with primary-key strain selection (a keyed
+collection nested inside a selected strain merges within that strain), apart from the known
+limitation under [Interactions](#interactions).
 
 ## Flat sources
 
