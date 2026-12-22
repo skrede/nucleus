@@ -227,6 +227,14 @@ innermost instance the addressed path names: a layer setting
 `cluster/node[1]/route[0]/target` replaces `route[0]` wholly and leaves both
 `route[1]` and the rest of `node[1]` in place, whereas a layer setting
 `cluster/node[1]/port` replaces `node[1]` wholly, nested routes included.
+The rule holds when the routes are merged by key: a layer setting only
+`cluster/node[1]/route[0]/target` merges the routes by their mode and keeps the
+rest of `node[1]`, whereas a layer setting `cluster/node[1]/port` replaces
+`node[1]` with its routes and keeps only the routes it supplies itself. Within an
+instance of the container that holds the primary key, and under
+`strain_scope_policy::file_level` for a layer of an inheritance chain when the
+space declares a primary key, replacing the enclosing instance still leaves its
+keyed collections to their merge mode.
 `extend=` may not target a repeated container (`errc::layering_violation`).
 `repeated` requires no `identity` or `unique` declaration: the three axes are
 orthogonal — `repeated` governs placement, `identity` governs strain selection,

@@ -9,11 +9,6 @@
 
 namespace nucleus::feature_matrix {
 
-inline constexpr mechanism nested_keyed_collection_outlives_its_instance{
-        [](const cell &at)
-        { return keyed(at) && at.place == anchor_place::under_repeated && whole_instances(at); },
-        outcome::violated, reason_fragments{"1 mixed: path:base.xml + stack[0] in cluster/node[0];"}};
-
 // Under the file-level policy that reaches keyed routes outside the strain's container too.
 inline bool keyed_collection_ignores_the_strain_scope(const cell &at)
 {
@@ -32,7 +27,6 @@ inline constexpr mechanism strain_merges_an_ordinal_instance_by_field{
         outcome::violated, reason_fragments{"1 mixed: path:base.xml + stack[0] in cluster/server/node[0]/route[0];"}};
 
 inline constexpr std::array single_layer_mechanisms{
-        nested_keyed_collection_outlives_its_instance,
         ignored_strain_scope_mixes_an_instance,
         strain_merges_an_ordinal_instance_by_field};
 

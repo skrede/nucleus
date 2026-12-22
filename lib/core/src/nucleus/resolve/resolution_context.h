@@ -68,7 +68,7 @@ public:
             , m_cli_ordinal(m_schema)
             , m_marks(m_schema)
             , m_conversion(m_building, m_provenance, m_schema, m_converters, m_typed)
-            , m_merge(m_building, m_provenance, m_keyed)
+            , m_merge(m_building, m_provenance, m_keyed, m_displaced, m_schema)
             , m_references(m_building, m_tree_tokenizer, m_budget)
             , m_gate(m_building, m_schema, m_keyed_satisfied, m_marks, [this](bool marked)
                      { return group_snapshot(marked); })
@@ -118,7 +118,7 @@ public:
         return m_entry.verdict({});
     }
 
-    expected<void, resolve_fold_error> merge_keyed_collections() { return m_merge.merge(); }
+    expected<void, resolve_fold_error> merge_keyed_collections(strain_scope_policy policy = strain_scope_policy::space_open_container_closed) { return m_merge.merge(policy); }
 
     expected<void, resolve_fold_error>
     slice(const std::optional<std::string> &selection = std::nullopt,

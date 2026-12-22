@@ -46,7 +46,7 @@ std::string replaced_by_label(const std::string &node, merge_mode mode)
 }
 
 // A plain field makes the enclosing instance the replaced unit (docs/api-using.md, "Repeated elements").
-TEST_CASE("replacing an instance replaces the keyed collections nested in it", "[known_failing][keyed][!shouldfail]")
+TEST_CASE("replacing an instance replaces the keyed collections nested in it", "[keyed]")
 {
     const std::vector<std::string> outcomes{replaced_by_label("cluster/node[0]", merge_mode::unite),
                                             replaced_by_label("cluster/node[0]", merge_mode::replace_by_key)};

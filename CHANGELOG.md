@@ -473,6 +473,24 @@ additions. Entries describe behavior, not internals.
   `errc::malformed_source` naming the repeated element, as they do without a merge mode.
   Under 0.4.2 each loaded at the path without an ordinal. This turns a previously clean load
   into a failure. Give the ordinal: `hop[0]`, `node[0]`, `s[0]`.
+- **A layer that writes a plain field of an instance now replaces the keyed collections in
+  it.** Writing `cluster/node[0]/label` replaces `node[0]` whole, its collections merged by
+  key included: a base `node[0]` with `label=L` and outputs `a` and `b`, under a layer giving
+  `label=N` and output `x`, loads `label=N` with `x` alone, in whichever order the layer gives
+  the two. A layer that writes only into the collection, `cluster/node[0]/output[0]/name=x`,
+  merges the outputs by their mode and keeps the rest of the instance, as before. Under 0.4.2
+  the lower outputs stayed beside the upper ones &mdash; a silent value change. To keep the
+  lower outputs, write only into the collection. Within an instance of the container that
+  holds the primary key, and under `strain_scope_policy::file_level` for a layer of an
+  inheritance chain when the space declares a primary key, replacing the enclosing instance
+  still leaves its keyed collections to their merge mode.
+- **Inputs that the replaced instance used to conflict with now load.** Under
+  `merge_mode::unite`, a layer that replaces the instance and supplies an output key the lower
+  instance held (`label=N` with output `a` over a base output `a`) loads the upper `a`; under
+  0.4.2 it was refused with `errc::layering_violation` as introduced at two layers. A `unique`
+  value of an output the replacement removed is no longer compared: a base output `a` with
+  `port=1`, under a layer giving `label=N` and output `b` with `port=1`, loads; under 0.4.2 it
+  was refused with `errc::schema_violation`. A previously refused input now loads.
 
 ### Exception specifications
 

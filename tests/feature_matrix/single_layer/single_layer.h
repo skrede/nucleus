@@ -23,12 +23,14 @@
 namespace nucleus::feature_matrix {
 
 // The innermost indexed instance, except that a keyed route is one unit with everything beneath it and belongs to the
-// ordinal instance that encloses it, if there is one. Empty for a key outside every instance.
+// enclosing ordinal instance when a layer above the base, a whole overlay or a strain's derived document, writes that
+// instance itself. Empty for a key outside every instance.
 inline std::string replacement_unit(const cell &at, const std::string &key)
 {
-    const std::string route = route_of(at, key);
+    const std::string route         = route_of(at, key);
+    const bool        node_replaced = at.place == anchor_place::under_repeated && (whole_instances(at) || strained(at));
     if(keyed(at) && !route.empty())
-        return at.place == anchor_place::under_repeated ? route.substr(0, route.rfind('/')) : route;
+        return node_replaced ? route.substr(0, route.rfind('/')) : route;
     const std::size_t end = key.rfind("]/");
     return end == std::string::npos ? "" : key.substr(0, end + 1);
 }

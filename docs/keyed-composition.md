@@ -126,5 +126,8 @@ deterministic, schema-free, and lossless.
   two, and can refuse a route that is valid on its own. State every field of such an element
   in the named instance.
 - Identity-group uniqueness is enforced on the **merged** tree.
+- A layer that writes a plain field of the instance enclosing a keyed collection replaces that
+  instance whole, so only the elements that layer supplies remain; a layer that writes only into
+  the collection merges it by its mode (see the docs/api-using.md section "Repeated elements").
 - A flat layer's instances are grouped by their identifier before the merge (see
   [Flat sources](#flat-sources)), so the merge sees the same instances whichever form a layer used.
