@@ -18,7 +18,8 @@
 namespace nucleus {
 
 // A sweep inside a primary-keyed instance, or one by an inheritance chain under file_level when the space has a primary key, is
-// judged against the strain's scope, which is known only during the slice, so such a sweep does not count here.
+// not counted: the strain scope that would judge it is known only during the slice, which never judges a keyed collection, so the
+// lower collection stays beside the replacement. This is a known limitation, not the intended merge.
 class keyed_admission
 {
 public:

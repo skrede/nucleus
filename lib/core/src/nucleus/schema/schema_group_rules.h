@@ -103,14 +103,11 @@ inline schema_attach_result check_identity_members_declared(const identity_group
 inline schema_attach_result check_identity_members_distinct(const identity_group_spec &group)
 {
     for(auto m = group.members.begin(); m != group.members.end(); ++m)
-    {
-        if(std::find(group.members.begin(), m, *m) == m)
-            continue;
-        return unexpected(nucleus::format(
-                "identity group '{}' lists member '{}' twice: a member element-type "
-                "contributes its instances to the namespace once",
-                escaped_text(group.name), escaped_text(*m)));
-    }
+        if(std::find(group.members.begin(), m, *m) != m)
+            return unexpected(nucleus::format(
+                    "identity group '{}' lists member '{}' twice: a member element-type "
+                    "contributes its instances to the namespace once",
+                    escaped_text(group.name), escaped_text(*m)));
     return {};
 }
 
@@ -181,6 +178,18 @@ inline schema_attach_result check_keyed_merge_repeated(std::span<const schema_el
             return unexpected(nucleus::format(
                     "element '{}' declares a keyed merge mode but does not repeat: a keyed merge mode needs a repeated element",
                     escaped_text(el.declared_path().str())));
+    return {};
+}
+
+inline schema_attach_result check_keyed_merge_not_nested(std::span<const schema_element> declared)
+{
+    for(const schema_element &outer : declared)
+        for(const schema_element &inner : declared)
+            if(outer.merge != merge_mode::replace_by_ordinal && inner.merge != merge_mode::replace_by_ordinal &&
+               inner.declared_path().str().starts_with(outer.declared_path().str() + key_path::separator))
+                return unexpected(nucleus::format(
+                        "element '{}' declares a keyed merge mode inside keyed collection '{}', whose merge already decides it",
+                        escaped_text(inner.declared_path().str()), escaped_text(outer.declared_path().str())));
     return {};
 }
 

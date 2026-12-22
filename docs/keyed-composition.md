@@ -62,6 +62,9 @@ therefore **require an `identity_group`** (see [constraint-groups.md](constraint
 whose `field` is the merge key. A keyed mode with no covering identity group refuses to build:
 `config_space_builder::build()` returns `errc::rejected_registration`, and so does a keyed mode on
 an element that is not a `repeated_element`, since only a repeated element has instances to merge.
+So does a keyed mode on an element inside a collection merged by key: the merge of the enclosing
+collection already decides the inner one. Leave the inner element on `replace_by_ordinal`; an
+identity group on it still refuses a duplicate key within an instance.
 An instance missing its key, or giving it an empty value, fails the load with
 `errc::schema_violation`:
 
@@ -131,5 +134,9 @@ deterministic, schema-free, and lossless.
 - A layer that writes a plain field of the instance enclosing a keyed collection replaces that
   instance whole, so only the elements that layer supplies remain; a layer that writes only into
   the collection merges it by its mode (see the docs/api-using.md section "Repeated elements").
+  Two cases are a known limitation, to be fixed: within an instance of the container that holds
+  the primary key, and under `strain_scope_policy::file_level` for a layer of an inheritance chain
+  when the space declares a primary key, the collection is still merged by its mode, so lower
+  elements can stay beside the replacement.
 - A flat layer's instances are grouped by their identifier before the merge (see
   [Flat sources](#flat-sources)), so the merge sees the same instances whichever form a layer used.

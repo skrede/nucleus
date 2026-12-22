@@ -1,7 +1,6 @@
 #ifndef HPP_GUARD_NUCLEUS_SCHEMA_SCHEMA_REGISTRY_H
 #define HPP_GUARD_NUCLEUS_SCHEMA_SCHEMA_REGISTRY_H
 
-#include "nucleus/schema/anchor.h"
 #include "nucleus/schema/schema.h"
 #include "nucleus/schema/projection.h"
 #include "nucleus/schema/identity_group.h"
@@ -15,7 +14,6 @@
 #include "nucleus/schema/schema_canonicalization.h"
 
 #include "nucleus/format.h"
-#include "nucleus/expected.h"
 #include "nucleus/identity.h"
 
 #include "nucleus/keyspace/key_path.h"
@@ -99,7 +97,9 @@ public:
             return refused;
         if(auto refused = check_keyed_merge_identified(m_elements, m_identity_groups); !refused)
             return refused;
-        return check_keyed_merge_repeated(m_elements);
+        if(auto refused = check_keyed_merge_repeated(m_elements); !refused)
+            return refused;
+        return check_keyed_merge_not_nested(m_elements);
     }
 
     schema_attach_result attach_constraint_group(constraint_group group)

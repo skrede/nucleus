@@ -77,9 +77,9 @@ config_space node_outputs(merge_mode mode)
     return builder_result_test::built(builder);
 }
 
-config_space nested_keyed(merge_mode mode)
+config_space nested_identified(merge_mode mode)
 {
-    config_space_builder builder = output_builder(mode, {merging(repeated_output_field("s"), mode), element("k", anchor::keyspace("endpoints/output/s"))});
+    config_space_builder builder = output_builder(mode, {repeated_output_field("s"), element("k", anchor::keyspace("endpoints/output/s"))});
     if(mode != merge_mode::replace_by_ordinal)
     {
         key_by_name(builder);
@@ -168,16 +168,16 @@ TEST_CASE("the repeated element enclosing a keyed collection must be addressed",
     CHECK(outcome(load_values(node_outputs(merge_mode::unite), {{"cluster/node[0]/output/name", "a"}})) == control);
 }
 
-TEST_CASE("a keyed collection inside a keyed instance must be addressed", "[keyed][addressing]")
+TEST_CASE("an identified collection inside a keyed instance must be addressed", "[keyed][addressing]")
 {
     const flat_fields              unaddressed{{"endpoints/output[0]/name", "a"}, {"endpoints/output[0]/s/k", "1"}};
     const std::vector<std::string> fragments{"addresses repeated container 'endpoints/output/s'"};
-    check_refused(load_values(nested_keyed(merge_mode::replace_by_ordinal), unaddressed), errc::malformed_source, fragments);
-    check_refused(load_values(nested_keyed(merge_mode::unite), unaddressed), errc::malformed_source, fragments);
+    check_refused(load_values(nested_identified(merge_mode::replace_by_ordinal), unaddressed), errc::malformed_source, fragments);
+    check_refused(load_values(nested_identified(merge_mode::unite), unaddressed), errc::malformed_source, fragments);
     const flat_fields addressed{{"endpoints/output[0]/name", "a"}, {"endpoints/output[0]/s[0]/k", "1"}};
-    const std::string control = outcome(load_values(nested_keyed(merge_mode::replace_by_ordinal), addressed));
+    const std::string control = outcome(load_values(nested_identified(merge_mode::replace_by_ordinal), addressed));
     CHECK(control == "loaded endpoints/output[0]/name=a endpoints/output[0]/s[0]/k=1");
-    CHECK(outcome(load_values(nested_keyed(merge_mode::unite), addressed)) == control);
+    CHECK(outcome(load_values(nested_identified(merge_mode::unite), addressed)) == control);
 }
 
 TEST_CASE("a flat field that does not repeat, given twice in one instance, is still refused", "[keyed][repeated_leaf][flat]")

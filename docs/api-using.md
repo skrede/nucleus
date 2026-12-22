@@ -230,11 +230,12 @@ innermost instance the addressed path names: a layer setting
 The rule holds when the routes are merged by key: a layer setting only
 `cluster/node[1]/route[0]/target` merges the routes by their mode and keeps the
 rest of `node[1]`, whereas a layer setting `cluster/node[1]/port` replaces
-`node[1]` with its routes and keeps only the routes it supplies itself. Within an
-instance of the container that holds the primary key, and under
-`strain_scope_policy::file_level` for a layer of an inheritance chain when the
-space declares a primary key, replacing the enclosing instance still leaves its
-keyed collections to their merge mode.
+`node[1]` with its routes and keeps only the routes it supplies itself. Two cases
+are a known limitation, to be fixed: within an instance of the container that holds
+the primary key, and under `strain_scope_policy::file_level` for a layer of an
+inheritance chain when the space declares a primary key, replacing the enclosing
+instance still merges its keyed collections by their mode, so lower routes can stay
+beside the replacement.
 `extend=` may not target a repeated container (`errc::layering_violation`).
 `repeated` requires no `identity` or `unique` declaration: the three axes are
 orthogonal — `repeated` governs placement, `identity` governs strain selection,
@@ -397,10 +398,10 @@ either registration returns `errc::rejected_registration`. Put `unique` on the f
 that carries the value, `cluster/server/auth/user` instead of `cluster/server/auth`.
 
 A primary-key value names one path segment. A value that holds a `/`, equals a
-declared child of its container (`port` in `cluster/server`) or is shaped like an
-ordinal (`x[0]`) refuses the load with `errc::schema_violation`, from every source. An
-empty value names no instance: from a runtime, environment or argv source, such as
-`cluster/server/name=`, it is refused with the same code. A
+declared child of its container (`port` in `cluster/server`), is shaped like an
+ordinal (`x[0]`) or is empty refuses the load with `errc::schema_violation`, from every
+source: an empty value names no instance, whether a runtime, environment or argv source
+gives `cluster/server/name=` or a document gives `<server name="">`. A
 key written in the path has to agree with the key field: `cluster/server/a/name=a`
 loads, `cluster/server/a/name=b` is refused with the same code, naming both. Every entry
 a source emits is checked after token expansion, in unselected instances too. A value

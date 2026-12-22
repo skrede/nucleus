@@ -145,6 +145,8 @@ TEST_CASE("merging keyed collections again lays the configuration that the last 
     const fields              once   = frozen_after({closed});
     CHECK(once == fields{{"cluster/node[0]/label from stack[1]", "N"}, {"cluster/node[1]/output[0]/name from stack[0]", "b"}, {"cluster/node[1]/output[1]/name from stack[1]", "c"}});
     CHECK(frozen_after({closed, closed}) == once);
-    CHECK(frozen_after({strain_scope_policy::file_level}).size() == once.size() + 1);
+    fields kept_beside = once;
+    kept_beside.insert(kept_beside.begin() + 1, {"cluster/node[0]/output[0]/name from stack[0]", "a"});
+    CHECK(frozen_after({strain_scope_policy::file_level}) == kept_beside);
     CHECK(frozen_after({strain_scope_policy::file_level, closed}) == once);
 }

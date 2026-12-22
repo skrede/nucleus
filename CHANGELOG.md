@@ -421,6 +421,15 @@ additions. Entries describe behavior, not internals.
   `errc::rejected_registration` naming the element: a keyed merge mode needs a repeated
   element. Under 0.4.2 the space was built and the mode was ignored. This turns a previously
   clean build into a failure. Mark the element repeated, or drop the mode.
+- **A keyed merge mode inside a collection merged by key is now refused when the space is
+  built.** With `endpoints/output` merged by `merge_mode::unite` or
+  `merge_mode::replace_by_key`, giving a repeated `endpoints/output/s` either mode as well
+  makes `config_space_builder::build()` return `errc::rejected_registration` naming both
+  elements: the merge of the enclosing collection already decides the inner one. Under 0.4.2
+  the space was built and the inner mode had no effect, so `s` was stored as it is without a
+  mode. This turns a previously clean build into a failure. Leave the inner element on
+  `replace_by_ordinal`; an identity group on it still refuses a duplicate key within an
+  instance.
 - **Flat entries of a collection merged by key are grouped by the identifier.** In a
   runtime, environment or argv layer, the identifier (the identity group's `field`) opens
   each instance, and the fields after it belong to that instance until the next identifier,
@@ -476,12 +485,11 @@ additions. Entries describe behavior, not internals.
   leaf. Under 0.4.2 the artifact reloaded, carrying the one value the merge had kept. This
   turns a previously clean load into a failure.
 - **A path below a keyed instance must name an instance of every repeated element on it.**
-  `endpoints/output[0]/hop/host=h` (a repeated `hop` inside the output),
-  `cluster/node/output[0]/name=a` (a repeated `node` enclosing the collection), and
-  `endpoints/output[0]/s/k=1` (a keyed collection `s` inside the output) now fail with
+  `endpoints/output[0]/hop/host=h` (a repeated `hop` inside the output) and
+  `cluster/node/output[0]/name=a` (a repeated `node` enclosing the collection) now fail with
   `errc::malformed_source` naming the repeated element, as they do without a merge mode.
   Under 0.4.2 each loaded at the path without an ordinal. This turns a previously clean load
-  into a failure. Give the ordinal: `hop[0]`, `node[0]`, `s[0]`.
+  into a failure. Give the ordinal: `hop[0]`, `node[0]`.
 - **A layer that writes a plain field of an instance now replaces the keyed collections in
   it.** Writing `cluster/node[0]/label` replaces `node[0]` whole, its collections merged by
   key included: a base `node[0]` with `label=L` and outputs `a` and `b`, under a layer giving
@@ -489,10 +497,11 @@ additions. Entries describe behavior, not internals.
   the two. A layer that writes only into the collection, `cluster/node[0]/output[0]/name=x`,
   merges the outputs by their mode and keeps the rest of the instance, as before. Under 0.4.2
   the lower outputs stayed beside the upper ones &mdash; a silent value change. To keep the
-  lower outputs, write only into the collection. Within an instance of the container that
-  holds the primary key, and under `strain_scope_policy::file_level` for a layer of an
-  inheritance chain when the space declares a primary key, replacing the enclosing instance
-  still leaves its keyed collections to their merge mode.
+  lower outputs, write only into the collection. Two cases are a known limitation, to be
+  fixed: within an instance of the container that holds the primary key, and under
+  `strain_scope_policy::file_level` for a layer of an inheritance chain when the space
+  declares a primary key, replacing the enclosing instance still merges its keyed collections
+  by their mode, so lower outputs can stay beside the replacement.
 - **Inputs that the replaced instance used to conflict with now load.** Under
   `merge_mode::unite`, a layer that replaces the instance and supplies an output key the lower
   instance held (`label=N` with output `a` over a base output `a`) loads the upper `a`; under
