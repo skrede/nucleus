@@ -63,7 +63,7 @@ std::vector<std::string> under_freezing_policies(const std::string &path)
 }
 
 // Both policies freeze the strain at the layer that defines it (docs/api-using.md, the table of scope policies).
-TEST_CASE("a keyed collection obeys the strain scope policy", "[known_failing][strain][!shouldfail]")
+TEST_CASE("a keyed collection obeys the strain scope policy", "[strain]")
 {
     REQUIRE(under_freezing_policies("cluster/server/output[0]/path") == std::vector<std::string>{"/base", "/base"});
 }

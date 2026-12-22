@@ -2,13 +2,15 @@
 #define HPP_GUARD_NUCLEUS_RESOLVE_PREVIEW_CONTENT_H
 
 #include "nucleus/resolve/cli_ordinal.h"
+#include "nucleus/resolve/sweep_index.h"
 #include "nucleus/resolve/displaced_values.h"
+#include "nucleus/resolve/content_admission.h"
+#include "nucleus/resolve/keyed_merge_state.h"
 
 #include "nucleus/keyspace/value.h"
 #include "nucleus/keyspace/key_path.h"
 #include "nucleus/keyspace/keyspace.h"
 #include "nucleus/keyspace/provenance.h"
-#include "nucleus/keyspace/canonical_path.h"
 
 #include "nucleus/schema/schema_registry.h"
 
@@ -23,13 +25,14 @@
 namespace nucleus {
 
 // A path is laid with every displaced version of it and with what replaced the units around it, which is all the scope reads
-// to decide what the path holds.
+// to decide what the path holds. `merged` holds the containers merged by key that name no instance and are composed with it.
 struct preview_selection
 {
     std::set<std::string>    paths;
     std::vector<std::string> ranges;
     std::set<std::size_t>    displaced;
     std::set<std::size_t>    swept;
+    std::set<std::string>    merged;
 };
 
 struct preview_part
@@ -45,10 +48,12 @@ class preview_content
     using positions = std::map<std::string, std::vector<std::size_t>>;
 
 public:
-    preview_content(const keyspace &building, const provenance &prov, const displaced_values &displaced)
+    preview_content(const keyspace &building, const provenance &prov, const displaced_values &displaced, const keyed_merge_state &keyed)
             : m_building(building)
             , m_provenance(prov)
             , m_displaced(displaced)
+            , m_sweeps(displaced)
+            , m_keyed(keyed)
     {
     }
 
@@ -56,26 +61,20 @@ public:
     {
         m_paths.clear();
         m_displaced_at.clear();
-        m_swept_in.clear();
         for(const key_path &path : m_building.paths())
             m_paths.push_back(path.str());
         for(std::size_t i = 0; i < m_displaced.all().size(); ++i)
             m_displaced_at[m_displaced.all()[i].path.str()].push_back(i);
-        for(std::size_t i = 0; i < m_displaced.sweeps().size(); ++i)
-            m_swept_in[m_displaced.sweeps()[i].unit.str()].push_back(i);
+        m_sweeps.open();
     }
 
-    // A unit ends right before a separator or an ordinal bracket, as in the index of the replacements.
     void lay(preview_selection &chosen, const std::string &path) const
     {
         if(!chosen.paths.insert(path).second)
             return;
         if(const auto at = m_displaced_at.find(path); at != m_displaced_at.end())
             chosen.displaced.insert(at->second.begin(), at->second.end());
-        for(std::size_t end = 1; end <= path.size(); ++end)
-            if(end == path.size() || path[end] == key_path::separator || path[end] == '[')
-                if(const auto in = m_swept_in.find(path.substr(0, end)); in != m_swept_in.end())
-                    chosen.swept.insert(in->second.begin(), in->second.end());
+        m_sweeps.around(path, chosen.swept);
     }
 
     std::vector<std::string> lay_below(preview_selection &chosen, const std::string &prefix) const
@@ -96,17 +95,21 @@ public:
     preview_selection neighborhood(const schema_registry &schema, const cli_ordinal &overrides, const key_path &container, const std::string &key) const
     {
         preview_selection chosen;
-        for(const std::string &own : lay_below(chosen, extended_path(container.str(), key) + key_path::separator))
+        const std::string own_prefix = own_prefix_of(container, key);
+        for(const std::string &own : lay_below(chosen, own_prefix))
+            lay_unified(chosen, container, schema.canonical(own).unified);
+        for(const auto &[own, _] : m_keyed.parked_below(own_prefix))
         {
-            const std::string unified = schema.canonical(own).unified;
-            const std::size_t bracket = unified.find('[', container.str().size());
-            lay(chosen, unified);
-            if(bracket != std::string::npos && !preview_content::covers(chosen, unified.substr(0, bracket + 1)))
-                lay_below(chosen, unified.substr(0, bracket + 1));
+            lay(chosen, own);
+            lay_unified(chosen, container, schema.canonical(own).unified + "[");
         }
         for(const std::string &instance : overrides.instances())
             if(schema.canonical(instance).key.empty())
-                lay_below(chosen, instance);
+            {
+                const std::string merged = m_keyed.unnamed_around(instance);
+                lay_below(chosen, merged.empty() ? instance : merged + "[");
+            }
+        choose_merged(chosen);
         return chosen;
     }
 
@@ -144,7 +147,29 @@ private:
     const displaced_values  &m_displaced;
     std::vector<std::string> m_paths;
     positions                m_displaced_at;
-    positions                m_swept_in;
+    sweep_index              m_sweeps;
+    const keyed_merge_state &m_keyed;
+
+    void lay_unified(preview_selection &chosen, const key_path &container, const std::string &unified) const
+    {
+        const std::size_t bracket = unified.find('[', container.str().size());
+        if(bracket != std::string::npos && !preview_content::covers(chosen, unified.substr(0, bracket + 1)))
+            lay_below(chosen, unified.substr(0, bracket + 1));
+        lay(chosen, unified);
+    }
+
+    void choose_merged(preview_selection &chosen) const
+    {
+        for(const std::string &prefix : chosen.ranges)
+        {
+            if(prefix.ends_with('[') && m_keyed.unnamed().contains(prefix.substr(0, prefix.size() - 1)))
+                chosen.merged.insert(prefix.substr(0, prefix.size() - 1));
+            for(auto at = m_keyed.unnamed().lower_bound(prefix); at != m_keyed.unnamed().end() && at->starts_with(prefix); ++at)
+                chosen.merged.insert(*at);
+        }
+        for(const std::string &container : chosen.merged)
+            lay(chosen, container);
+    }
 };
 
 }

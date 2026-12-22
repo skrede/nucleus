@@ -10,10 +10,13 @@
 #include "nucleus/schema/schema_group_rules.h"
 
 #include <map>
+#include <set>
+#include <ranges>
 #include <string>
 #include <vector>
 #include <cstddef>
 #include <utility>
+#include <algorithm>
 
 namespace nucleus {
 
@@ -29,6 +32,9 @@ public:
         std::string value;
         origin      prov;
     };
+
+    // By the container path as written, key segment included.
+    using parked_entries = std::map<std::string, std::vector<keyed_instance_entry>>;
 
     void build(const schema_registry &schema)
     {
@@ -53,19 +59,36 @@ public:
 
     const std::string &field_of(const std::string &canonical) const { return m_keyed_fields.at(canonical); }
 
-    const std::string &canonical_of_actual(const std::string &actual) const { return m_actual_to_canonical.at(actual); }
-
-    std::map<std::string, std::vector<keyed_instance_entry>> &accumulator() { return m_keyed_accumulator; }
-
-    void divert(const std::string &actual_container, const std::string &canonical,
-                keyed_instance_entry &&entry)
+    void divert(const std::string &container, bool names_instance, keyed_instance_entry &&entry)
     {
-        m_actual_to_canonical[actual_container] = canonical;
-        m_keyed_accumulator[actual_container].push_back(std::move(entry));
+        std::vector<keyed_instance_entry> &entries = m_parked[container];
+        if(entries.empty() && !names_instance)
+            m_unnamed.insert(container);
+        entries.push_back(std::move(entry));
     }
 
-    // Such a collection is finalized across layers by the keyed merge, which knows no strain scope.
-    bool under_keyed_merge(const std::string &canonical_path) const { return collection_of(canonical_path) != nullptr; }
+    const std::vector<keyed_instance_entry> &parked_in(const std::string &container) const { return m_parked.at(container); }
+
+    std::ranges::subrange<parked_entries::const_iterator> parked_below(const std::string &prefix) const
+    {
+        const auto first = m_parked.lower_bound(prefix);
+        return {first, std::find_if_not(first, m_parked.end(), [&prefix](const auto &each)
+                                        { return each.first.starts_with(prefix); })};
+    }
+
+    bool any_in_an_instance() const { return m_parked.size() > m_unnamed.size(); }
+
+    // The containers whose entries name no instance.
+    const std::set<std::string> &unnamed() const { return m_unnamed; }
+
+    // The container of `unnamed` whose element the path lies in, empty for any other path.
+    std::string unnamed_around(const std::string &path) const
+    {
+        for(std::size_t bracket = path.find('['); bracket != std::string::npos; bracket = path.find('[', bracket + 1))
+            if(m_unnamed.contains(path.substr(0, bracket)))
+                return path.substr(0, bracket);
+        return {};
+    }
 
     // The declared path of the merged collection that holds `declared`; null outside every such collection. A prefix sorts before
     // what it starts, so the first match is the shortest.
@@ -92,9 +115,8 @@ private:
     // The two maps carry the same key set: a keyed mode without a covering identity group is refused when the space is built.
     std::map<std::string, merge_mode>  m_keyed_modes;
     std::map<std::string, std::string> m_keyed_fields;
-    // Keyed by the actual container path, whose strain-key segments the slice has not yet stripped.
-    std::map<std::string, std::vector<keyed_instance_entry>> m_keyed_accumulator;
-    std::map<std::string, std::string>                       m_actual_to_canonical;
+    std::set<std::string>              m_unnamed;
+    parked_entries                     m_parked;
 };
 
 }

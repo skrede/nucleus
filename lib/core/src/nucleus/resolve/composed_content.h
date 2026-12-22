@@ -25,12 +25,19 @@ struct held_value
 };
 
 // What one instance loads, by the path without the key segment. `collections` names the declared collections whose ordinals must
-// close up: those that hold content of the instance's own, and those merged by key.
+// close up: those that hold content of the instance's own.
 struct composed_content
 {
     std::map<std::string, held_value> values;
     replacement_index                 replaced;
     std::set<std::string>             collections;
+};
+
+// The declared containers that repeat, and which of the collections merged by key that name no instance are composed.
+struct content_reach
+{
+    const std::set<std::string> &repeated;
+    const std::set<std::string> &unnamed;
 };
 
 inline void note_collections(composed_content &content, const std::set<std::string> &repeated, const std::string &declared)

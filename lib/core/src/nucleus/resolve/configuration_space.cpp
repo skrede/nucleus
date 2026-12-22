@@ -611,8 +611,6 @@ load_result load_config(const config_space &space,
     ctx.set_expansion_budget(options.expansion_budget);
     if(auto folded = ctx.fold(handles); !folded)
         return unexpected(std::move(folded).error());
-    if(auto merged = ctx.merge_keyed_collections(options.scope); !merged)
-        return unexpected(std::move(merged).error());
     if(auto sliced = ctx.slice(options.selection, options.scope); !sliced)
         return unexpected(std::move(sliced).error());
     if(auto applied = ctx.apply_deferred_cli_overrides(); !applied)

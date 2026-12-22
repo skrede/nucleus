@@ -1,11 +1,13 @@
 #ifndef HPP_GUARD_NUCLEUS_RESOLVE_CONTENT_COMPOSITION_H
 #define HPP_GUARD_NUCLEUS_RESOLVE_CONTENT_COMPOSITION_H
 
+#include "nucleus/resolve/sweep_index.h"
 #include "nucleus/resolve/resolve_types.h"
 #include "nucleus/resolve/strain_ledger.h"
 #include "nucleus/resolve/composed_content.h"
 #include "nucleus/resolve/displaced_values.h"
 #include "nucleus/resolve/content_admission.h"
+#include "nucleus/resolve/keyed_composition.h"
 #include "nucleus/resolve/keyed_merge_state.h"
 #include "nucleus/resolve/replacement_index.h"
 
@@ -39,25 +41,38 @@ public:
             : m_building(building)
             , m_provenance(prov)
             , m_schema(schema)
-            , m_keyed(keyed)
             , m_displaced(displaced)
             , m_admission(schema, ledger)
+            , m_merge(schema, keyed, ledger)
     {
     }
 
     // The stored version of a path is its latest and the displaced ones are read newest first, so the last write of a layer wins.
-    expected<composed_content, resolve_fold_error> compose(const composed_instance &instance, const std::set<std::string> &repeated) const
+    expected<composed_content, resolve_fold_error> compose(const composed_instance &instance, const content_reach &reach) const
     {
         composed_content content;
         content.replaced = m_admission.replacements(instance, m_displaced);
         for(const key_path &path : m_building.paths())
-            if(auto offered = offer(instance, repeated, path.str(), *m_building.find(path), *m_provenance.of(path.str()), content); !offered)
+            if(auto offered = offer(instance, reach.repeated, path.str(), *m_building.find(path), *m_provenance.of(path.str()), content); !offered)
                 return unexpected(offered.error());
         for(const displaced_value &each : std::views::reverse(m_displaced.all()))
-            if(auto offered = offer(instance, repeated, each.path.str(), each.val, each.prov, content); !offered)
+            if(auto offered = offer(instance, reach.repeated, each.path.str(), each.val, each.prov, content); !offered)
                 return unexpected(offered.error());
+        if(auto merged = m_merge.compose(instance, reach, content); !merged)
+            return unexpected(merged.error());
         return content;
     }
+
+    expected<composed_content, resolve_fold_error> compose_merged(const composed_instance &instance, const content_reach &reach) const
+    {
+        composed_content content;
+        content.replaced = m_admission.replacements(instance, m_displaced);
+        if(auto merged = m_merge.compose(instance, reach, content); !merged)
+            return unexpected(merged.error());
+        return content;
+    }
+
+    expected<void, resolve_fold_error> check_merged(const composed_instance &instance, const sweep_index &swept) const { return m_merge.check(instance, swept); }
 
     // The instance's own version at the path that would load if nothing that names no instance ranked above it.
     std::optional<held_value> own_value(const composed_instance &instance, const key_path &own) const
@@ -80,12 +95,12 @@ public:
     }
 
 private:
-    const keyspace          &m_building;
-    const provenance        &m_provenance;
-    const schema_registry   &m_schema;
-    const keyed_merge_state &m_keyed;
-    const displaced_values  &m_displaced;
-    content_admission        m_admission;
+    const keyspace         &m_building;
+    const provenance       &m_provenance;
+    const schema_registry  &m_schema;
+    const displaced_values &m_displaced;
+    content_admission       m_admission;
+    keyed_composition       m_merge;
 
     static bool identity_leaf(const composed_instance &instance, const content_site &at)
     {
@@ -100,8 +115,6 @@ private:
             return {};
         const bool        own    = at->own;
         const std::size_t ranked = m_admission.precedence(instance, own, prov.rank);
-        if(const std::string *merged = m_keyed.collection_of(at->declared))
-            return keep_merged(*merged, std::move(at).value(), {val, prov, ranked, own}, content);
         if(!(own && identity_leaf(instance, at.value())) && !content_admission::admits(instance, own, prov.rank, prov.inheritance_layer.has_value()))
             return {};
         if(own)
@@ -109,18 +122,6 @@ private:
         if(!content.replaced.admits(at->unified, ranked))
             return {};
         return keep(instance, std::move(at).value(), {val, prov, ranked, own}, content);
-    }
-
-    // The keyed merge ran before and saw no scope, so what it laid is only judged by the replacements around it.
-    static expected<void, resolve_fold_error> keep_merged(const std::string &collection, content_site at, held_value held, composed_content &content)
-    {
-        if(!content.replaced.admits(at.unified, held.precedence))
-            return {};
-        content.collections.insert(collection);
-        const auto [there, stored] = content.values.try_emplace(std::move(at.unified), std::move(held));
-        if(!stored && held.own)
-            there->second = std::move(held);
-        return {};
     }
 
     // Equal precedence on both sides means one flat layer that names the instance in one entry and not in the other. What is left of

@@ -59,7 +59,7 @@ public:
     strain_preview(const keyspace &building, const provenance &prov, const schema_registry &schema, const container_marks &marks,
                    const keyed_merge_state &keyed, const strain_ledger &ledger, const displaced_values &displaced, const cli_ordinal &overrides,
                    const tree_tokenizer_registry &tokenizers, const substitution_budget &load_budget)
-            : m_content(building, prov, displaced)
+            : m_content(building, prov, displaced, keyed)
             , m_schema(schema)
             , m_marks(marks)
             , m_keyed(keyed)
@@ -88,12 +88,12 @@ public:
         const key_path  leaf      = container.join(field);
         m_chosen                  = m_content.neighborhood(m_schema, m_overrides, container, key);
         m_view                    = m_content.laid(m_chosen);
-        const composed_instance   composed{extended_path(container.str(), key) + key_path::separator, key, &scope};
+        const composed_instance   composed{own_prefix_of(container, key), key, &scope};
         const content_composition composition = composing(m_view);
         const auto                own         = composition.own_value(composed, container.child(key).join(field));
         if(!own)
             return {true, {}, unexpected(resolve_error(resolve_errc::missing_field, "no own value"))};
-        auto content = composition.compose(composed, m_repeated);
+        auto content = composition.compose(composed, {m_repeated, m_chosen.merged});
         if(!content)
             return {false, {}, unexpected(resolve_error(resolve_errc::missing_field, content.error().message))};
         ordinal_compaction(content.value().collections).compact(content.value());
@@ -155,9 +155,11 @@ private:
             return;
         preview_selection alone;
         m_content.lay(alone, path);
+        if(const std::string merged = m_keyed.unnamed_around(path); !merged.empty())
+            alone.merged.insert(merged);
         m_chosen.paths.insert(path);
         preview_part part    = m_content.laid(alone);
-        auto         content = composing(part).compose({{}, {}, &scope}, m_repeated);
+        auto         content = composing(part).compose({{}, {}, &scope}, {m_repeated, alone.merged});
         if(!content)
             return;
         lay(part, std::move(content).value());

@@ -84,10 +84,12 @@ Within an instance the shape is the one stored without a merge mode: a repeated 
 every value, at `endpoints/output[0]/tag[0]` and `endpoints/output[0]/tag[1]`.
 A path must give the ordinal of each repeated element nested in the instance or enclosing the
 collection (`endpoints/output[0]/hop[0]/host`), or the load fails with `errc::malformed_source`.
-The merge runs after all layers are folded and before strain slicing, so it sees every layer
-and the key is still present; it composes with primary-key strain selection (a keyed
-collection nested inside a selected strain merges within that strain), apart from the known
-limitation under [Interactions](#interactions).
+The merge runs after all layers are folded. In a load with a named instance it runs for the
+selected one and compares only the elements that this instance would load: those that the scope
+policy admits and that did not go with a replaced enclosing instance. What a document supplies
+without naming an instance ranks below what the named instance gives itself. The collections of
+an instance that is not selected are not merged, but a duplicate or missing identifier in them
+still fails the load.
 
 ## Flat sources
 
@@ -122,22 +124,15 @@ deterministic, schema-free, and lossless.
 
 ## Interactions
 
-- No shipped mode field-merges, so a resolved element is wholly from one layer, with one
-  exception. What an instance without a primary key supplies to a collection is combined with
-  the elements of the named instance by position and field by field, whatever their keys, and
-  the named instance wins where both set a field:
+- No shipped mode field-merges, so a resolved element is wholly from one layer. That includes what
+  an instance without a primary key supplies to a named one:
   `<server><route id="x" port="80"/></server>` beside
-  `<server name="a"><route id="y"/></server>` gives one route with `id` `y` and `port` `80`,
-  and no error says so. A constraint group (exclusion/choice) then sees an element made of
-  two, and can refuse a route that is valid on its own. State every field of such an element
-  in the named instance.
+  `<server name="a"><route id="y"/></server>` gives `a` two routes, `x` with port `80` and `y`
+  without a port. With one identifier on both sides, `replace_by_key` keeps the element of the
+  named instance, and `unite` refuses the load.
 - Identity-group uniqueness is enforced on the **merged** tree.
 - A layer that writes a plain field of the instance enclosing a keyed collection replaces that
   instance whole, so only the elements that layer supplies remain; a layer that writes only into
   the collection merges it by its mode (see the docs/api-using.md section "Repeated elements").
-  Two cases are a known limitation, to be fixed. Under `strain_scope_policy::file_level`, when the
-  space declares a primary key and the load holds no named instance, a layer of an inheritance chain
-  still merges the collection by its mode, so lower elements can stay beside the replacement. And
-  within a named instance `unite` still refuses an identifier that the replaced instance held.
 - A flat layer's instances are grouped by their identifier before the merge (see
   [Flat sources](#flat-sources)), so the merge sees the same instances whichever form a layer used.

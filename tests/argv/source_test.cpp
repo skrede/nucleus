@@ -31,10 +31,10 @@
 #include <vector>
 #include <string_view>
 
-using nucleus::key_path;
 using nucleus::argv_source;
-using nucleus::normalize_arg;
 using nucleus::cli_delimiter;
+using nucleus::key_path;
+using nucleus::normalize_arg;
 
 namespace {
 
@@ -96,7 +96,7 @@ TEST_CASE("cli_delimiter validates its text", "[argv][delimiter]")
     REQUIRE(cli_delimiter::parse("__"));
     REQUIRE(cli_delimiter::parse("/")); // the identity mapping
     REQUIRE_FALSE(cli_delimiter::parse(""));
-    REQUIRE_FALSE(cli_delimiter::parse("=")); // eaten by the key/value split
+    REQUIRE_FALSE(cli_delimiter::parse("="));   // eaten by the key/value split
     REQUIRE_FALSE(cli_delimiter::parse("a/b")); // would forge path structure
     REQUIRE(cli_delimiter() == cli_delimiter::parse("-").value());
 }
@@ -117,7 +117,7 @@ TEST_CASE("normalize_arg maps a custom delimiter to the separator", "[argv][deli
 TEST_CASE("the `/` delimiter makes flag body and key path one string", "[argv][delimiter]")
 {
     const auto delim = cli_delimiter::parse("/").value();
-    auto kv = normalize_arg("--plexus/udp/auth_mode=auth", delim);
+    auto       kv    = normalize_arg("--plexus/udp/auth_mode=auth", delim);
     REQUIRE(kv);
     REQUIRE(kv.value().key.str() == "plexus/udp/auth_mode");
     REQUIRE(nucleus::flag_of(kv.value().key, delim) == "--plexus/udp/auth_mode");
@@ -157,10 +157,10 @@ TEST_CASE("an anchored source maps every flag relative to the anchor", "[argv][a
 TEST_CASE("the recognizer sees the full anchored path", "[argv][anchor]")
 {
     std::set<std::string> declared{"plexus/udp/auth_mode"};
-    argv_source src(std::vector<std::string>{"--udp-auth_mode=auth"});
+    argv_source           src(std::vector<std::string>{"--udp-auth_mode=auth"});
     src.anchor_at(key_path::parse("plexus").value())
-        .recognize_with([&](const key_path &p)
-                        { return declared.contains(p.str()); });
+            .recognize_with([&](const key_path &p)
+                            { return declared.contains(p.str()); });
 
     REQUIRE(src.pull());
 
@@ -176,7 +176,7 @@ TEST_CASE("anchor and delimiter compose", "[argv][anchor][delimiter]")
 {
     argv_source src(std::vector<std::string>{"--udp__auth_mode=auth"});
     src.anchor_at(key_path::parse("plugin/alpha").value())
-        .delimit_with(cli_delimiter::parse("__").value());
+            .delimit_with(cli_delimiter::parse("__").value());
 
     auto batch = src.pull();
     REQUIRE(batch);
@@ -186,10 +186,10 @@ TEST_CASE("anchor and delimiter compose", "[argv][anchor][delimiter]")
 TEST_CASE("argv_source emits keyspace entries through the source seam", "[argv]")
 {
     argv_source src(std::vector<std::string>{
-        "--plexus-udp-auth_mode=auth", "--node-name=alpha"});
+            "--plexus-udp-auth_mode=auth", "--node-name=alpha"});
 
     nucleus::source_handle seam{std::move(src)}; // pulled through the erased seam
-    auto batch = seam.pull();
+    auto                   batch = seam.pull();
     REQUIRE(batch);
     REQUIRE(batch.value().entries.size() == 2);
     REQUIRE(batch.value().entries[0].path == "plexus/udp/auth_mode");
@@ -200,7 +200,7 @@ TEST_CASE("argv_source emits keyspace entries through the source seam", "[argv]"
 TEST_CASE("schema validation is a separate step after mapping (strict)", "[argv]")
 {
     std::set<std::string> declared{"plexus/udp/auth_mode"};
-    argv_source src(std::vector<std::string>{"--plexus-udp-bogus=x"});
+    argv_source           src(std::vector<std::string>{"--plexus-udp-bogus=x"});
     src.recognize_with([&](const key_path &p)
                        { return declared.contains(p.str()); });
 
@@ -212,12 +212,12 @@ TEST_CASE("schema validation is a separate step after mapping (strict)", "[argv]
 TEST_CASE("lenient mode stores unknown flags as strings with a warning", "[argv]")
 {
     std::set<std::string> declared{"plexus/udp/auth_mode"};
-    capturing_sink sink;
-    argv_source src(std::vector<std::string>{"--plexus-udp-bogus=x"});
+    capturing_sink        sink;
+    argv_source           src(std::vector<std::string>{"--plexus-udp-bogus=x"});
     src.recognize_with([&](const key_path &p)
                        { return declared.contains(p.str()); })
-        .policy(nucleus::unknown_key_policy::lenient)
-        .log_to(sink);
+            .policy(nucleus::unknown_key_policy::lenient)
+            .log_to(sink);
 
     auto batch = src.pull();
     REQUIRE(batch);
@@ -229,7 +229,7 @@ TEST_CASE("lenient mode stores unknown flags as strings with a warning", "[argv]
 TEST_CASE("a recognized flag passes strict validation", "[argv]")
 {
     std::set<std::string> declared{"plexus/udp/auth_mode"};
-    argv_source src(std::vector<std::string>{"--plexus-udp-auth_mode=auth"});
+    argv_source           src(std::vector<std::string>{"--plexus-udp-auth_mode=auth"});
     src.recognize_with([&](const key_path &p)
                        { return declared.contains(p.str()); });
 
@@ -255,11 +255,11 @@ nucleus::config_space make_nested_space()
 {
     nucleus::config_space_builder builder;
     REQUIRE(builder.register_element(
-        nucleus::element("server", nucleus::anchor::root())));
+            nucleus::element("server", nucleus::anchor::root())));
     REQUIRE(builder.register_element(
-        nucleus::element("host", nucleus::anchor::keyspace("server"))));
+            nucleus::element("host", nucleus::anchor::keyspace("server"))));
     REQUIRE(builder.register_element(
-        nucleus::repeated_element("tag", nucleus::anchor::keyspace("server"))));
+            nucleus::repeated_element("tag", nucleus::anchor::keyspace("server"))));
     return nucleus::builder_result_test::built(builder);
 }
 
@@ -282,7 +282,7 @@ TEST_CASE("repeated flags compose into one ordered collection", "[argv][capabili
     const nucleus::config_space space = make_nested_space();
 
     argv_source src(std::vector<std::string>{
-        "--server-host=edge", "--server-tag=alpha", "--server-tag=beta"});
+            "--server-host=edge", "--server-tag=alpha", "--server-tag=beta"});
     src.recognize_with(nucleus::recognizer_of(space));
 
     auto loaded = nucleus::load_config(space, nucleus::source_stack{std::move(src)}, {});
@@ -308,13 +308,13 @@ nucleus::config_space make_cluster_space()
 {
     nucleus::config_space_builder builder;
     REQUIRE(builder.register_element(
-        nucleus::element("cluster", nucleus::anchor::root())));
+            nucleus::element("cluster", nucleus::anchor::root())));
     REQUIRE(builder.register_element(
-        nucleus::repeated_element("node", nucleus::anchor::keyspace("cluster"))));
+            nucleus::repeated_element("node", nucleus::anchor::keyspace("cluster"))));
     REQUIRE(builder.register_element(
-        nucleus::element("endpoint", nucleus::anchor::keyspace("cluster/node"))));
+            nucleus::element("endpoint", nucleus::anchor::keyspace("cluster/node"))));
     REQUIRE(builder.register_element(
-        nucleus::element("port", nucleus::anchor::keyspace("cluster/node/endpoint"))));
+            nucleus::element("port", nucleus::anchor::keyspace("cluster/node/endpoint"))));
     return nucleus::builder_result_test::built(builder);
 }
 
@@ -327,19 +327,19 @@ TEST_CASE("cli ordinal addressing -- argv override of indexed instance",
 
     // XML base: two node instances (port 80 and 443).
     auto xml = xml_of_cluster(
-        "<cluster>"
-        "<node><endpoint><port>80</port></endpoint></node>"
-        "<node><endpoint><port>443</port></endpoint></node>"
-        "</cluster>");
+            "<cluster>"
+            "<node><endpoint><port>80</port></endpoint></node>"
+            "<node><endpoint><port>443</port></endpoint></node>"
+            "</cluster>");
 
     // argv override layer: --cluster-node-0-endpoint-port=90 targets node[0].
     argv_source argv(std::vector<std::string>{"--cluster-node-0-endpoint-port=90"});
     argv.recognize_with(nucleus::recognizer_of(space));
 
     auto loaded = nucleus::load_config(
-        space,
-        nucleus::source_stack{std::move(xml), std::move(argv)},
-        {});
+            space,
+            nucleus::source_stack{std::move(xml), std::move(argv)},
+            {});
     REQUIRE(loaded);
     const nucleus::config &cfg = loaded.value();
 
@@ -353,19 +353,19 @@ TEST_CASE("argv out-of-range ordinal -- loud error", "[argv][repeated_container]
     const nucleus::config_space space = make_cluster_space();
 
     auto xml = xml_of_cluster(
-        "<cluster>"
-        "<node><endpoint><port>80</port></endpoint></node>"
-        "<node><endpoint><port>443</port></endpoint></node>"
-        "</cluster>");
+            "<cluster>"
+            "<node><endpoint><port>80</port></endpoint></node>"
+            "<node><endpoint><port>443</port></endpoint></node>"
+            "</cluster>");
 
     // ordinal 5 is far out of range (only 2 instances: 0 and 1).
     argv_source argv(std::vector<std::string>{"--cluster-node-5-endpoint-port=90"});
     argv.recognize_with(nucleus::recognizer_of(space));
 
     auto loaded = nucleus::load_config(
-        space,
-        nucleus::source_stack{std::move(xml), std::move(argv)},
-        {});
+            space,
+            nucleus::source_stack{std::move(xml), std::move(argv)},
+            {});
     REQUIRE_FALSE(loaded);
     REQUIRE(loaded.error().message.find("out of range") != std::string::npos);
     // The error names the actual count of instances (2).
@@ -378,19 +378,19 @@ TEST_CASE("cli ordinal above the accepted bound is rejected, not silently wrappe
     const nucleus::config_space space = make_cluster_space();
 
     auto xml = xml_of_cluster(
-        "<cluster>"
-        "<node><endpoint><port>80</port></endpoint></node>"
-        "</cluster>");
+            "<cluster>"
+            "<node><endpoint><port>80</port></endpoint></node>"
+            "</cluster>");
 
     // One past the ordinal bound key_path::is_indexed_segment also enforces.
     argv_source argv(std::vector<std::string>{
-        "--cluster-node-4294967296-endpoint-port=90"});
+            "--cluster-node-4294967296-endpoint-port=90"});
     argv.recognize_with(nucleus::recognizer_of(space));
 
     auto loaded = nucleus::load_config(
-        space,
-        nucleus::source_stack{std::move(xml), std::move(argv)},
-        {});
+            space,
+            nucleus::source_stack{std::move(xml), std::move(argv)},
+            {});
     REQUIRE_FALSE(loaded);
     REQUIRE(loaded.error().code == nucleus::errc::malformed_source);
 }
@@ -401,20 +401,20 @@ TEST_CASE("cli ordinal at the accepted bound is still admitted (boundary)",
     const nucleus::config_space space = make_cluster_space();
 
     auto xml = xml_of_cluster(
-        "<cluster>"
-        "<node><endpoint><port>80</port></endpoint></node>"
-        "</cluster>");
+            "<cluster>"
+            "<node><endpoint><port>80</port></endpoint></node>"
+            "</cluster>");
 
     // At the bound and out of instance range (only 1 exists) -- must fail on
     // range, not on the bound, proving the boundary itself is not rejected.
     argv_source argv(std::vector<std::string>{
-        "--cluster-node-4294967295-endpoint-port=90"});
+            "--cluster-node-4294967295-endpoint-port=90"});
     argv.recognize_with(nucleus::recognizer_of(space));
 
     auto loaded = nucleus::load_config(
-        space,
-        nucleus::source_stack{std::move(xml), std::move(argv)},
-        {});
+            space,
+            nucleus::source_stack{std::move(xml), std::move(argv)},
+            {});
     REQUIRE_FALSE(loaded);
     REQUIRE(loaded.error().code == nucleus::errc::schema_violation);
     REQUIRE(loaded.error().message.find("out of range") != std::string::npos);
@@ -426,19 +426,19 @@ TEST_CASE("argv ordinal == count is out of range -- cannot append",
     const nucleus::config_space space = make_cluster_space();
 
     auto xml = xml_of_cluster(
-        "<cluster>"
-        "<node><endpoint><port>80</port></endpoint></node>"
-        "<node><endpoint><port>443</port></endpoint></node>"
-        "</cluster>");
+            "<cluster>"
+            "<node><endpoint><port>80</port></endpoint></node>"
+            "<node><endpoint><port>443</port></endpoint></node>"
+            "</cluster>");
 
     // ordinal 2 == count (2 instances: 0 and 1): append is not allowed.
     argv_source argv(std::vector<std::string>{"--cluster-node-2-endpoint-port=90"});
     argv.recognize_with(nucleus::recognizer_of(space));
 
     auto loaded = nucleus::load_config(
-        space,
-        nucleus::source_stack{std::move(xml), std::move(argv)},
-        {});
+            space,
+            nucleus::source_stack{std::move(xml), std::move(argv)},
+            {});
     REQUIRE_FALSE(loaded);
     REQUIRE(loaded.error().message.find("out of range") != std::string::npos);
     REQUIRE(loaded.error().message.find('2') != std::string::npos);
@@ -456,18 +456,18 @@ TEST_CASE("argv lower-rank than document with valid ordinal 0 succeeds",
     argv.recognize_with(nucleus::recognizer_of(space));
 
     auto xml = xml_of_cluster(
-        "<cluster>"
-        "<node><endpoint><port>80</port></endpoint></node>"
-        "<node><endpoint><port>443</port></endpoint></node>"
-        "</cluster>");
+            "<cluster>"
+            "<node><endpoint><port>80</port></endpoint></node>"
+            "<node><endpoint><port>443</port></endpoint></node>"
+            "</cluster>");
 
     // argv (lower rank) is listed first, xml (higher rank) second.
     // The load must succeed: ordinal 0 is valid (2 instances: 0 and 1).
     // xml wins because it has higher rank, so port stays 80, not 999.
     auto loaded = nucleus::load_config(
-        space,
-        nucleus::source_stack{std::move(argv), std::move(xml)},
-        {});
+            space,
+            nucleus::source_stack{std::move(argv), std::move(xml)},
+            {});
     REQUIRE(loaded);
     // XML wins (higher rank), port for node[0] is still 80.
     REQUIRE(loaded.value().get("cluster/node[0]/endpoint/port") == "80");
@@ -488,15 +488,15 @@ nucleus::config_space make_keyed_cluster_space()
 {
     nucleus::config_space_builder builder;
     REQUIRE(builder.register_element(
-        nucleus::element("cluster", nucleus::anchor::root())));
+            nucleus::element("cluster", nucleus::anchor::root())));
     REQUIRE(builder.register_element(
-        nucleus::element("server", nucleus::anchor::keyspace("cluster"))));
+            nucleus::element("server", nucleus::anchor::keyspace("cluster"))));
     REQUIRE(builder.register_element(
-        nucleus::primary_key_element("name", nucleus::anchor::keyspace("cluster/server"))));
+            nucleus::primary_key_element("name", nucleus::anchor::keyspace("cluster/server"))));
     REQUIRE(builder.register_element(
-        nucleus::repeated_element("route", nucleus::anchor::keyspace("cluster/server"))));
+            nucleus::repeated_element("route", nucleus::anchor::keyspace("cluster/server"))));
     REQUIRE(builder.register_element(
-        nucleus::element("port", nucleus::anchor::keyspace("cluster/server/route"))));
+            nucleus::element("port", nucleus::anchor::keyspace("cluster/server/route"))));
     return nucleus::builder_result_test::built(builder);
 }
 
@@ -509,22 +509,22 @@ TEST_CASE("cli ordinal addressing reaches the selected strain's instance of a "
     const nucleus::config_space space = make_keyed_cluster_space();
 
     auto xml = xml_of_cluster(
-        "<cluster>"
-        "<server name=\"primary\">"
-        "<route><port>80</port></route>"
-        "<route><port>443</port></route>"
-        "</server>"
-        "</cluster>");
+            "<cluster>"
+            "<server name=\"primary\">"
+            "<route><port>80</port></route>"
+            "<route><port>443</port></route>"
+            "</server>"
+            "</cluster>");
 
     argv_source argv(std::vector<std::string>{"--cluster-server-route-0-port=90"});
     argv.recognize_with(nucleus::recognizer_of(space));
 
     nucleus::load_options opts;
     opts.selection = "primary";
-    auto loaded = nucleus::load_config(
-        space,
-        nucleus::source_stack{std::move(xml), std::move(argv)},
-        opts);
+    auto loaded    = nucleus::load_config(
+            space,
+            nucleus::source_stack{std::move(xml), std::move(argv)},
+            opts);
     REQUIRE(loaded);
     const nucleus::config &cfg = loaded.value();
 
@@ -542,7 +542,7 @@ TEST_CASE("cli ordinal override of a sparse layer's nonexistent slot cannot "
     // Sparse layer: only route[5] exists for strain "primary". No route[0..4].
     nucleus::runtime_source src;
     src.set("cluster/server/primary/name", "primary")
-       .set("cluster/server/primary/route[5]/port", "8080");
+            .set("cluster/server/primary/route[5]/port", "8080");
 
     // Ordinal 3 has no existing instance -- the override must not mint one.
     argv_source argv(std::vector<std::string>{"--cluster-server-route-3-port=90"});
@@ -550,23 +550,15 @@ TEST_CASE("cli ordinal override of a sparse layer's nonexistent slot cannot "
 
     nucleus::load_options opts;
     opts.selection = "primary";
-    auto loaded = nucleus::load_config(
-        space,
-        nucleus::source_stack{std::move(src), std::move(argv)},
-        opts);
+    auto loaded    = nucleus::load_config(
+            space,
+            nucleus::source_stack{std::move(src), std::move(argv)},
+            opts);
     REQUIRE_FALSE(loaded);
     REQUIRE(loaded.error().code == nucleus::errc::schema_violation);
 }
 
-// ---------------------------------------------------------------------------
-// CLI ordinal addressing for a keyed-merge (`unite`) container -- the full
-// positive round trip: 32-04's dispatch reorder recognizes the argv path as
-// an ordinal override instead of diverting it as a flat leaf, and this
-// plan's defer-past-slice timing fix lets the override actually reach the
-// merged instance (merge_keyed_collections() runs before slice(), which runs
-// before this apply pass, so m_building already holds the merged collection).
-// ---------------------------------------------------------------------------
-
+// The ordinals of a collection merged by key exist only once it is merged, so the override is applied after the merge.
 namespace {
 
 // endpoints/output (repeated, unite merge) keyed by `name` via an identity group.
@@ -574,17 +566,18 @@ nucleus::config_space make_unite_endpoints_space()
 {
     nucleus::config_space_builder builder;
     REQUIRE(builder.register_element(
-        nucleus::element("endpoints", nucleus::anchor::root())));
+            nucleus::element("endpoints", nucleus::anchor::root())));
     REQUIRE(builder.register_element(
-        nucleus::merging(nucleus::repeated_element("output", nucleus::anchor::keyspace("endpoints")),
-                          nucleus::merge_mode::unite)));
+            nucleus::merging(nucleus::repeated_element("output", nucleus::anchor::keyspace("endpoints")),
+                             nucleus::merge_mode::unite)));
     REQUIRE(builder.register_element(
-        nucleus::element("name", nucleus::anchor::keyspace("endpoints/output"))));
+            nucleus::element("name", nucleus::anchor::keyspace("endpoints/output"))));
     REQUIRE(builder.register_element(
-        nucleus::element("addr", nucleus::anchor::keyspace("endpoints/output"))));
+            nucleus::element("addr", nucleus::anchor::keyspace("endpoints/output"))));
     REQUIRE(builder.register_identity_group(
-        nucleus::identity_group("output_names", nucleus::anchor::keyspace("endpoints"))
-            .members({"output"}).field("name")));
+            nucleus::identity_group("output_names", nucleus::anchor::keyspace("endpoints"))
+                    .members({"output"})
+                    .field("name")));
     return nucleus::builder_result_test::built(builder);
 }
 
@@ -598,15 +591,15 @@ TEST_CASE("cli ordinal override of a keyed-merge (unite) container reaches "
 
     nucleus::runtime_source base;
     base.set("endpoints/output[0]/name", "a")
-        .set("endpoints/output[0]/addr", "10.0.0.1");
+            .set("endpoints/output[0]/addr", "10.0.0.1");
 
     argv_source argv(std::vector<std::string>{"--endpoints-output-0-name=x"});
     argv.recognize_with(nucleus::recognizer_of(space));
 
     auto loaded = nucleus::load_config(
-        space,
-        nucleus::source_stack{std::move(base), std::move(argv)},
-        {});
+            space,
+            nucleus::source_stack{std::move(base), std::move(argv)},
+            {});
     REQUIRE(loaded);
 
     // The override reaches the merged instance's "name" leaf; the untouched

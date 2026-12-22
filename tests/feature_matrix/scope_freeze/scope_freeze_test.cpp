@@ -1,5 +1,4 @@
 #include "feature_matrix/scope_freeze/scope_freeze.h"
-#include "feature_matrix/scope_freeze/known_failing_cells.h"
 
 #include "feature_matrix/axes.h"
 #include "feature_matrix/run_set.h"
@@ -34,25 +33,16 @@ std::vector<cell> strained_cells(const std::vector<cell> &cells)
 
 }
 
-TEST_CASE("the scope rules list the expected cells", "[feature_matrix][scope_freeze]")
+TEST_CASE("the scope rule judges the expected cells", "[feature_matrix][scope_freeze]")
 {
-    const cell_split cells = split_by(strained_cells(artifact_free_cells()), known_failing_scope_freeze);
-    CHECK(cells.unlisted.size() == 130);
-    CHECK(cells_per_mechanism(scope_freeze_mechanisms, cells.listed) == std::vector<std::size_t>{143});
+    CHECK(strained_cells(artifact_free_cells()).size() == 273);
 }
 
 TEST_CASE("a strain takes nothing its scope policy excludes", "[feature_matrix][scope_freeze]")
 {
-    const cell_split cells = split_by(strained_cells(artifact_free_cells()), known_failing_scope_freeze);
-    const cell       at    = GENERATE_REF(from_range(cells.unlisted));
+    const std::vector<cell> cells = strained_cells(artifact_free_cells());
+    const cell              at    = GENERATE_REF(from_range(cells));
     check_verdict(at, obeys_the_scope_policy(at), no_failure);
-}
-
-TEST_CASE("each cell listed as ignoring its scope policy still fails the same way", "[feature_matrix][scope_freeze]")
-{
-    const cell_split cells = split_by(strained_cells(artifact_free_cells()), known_failing_scope_freeze);
-    const cell       at    = GENERATE_REF(from_range(cells.listed));
-    check_verdict(at, obeys_the_scope_policy(at), expected_verdict(scope_freeze_mechanisms, at));
 }
 
 TEST_CASE("the second document fills the scope each policy closes to it", "[feature_matrix][scope_freeze]")
@@ -70,9 +60,9 @@ TEST_CASE("the second document fills the scope each policy closes to it", "[feat
     CHECK(keys.contains(route_id) == closed_to_the_second_document(at, route_id));
 }
 
-TEST_CASE("the scope rules agree with every legal strained cell", "[feature_matrix][scope_freeze][.exhaustive]")
+TEST_CASE("the scope rule holds in every legal strained cell", "[feature_matrix][scope_freeze][.exhaustive]")
 {
     const std::vector<cell> cells = strained_cells(legal_cells());
     const cell              at    = GENERATE_REF(from_range(cells));
-    check_verdict(at, obeys_the_scope_policy(at), expected_verdict(scope_freeze_mechanisms, at));
+    check_verdict(at, obeys_the_scope_policy(at), no_failure);
 }

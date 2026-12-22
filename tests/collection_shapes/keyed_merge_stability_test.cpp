@@ -180,6 +180,7 @@ TEST_CASE("a nested keyed merge keeps instances contributed across selected stra
     const nucleus::config_space space = nested_output_space();
     nucleus::load_options       options;
     options.selection                 = "web";
+    options.scope                     = nucleus::strain_scope_policy::container_open_until_next_strain;
     const nucleus::load_result loaded = nucleus::load_config(
             space,
             nucleus::source_stack{

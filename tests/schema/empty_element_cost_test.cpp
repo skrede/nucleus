@@ -65,7 +65,6 @@ void declare(schema_registry &schema)
 void sliced(resolution_context &context, std::span<resolution_context::layered_handle> layers)
 {
     REQUIRE(context.fold(layers));
-    REQUIRE(context.merge_keyed_collections());
     REQUIRE(context.slice());
     REQUIRE(context.apply_deferred_cli_overrides());
 }

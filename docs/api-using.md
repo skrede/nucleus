@@ -230,13 +230,7 @@ innermost instance the addressed path names: a layer setting
 The rule holds when the routes are merged by key: a layer setting only
 `cluster/node[1]/route[0]/target` merges the routes by their mode and keeps the
 rest of `node[1]`, whereas a layer setting `cluster/node[1]/port` replaces
-`node[1]` with its routes and keeps only the routes it supplies itself. Two cases
-are a known limitation, to be fixed. Under `strain_scope_policy::file_level`, when the
-space declares a primary key and the load holds no named instance, a layer of an
-inheritance chain that replaces the enclosing instance still merges its keyed
-collections by their mode, so lower routes can stay beside the replacement. And
-within a named instance `merge_mode::unite` still refuses a key that the replaced
-instance held.
+`node[1]` with its routes and keeps only the routes it supplies itself.
 
 The rule holds inside a selected instance too. With `a` selected, a higher layer that
 gives `cluster/server/route[0]/method=patch` over
@@ -427,9 +421,9 @@ whole instances, never fields within one, and of a repeated leaf the whole list:
 ```
 
 With `a` selected, `route[0]` holds the method `get` alone and `route[1]` holds the
-inherited port `443`. An empty element of the anonymous `route[0]` goes with it. A
-collection merged by key is still
-[combined by position](keyed-composition.md#interactions).
+inherited port `443`. An empty element of the anonymous `route[0]` goes with it. In a
+collection merged by key the two sides are
+[merged by their keys](keyed-composition.md#interactions) instead of by ordinal.
 
 A flat layer (argv, environment, runtime) has no templates. When it names the selected
 instance in one entry and leaves the key out in another, both entries describe that one
@@ -769,8 +763,9 @@ struct load_options {
    such a fault are reported in its place. Documents (and their inheritance
    chains) occupy the lowest ranks, then the stack's sources in stack order above
    them, so a stack source overrides document content, except a keyed value in the
-   selected strain: that obeys the scope policy like a document's, so under
-   `file_level` and the default policy it does not replace content the policy keeps;
+   selected strain: that obeys the scope policy like a document's, in a collection
+   merged by key as elsewhere, so under `file_level` and the default policy it does
+   not replace content the policy keeps;
 4. slices the selected strain, validates the values against the schema, converts
    typed paths, and freezes the result into an immutable `config`.
 

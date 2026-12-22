@@ -14,6 +14,7 @@
 #include "nucleus/keyspace/entry.h"
 #include "nucleus/keyspace/key_path.h"
 #include "nucleus/keyspace/provenance.h"
+#include "nucleus/keyspace/canonical_path.h"
 #include "nucleus/keyspace/key_value_rule.h"
 
 #include "nucleus/schema/instance_paths.h"
@@ -79,7 +80,7 @@ private:
             return unexpected(slot.error());
         if(auto addressed = require_addressed(site, slot.value().ordinal, entry, layer); !addressed)
             return addressed;
-        m_keyed.divert(site.container, site.canonical,
+        m_keyed.divert(site.container, site.names_instance,
                        keyed_merge_state::keyed_instance_entry{
                                layer.rank, slot.value().ordinal, std::move(slot.value().suffix), std::move(value),
                                origin{layer.rank, layer.label, layer.owner, layer.inheritance_layer}});
@@ -114,13 +115,13 @@ private:
         const auto prefix = key_path::parse(join_range(segs, 0, len));
         if(!prefix)
             return std::nullopt;
-        const std::string canonical = m_schema.canonical_text(prefix.value());
-        if(!m_keyed.declares(canonical))
+        canonical_path at = m_schema.canonical(prefix.value().str());
+        if(!m_keyed.declares(at.declared))
             return std::nullopt;
         const std::string container =
                 join_segment(join_range(segs, 0, len - 1),
                              std::string(key_path::base_name(segs[len - 1])));
-        return keyed_site{canonical, container, join_range(segs, len, segs.size()), segs[len - 1]};
+        return keyed_site{std::move(at.declared), container, join_range(segs, len, segs.size()), segs[len - 1], !at.key.empty()};
     }
 
     std::optional<std::string> identifier_fault(const keyed_site &site, const std::string &value) const

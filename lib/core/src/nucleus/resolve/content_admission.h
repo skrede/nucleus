@@ -8,6 +8,7 @@
 
 #include "nucleus/strain_scope.h"
 
+#include "nucleus/keyspace/key_path.h"
 #include "nucleus/keyspace/canonical_path.h"
 
 #include "nucleus/schema/schema_registry.h"
@@ -27,6 +28,8 @@ struct composed_instance
     std::string                key;
     const strain_scope_bounds *scope;
 };
+
+inline std::string own_prefix_of(const key_path &container, const std::string &key) { return extended_path(container.str(), key) + key_path::separator; }
 
 // Where an entry stands once the key segment is gone, and whether it is content of the instance's own.
 struct content_site

@@ -226,13 +226,7 @@ additions. Entries describe behavior, not internals.
   `<server><node><port>80</port><host>h</host></node></server>` beside
   `<server name="a"><node><port>81</port></node></server>` loads
   `cluster/server/node[0]/port` as `81` and no `host`. State every field of the node in the
-  named instance. A collection merged by key differs, where
-  the behavior is that of 0.4.2: what the anonymous instance supplies is combined with the
-  elements of the named one by position and field by field, whatever their keys.
-  `<server><route id="x" port="80"/></server>` beside
-  `<server name="a"><route id="y"/></server>` loads `cluster/server/route[0]/id` as `y` and
-  `cluster/server/route[0]/port` as `80`, and no error says so. State every field of such an
-  element in the named instance.
+  named instance.
 - **A layer now replaces an instance inside the selected one whole.** With `a` selected,
   `cluster/server/a/route[0]/{port=80, method=get}` under a later source's
   `cluster/server/route[0]/method=patch` loads `route[0]` with the method `patch` alone, as it
@@ -463,6 +457,53 @@ additions. Entries describe behavior, not internals.
 
 ### Keyed-merge collections
 
+- **An entry that names the selected instance now obeys the scope policy in a collection merged
+  by key too.** With `route` merged by `merge_mode::unite` or `merge_mode::replace_by_key` and
+  `a` selected, `cluster/server/a/route[0]/id=x`, followed by a later source's
+  `cluster/server/a/route[0]/id=y`, now loads route `x` alone under the default policy and
+  under `file_level`. Both policies close an instance at the layer that defines it, and every
+  other entry of the instance already obeyed them. Under 0.4.2 the load gave `x` and `y`
+  &mdash; a silent value change. Under `replace_by_key` a later route `x` that names the
+  instance no longer replaces the earlier one either. The same holds for a document: one that
+  re-opens `a` with `extend="narrow"` neither adds a route nor replaces one under these two
+  policies. There are three ways to let the later routes in:
+  - load with `strain_scope_policy::container_open_until_next_strain`, under which the input
+    above loads `x` and `y` as before;
+  - declare `extend="wide"` in the document that re-opens the instance;
+  - leave the instance out of the path in a runtime, environment or argv source,
+    `cluster/server/route[0]/id=y`, which applies under every policy.
+- **A source that names no instance now reaches the keyed collections of the selected one.** A
+  document's `<server name="a"><route id="a" port="80" method="get"/></server>` under a runtime
+  source's `cluster/server/route[0]/id=a, cluster/server/route[0]/port=90` loads route `a` with
+  port `90` and no method under `merge_mode::replace_by_key`, whatever the scope policy, and a
+  route with a new identifier is added under either keyed mode. Under 0.4.2 the later route was
+  dropped without an error &mdash; a silent value change. Give every field of the element in the
+  later source, override one field on the command line with a plain ordinal,
+  `--cluster-server-route-0-port=90`, or remove an entry that must not apply.
+- **What an anonymous instance supplies to a collection merged by key is now merged by key.**
+  `<server><route id="x" port="80"/></server>` beside
+  `<server name="a"><route id="y"/></server>` loads two routes for `a`, `x` with port `80` and
+  `y` without a port. Under 0.4.2 it loaded one route, `y` with port `80` &mdash; a silent value
+  change. With one identifier on both sides, `merge_mode::replace_by_key` keeps the element of
+  the named instance whole. State every field of such an element in the named instance.
+- **An identifier that the selected instance holds is now refused when it is given again without
+  naming the instance.** Under `merge_mode::unite` this holds for a later source,
+  `cluster/server/a/route[0]/id=x` followed by `cluster/server/route[0]/id=x`, and for a
+  document whose anonymous instance and named instance both give the route `x`. In either keyed
+  mode it holds for one flat layer that gives both entries. Each fails the load with
+  `errc::layering_violation` naming the identifier; under 0.4.2 one of the two elements was
+  dropped, or the two were combined, without an error. This turns a previously clean load into a
+  failure. Give the element once, or use `replace_by_key` where a later layer has to replace it.
+- **An element that the scope policy keeps out no longer fails the load.** Under
+  `merge_mode::unite` and the default policy, `cluster/server/a/route[0]/id=x` in two sources
+  loads the first; under 0.4.2 it was refused with `errc::layering_violation` as introduced at
+  two layers. An element kept out may lack its identifier too. This turns a failure into a clean
+  load.
+- **A repeated container that the selected instance fills only through a keyed collection now
+  closes up.** `cluster/server/a/node[3]/output[0]/name=x` alone loads
+  `cluster/server/node[0]/output[0]/name`, as a node with a plain field already did. Under 0.4.2
+  it stayed at `node[3]` &mdash; a silent value change. Read the instances in their order, not
+  by the ordinal a source wrote.
 - **A keyed merge mode without an identity group is now refused when the space is
   built.** A repeated element merged by `merge_mode::unite` or `merge_mode::replace_by_key`
   needs an identity group that provides its merge key. Without one,
@@ -552,12 +593,7 @@ additions. Entries describe behavior, not internals.
   the two. A layer that writes only into the collection, `cluster/node[0]/output[0]/name=x`,
   merges the outputs by their mode and keeps the rest of the instance, as before. Under 0.4.2
   the lower outputs stayed beside the upper ones &mdash; a silent value change. To keep the
-  lower outputs, write only into the collection. Two cases are a known limitation, to be
-  fixed. Under `strain_scope_policy::file_level`, when the space declares a primary key and the
-  load holds no named instance, a layer of an inheritance chain that replaces the enclosing
-  instance still merges its keyed collections by their mode, so lower outputs can stay beside
-  the replacement. And within a named instance `merge_mode::unite` still refuses an identifier
-  that the replaced instance held.
+  lower outputs, write only into the collection.
 - **The same rule now holds inside a named instance.** With `a` selected,
   `cluster/server/a/node[0]/label=L` and two outputs in that node, under a later source's
   `cluster/server/node[0]/label=N`, load `node[0]` with `label=N` and no output. Under 0.4.2
@@ -569,7 +605,16 @@ additions. Entries describe behavior, not internals.
   0.4.2 it was refused with `errc::layering_violation` as introduced at two layers. A `unique`
   value of an output the replacement removed is no longer compared: a base output `a` with
   `port=1`, under a layer giving `label=N` and output `b` with `port=1`, loads; under 0.4.2 it
-  was refused with `errc::schema_violation`. A previously refused input now loads.
+  was refused with `errc::schema_violation`. A previously refused input now loads. The first
+  holds inside a named instance as well, selected or not, wherever the scope policy admits the
+  replacing layer.
+- **Replacing an enclosing instance replaces its keyed collections under `file_level` too.** In
+  a space that declares a primary key, loaded without a named instance under
+  `strain_scope_policy::file_level`, a base document with `cluster/node[0]/label=L` and output
+  `a` in that node, under a derived one that gives `cluster/node[0]/label=N`, loads `node[0]`
+  with `label=N` and no output, as under the other policies. Under 0.4.2 output `a` stayed
+  &mdash; a silent value change. Give the outputs in the derived document too, or write only
+  into the collection.
 
 ### Exception specifications
 

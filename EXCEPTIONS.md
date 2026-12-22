@@ -200,7 +200,7 @@ None.
 
 | File | Lines |
 |---|---|
-| `lib/core/src/nucleus/resolve/configuration_space.cpp` | 663 |
+| `lib/core/src/nucleus/resolve/configuration_space.cpp` | 661 |
 | `lib/xml/src/nucleus/xml/xml_source.cpp` | 603 |
 | `lib/core/include/nucleus/detail/expected.h` | 543 |
 | `lib/core/include/nucleus/config.h` | 495 |
@@ -268,7 +268,7 @@ instead, each into a second source of the same test executable, so none of them 
 | `tests/keyspace/repeated_container_test.cpp` | 822 |
 | `tests/schema/typed_element_test.cpp` | 814 |
 | `tests/config_node/config_node_test.cpp` | 782 |
-| `tests/argv/source_test.cpp` | 616 |
+| `tests/argv/source_test.cpp` | 609 |
 | `tests/schema/typed_shape_test.cpp` | 523 |
 | `tests/schema/repeated_element_test.cpp` | 475 |
 | `tests/system/integration_shape_test.cpp` | 433 |
@@ -279,7 +279,7 @@ instead, each into a second source of the same test executable, so none of them 
 | `tests/schema/constraint_group_test.cpp` | 312 |
 | `tests/completion/completion_test.cpp` | 311 |
 | `tests/runtime/load_front_door_test.cpp` | 297 |
-| `tests/schema/keyed_composition_test.cpp` | 283 |
+| `tests/schema/keyed_composition_test.cpp` | 282 |
 | `tests/resolve/resolution_test.cpp` | 289 |
 | `tests/schema/enforcer_test.cpp` | 273 |
 | `tests/completion/smoke_test.cpp` | 257 |
@@ -345,7 +345,7 @@ sets the decomposition problem.
 | `lib/core/include/nucleus/config_source/feature_gate.h` | 2 | 47 |
 | `lib/core/src/nucleus/tokenizer/token_lexer.cpp` | 4 | 46 |
 | `lib/argv/include/nucleus/argv/argv_source.h` | 1 | 42 |
-| `lib/core/src/nucleus/resolve/configuration_space.cpp` | 3 | 41 |
+| `lib/core/src/nucleus/resolve/configuration_space.cpp` | 3 | 39 |
 | `lib/core/include/nucleus/diagnostics/key_suggester.h` | 2 | 33 |
 | `lib/core/src/nucleus/query/query.cpp` | 1 | 33 |
 | `lib/core/include/nucleus/config_source/extension_registry.h` | 1 | 32 |

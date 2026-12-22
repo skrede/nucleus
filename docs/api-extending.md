@@ -358,10 +358,10 @@ struct extend_disposition {
 - `narrow` — the re-open obeys the active scope policy: content the policy
   excludes is discarded, and the base instance or value it addressed stays.
   Under `file_level` and the default policy a narrow re-open therefore adds
-  nothing to the instance but its identity (a keyed-merge collection inside it
-  still composes). Under `container_open_until_next_strain` its content
-  composes, unless a competing strain was introduced above the defining layer
-  and at or below the re-open's own layer.
+  nothing to the instance but its identity. Under
+  `container_open_until_next_strain` its content composes, unless a competing
+  strain was introduced above the defining layer and at or below the re-open's
+  own layer.
 - `wide` — the re-open composes regardless of scope policy, for the declaring
   document's own content only.
 

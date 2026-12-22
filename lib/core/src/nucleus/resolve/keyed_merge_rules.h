@@ -11,52 +11,59 @@
 #include "nucleus/keyspace/provenance.h"
 
 #include <map>
+#include <tuple>
 #include <string>
 #include <vector>
 #include <cstddef>
-#include <utility>
-#include <algorithm>
+#include <functional>
 
 namespace nucleus {
 
 class keyed_merge_rules
 {
 public:
+    struct weighed_entry
+    {
+        std::size_t                                                           precedence;
+        bool                                                                  own;
+        std::reference_wrapper<const keyed_merge_state::keyed_instance_entry> parked;
+    };
+
     struct merged_instance
     {
-        merged_instance()
-                : rank(0)
-                , ordinal(0)
+        merged_instance(std::size_t weight, bool of_the_instance)
+                : precedence(weight)
+                , own(of_the_instance)
                 , has_key(false)
         {
         }
 
-        std::size_t                                                  rank;
-        std::size_t                                                  ordinal;
+        std::size_t                                                  precedence;
+        bool                                                         own;
         std::string                                                  key;
         bool                                                         has_key;
         origin                                                       prov;
         std::vector<const keyed_merge_state::keyed_instance_entry *> leaves;
     };
 
-    using instance_key = std::pair<std::size_t, std::size_t>;
+    // The precedence, the ordinal, and whether the entry names no instance: what one flat layer gives with and without the name of
+    // the instance is two elements, its own before the other.
+    using instance_key = std::tuple<std::size_t, std::size_t, bool>;
 
     static std::map<instance_key, merged_instance>
-    group_by_instance(const std::vector<const keyed_merge_state::keyed_instance_entry *> &entries,
-                      const std::string                                                  &field)
+    group_by_instance(const std::vector<weighed_entry> &entries, const std::string &field)
     {
         std::map<instance_key, merged_instance> grouped;
-        for(const keyed_merge_state::keyed_instance_entry *e : entries)
+        for(const weighed_entry &each : entries)
         {
-            merged_instance &mi = grouped[{e->source_rank, e->source_ordinal}];
-            mi.rank             = e->source_rank;
-            mi.ordinal          = e->source_ordinal;
-            mi.leaves.push_back(e);
-            if(e->suffix == field)
+            const keyed_merge_state::keyed_instance_entry &e  = each.parked;
+            merged_instance                               &mi = grouped.try_emplace({each.precedence, e.source_ordinal, !each.own}, each.precedence, each.own).first->second;
+            mi.leaves.push_back(&e);
+            if(e.suffix == field)
             {
-                mi.key     = e->value;
+                mi.key     = e.value;
                 mi.has_key = true;
-                mi.prov    = e->prov;
+                mi.prov    = e.prov;
             }
         }
         return grouped;
@@ -69,13 +76,6 @@ public:
         instances.reserve(grouped.size());
         for(auto &[key, mi] : grouped)
             instances.push_back(&mi);
-        // NOLINTNEXTLINE(bugprone-nondeterministic-pointer-iteration-order): ordered by the stable rank and ordinal keys, not by pointer address, so the result is deterministic.
-        std::sort(instances.begin(), instances.end(),
-                  [](const merged_instance *a, const merged_instance *b)
-                  {
-                      return a->rank != b->rank ? a->rank < b->rank
-                                                : a->ordinal < b->ordinal;
-                  });
         return instances;
     }
 
@@ -109,7 +109,7 @@ public:
         return survivors;
     }
 
-    // The highest-rank instance per key wins.
+    // The instance of the highest precedence per key wins.
     static expected<std::vector<merged_instance *>, resolve_fold_error>
     replaced_survivors(const std::vector<merged_instance *> &instances,
                        const std::string &canonical, const std::string &field)
@@ -124,7 +124,7 @@ public:
                 winner[mi->key] = survivors.size();
                 survivors.push_back(mi);
             }
-            else if(survivors[it->second]->rank == mi->rank)
+            else if(survivors[it->second]->precedence == mi->precedence)
                 return unexpected(error{errc::layering_violation, nucleus::format("keyed collection '{}': identifier '{}'='{}' is duplicated "
                                                                                   "within layer '{}'; replace_by_key composes across layers but "
                                                                                   "does not admit duplicate identifiers within one layer",
@@ -142,7 +142,7 @@ private:
     {
         if(seen == nullptr)
             return {};
-        if(seen->rank == mi->rank)
+        if(seen->precedence == mi->precedence)
             return unexpected(error{errc::layering_violation, nucleus::format("keyed collection '{}': identifier '{}'='{}' is duplicated "
                                                                               "within layer '{}'; unite is strict-additive (no duplicate "
                                                                               "identifiers within one layer)",

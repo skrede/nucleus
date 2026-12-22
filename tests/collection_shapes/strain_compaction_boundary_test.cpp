@@ -2,6 +2,7 @@
 
 #include "nucleus/config.h"
 #include "nucleus/config_space.h"
+#include "nucleus/strain_scope.h"
 
 #include "support/builder_result_test_support.h"
 
@@ -17,6 +18,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <string>
+#include <vector>
 
 namespace {
 
@@ -99,10 +101,11 @@ std::string keyed_merge_document()
            "</server></cluster>";
 }
 
-nucleus::load_result load_keyed_merge(const nucleus::config_space &space)
+nucleus::load_result load_keyed_merge(const nucleus::config_space &space, nucleus::strain_scope_policy scope)
 {
     nucleus::load_options opts;
     opts.selection = "primary";
+    opts.scope     = scope;
     return nucleus::load_config(
             space,
             nucleus::source_stack{
@@ -139,7 +142,7 @@ TEST_CASE("keyed merge ordinals remain in the order assigned by the merge",
           "[collection_shapes][keyed][compaction][merge]")
 {
     const nucleus::config_space space  = keyed_merge_space();
-    const nucleus::load_result  loaded = load_keyed_merge(space);
+    const nucleus::load_result  loaded = load_keyed_merge(space, nucleus::strain_scope_policy::container_open_until_next_strain);
     REQUIRE(loaded);
     const nucleus::config &cfg = loaded.value();
     INFO(nucleus::shapes::serialize(cfg));
@@ -148,4 +151,15 @@ TEST_CASE("keyed merge ordinals remain in the order assigned by the merge",
     REQUIRE(cfg.get("cluster/server/output[2]/id") == "c");
     REQUIRE(cfg.get("cluster/server/output[3]/id") == "d");
     REQUIRE(cfg.get("cluster/server/output[3]/addr") == "four");
+}
+
+// The default policy freezes the instance at the document that defines it (docs/api-using.md, the table of scope policies).
+TEST_CASE("keyed merge ordinals stay as the defining layer gave them when the policy keeps a later layer out",
+          "[collection_shapes][keyed][compaction][merge]")
+{
+    const nucleus::config_space space  = keyed_merge_space();
+    const nucleus::load_result  loaded = load_keyed_merge(space, nucleus::strain_scope_policy::space_open_container_closed);
+    REQUIRE(loaded);
+    INFO(nucleus::shapes::serialize(loaded.value()));
+    REQUIRE(loaded.value().get_all("cluster/server/output/id") == std::vector<std::string>{"a", "b", "c"});
 }

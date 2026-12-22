@@ -1,27 +1,21 @@
+#include "known_failing/load_test_support.h"
+
 #include "known_failing/strain/counted_allocation.h"
 
 #include "support/builder_result_test_support.h"
 
-#include "nucleus/resolve/resolution_context.h"
-
 #include "nucleus/config.h"
-#include "nucleus/identity.h"
 #include "nucleus/config_space.h"
 #include "nucleus/strain_scope.h"
-
-#include "nucleus/runtime/runtime_source.h"
 
 #include "nucleus/schema/anchor.h"
 #include "nucleus/schema/schema.h"
 #include "nucleus/schema/identity_group.h"
-#include "nucleus/schema/schema_registry.h"
-#include "nucleus/schema/converter_registry.h"
+
+#include "nucleus/runtime/runtime_source.h"
 
 #include "nucleus/config_source/source_stack.h"
 #include "nucleus/config_source/source_handle.h"
-
-#include "nucleus/tokenizer/tokenizer_registry.h"
-#include "nucleus/tokenizer/tree_tokenizer_registry.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -31,7 +25,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <utility>
-#include <optional>
 
 using namespace nucleus;
 
@@ -87,45 +80,23 @@ std::uint64_t allocations_to_load(std::size_t count)
     return calls;
 }
 
-// A primary key declared elsewhere makes file_level leave the sweep of an inheritance-chain layer uncounted.
-void declare_with_a_primary_key(schema_registry &schema)
+// Two documents of a chain, of which the upper one replaces node[0]. The primary key that the space declares elsewhere names nothing here.
+std::string loaded_chain(strain_scope_policy scope)
 {
+    config_space_builder builder;
     for(const schema_element &each : node_elements())
-        REQUIRE(schema.attach(each));
-    REQUIRE(schema.attach(element("server", anchor::keyspace("cluster"))));
-    REQUIRE(schema.attach(primary_key_element("name", anchor::keyspace("cluster/server"))));
-    REQUIRE(schema.attach_identity_group(outputs_group()));
-}
-
-fields listed(const config &frozen)
-{
-    fields laid;
-    for(const std::string &path : frozen.keys())
-        laid.emplace_back(path + " from " + frozen.provenance_of(path)->layer, frozen.get(path).value_or(""));
-    return laid;
-}
-
-// The upper layer is an inheritance-chain layer that replaces node[0].
-fields frozen_after(const std::vector<strain_scope_policy> &merges)
-{
-    schema_registry         schema;
-    tokenizer_registry      tokenizer;
-    converter_registry      converters;
-    tree_tokenizer_registry tree_tokenizer;
-    declare_with_a_primary_key(schema);
-    resolution_context                              context(schema, tokenizer, converters, tree_tokenizer);
-    const fields                                    base{{"cluster/node[0]/label", "L"}, {"cluster/node[0]/output[0]/name", "a"}, {"cluster/node[1]/output[0]/name", "b"}};
-    source_handle                                   lower{runtime_source(base)};
-    source_handle                                   upper{runtime_source({{"cluster/node[0]/label", "N"}, {"cluster/node[1]/output[0]/name", "c"}})};
-    std::vector<resolution_context::layered_handle> layers{{&lower, 0, "stack[0]", owner_token{}, std::nullopt, std::nullopt, nullptr},
-                                                           {&upper, 1, "stack[1]", owner_token{}, std::size_t{0}, std::nullopt, nullptr}};
-    REQUIRE(context.fold(layers));
-    for(const strain_scope_policy policy : merges)
-        REQUIRE(context.merge_keyed_collections(policy));
-    REQUIRE(context.slice());
-    REQUIRE(context.apply_deferred_cli_overrides());
-    REQUIRE(context.resolve_references());
-    return listed(context.freeze());
+        REQUIRE(builder.register_element(each));
+    REQUIRE(builder.register_element(element("server", anchor::keyspace("cluster"))));
+    REQUIRE(builder.register_element(primary_key_element("name", anchor::keyspace("cluster/server"))));
+    REQUIRE(builder.register_identity_group(outputs_group()));
+    const fields base{{"cluster/node[0]/label", "L"}, {"cluster/node[0]/output[0]/name", "a"}, {"cluster/node[1]/output[0]/name", "b"}};
+    const fields top{{"cluster/node[0]/label", "N"}, {"cluster/node[1]/output[0]/name", "c"}};
+    load_options options;
+    options.scope          = scope;
+    options.document_paths = {"base", "top"};
+    options.make_document  = [&](const std::string &path)
+    { return source_handle(runtime_source(path == "base" ? base : top)); };
+    return known_failing::outcome_with_reason(load_config(builder_result_test::built(builder), source_stack{}, options));
 }
 
 }
@@ -139,14 +110,9 @@ TEST_CASE("resolving keyed collections nested in replaced instances costs linear
     REQUIRE(static_cast<double>(allocations[2]) / static_cast<double>(allocations[1]) < linear_growth_limit);
 }
 
-TEST_CASE("merging keyed collections again lays the configuration that the last merge alone lays", "[keyed]")
+// Without a named instance no policy excludes anything (docs/api-using.md), so what the upper document replaces is gone under each.
+TEST_CASE("a document of a chain replaces an instance with its keyed collections under every policy", "[keyed]")
 {
-    const strain_scope_policy closed = strain_scope_policy::space_open_container_closed;
-    const fields              once   = frozen_after({closed});
-    CHECK(once == fields{{"cluster/node[0]/label from stack[1]", "N"}, {"cluster/node[1]/output[0]/name from stack[0]", "b"}, {"cluster/node[1]/output[1]/name from stack[1]", "c"}});
-    CHECK(frozen_after({closed, closed}) == once);
-    fields kept_beside = once;
-    kept_beside.insert(kept_beside.begin() + 1, {"cluster/node[0]/output[0]/name from stack[0]", "a"});
-    CHECK(frozen_after({strain_scope_policy::file_level}) == kept_beside);
-    CHECK(frozen_after({strain_scope_policy::file_level, closed}) == once);
+    for(const strain_scope_policy scope : {strain_scope_policy::file_level, strain_scope_policy::space_open_container_closed, strain_scope_policy::container_open_until_next_strain})
+        CHECK(loaded_chain(scope) == "loaded cluster/node[0]/label=N cluster/node[1]/output[0]/name=b cluster/node[1]/output[1]/name=c");
 }

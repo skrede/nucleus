@@ -2,6 +2,7 @@
 #define HPP_GUARD_NUCLEUS_RESOLVE_STRAIN_SLICING_H
 
 #include "nucleus/resolve/cli_ordinal.h"
+#include "nucleus/resolve/sweep_index.h"
 #include "nucleus/resolve/resolve_types.h"
 #include "nucleus/resolve/strain_ledger.h"
 #include "nucleus/resolve/strain_preview.h"
@@ -32,11 +33,11 @@
 #include "nucleus/tokenizer/substitution_budget.h"
 #include "nucleus/tokenizer/tree_tokenizer_registry.h"
 
+#include <set>
 #include <string>
 #include <vector>
 #include <utility>
 #include <optional>
-#include <string_view>
 
 namespace nucleus {
 
@@ -61,6 +62,8 @@ public:
             , m_provenance(prov)
             , m_ledger(ledger)
             , m_schema(schema)
+            , m_keyed(keyed)
+            , m_displaced(displaced)
             , m_keyed_satisfied(keyed_satisfied)
             , m_composition(building, prov, schema, keyed, displaced, ledger)
             , m_preview(building, prov, schema, marks, keyed, ledger, displaced, overrides, tree_tokenizer, budget)
@@ -80,6 +83,9 @@ public:
     expected<void, resolve_fold_error>
     slice(const std::optional<std::string> &selection, strain_scope_policy policy)
     {
+        if(m_ledger.strains().empty())
+            if(auto laid = lay_merged(); !laid)
+                return laid;
         if(auto declared = m_selection.require_declared_key(selection); !declared)
             return unexpected(declared.error());
 
@@ -99,6 +105,8 @@ private:
     provenance               &m_provenance;
     const strain_ledger      &m_ledger;
     const schema_registry    &m_schema;
+    const keyed_merge_state  &m_keyed;
+    const displaced_values   &m_displaced;
     std::vector<std::string> &m_keyed_satisfied;
     content_composition       m_composition;
     strain_preview            m_preview;
@@ -111,29 +119,30 @@ private:
                     const std::optional<std::string> &selection,
                     strain_scope_policy               policy)
     {
-        const key_path container = el.container();
-        const auto     selected  = m_selection.select(container, m_ledger, selection);
+        const key_path         container     = el.container();
+        const std::string      identity_path = el.declared_path().str();
+        const sliced_container sliced{container, identity_path, m_ledger, policy};
+        if(auto checked = check_merged(sliced); !checked)
+            return checked;
+        const auto selected = m_selection.select(container, m_ledger, selection);
         if(!selected)
             return unexpected(selected.error());
         if(selected.value().chosen.empty())
             return {};
-        return apply_strain(container, el.declared_path().str(),
-                            selected.value(), policy);
+        return apply_strain(sliced, selected.value());
     }
 
     expected<void, resolve_fold_error>
-    apply_strain(const key_path &container, std::string_view identity_path,
-                 const strain_selection::chosen_strain &selected,
-                 strain_scope_policy                    policy)
+    apply_strain(const sliced_container &sliced, const strain_selection::chosen_strain &selected)
     {
-        const std::string &chosen = selected.chosen;
+        const key_path    &container = sliced.container;
+        const std::string &chosen    = selected.chosen;
         if(auto reopened = m_layer_rules.check_reopen(container, m_ledger); !reopened)
             return reopened;
-        const sliced_container sliced{container, identity_path, m_ledger, policy};
         if(auto unique = m_unique.check(sliced); !unique)
             return unique;
         const strain_scope_bounds scope = m_layer_rules.scope_of(sliced, chosen, selected.defining_layer);
-        if(auto settled = settle({extended_path(container.str(), chosen) + key_path::separator, chosen, &scope}); !settled)
+        if(auto settled = settle({own_prefix_of(container, chosen), chosen, &scope}); !settled)
             return settled;
         m_keyed_satisfied.push_back(container.str());
         return {};
@@ -141,13 +150,43 @@ private:
 
     expected<void, resolve_fold_error> settle(const composed_instance &instance)
     {
-        auto content = m_composition.compose(instance, m_schema.repeated_container_paths());
+        const std::set<std::string> repeated = m_schema.repeated_container_paths();
+        auto                        content  = m_composition.compose(instance, {repeated, m_keyed.unnamed()});
         if(!content)
             return unexpected(content.error());
         ordinal_compaction(content.value().collections).compact(content.value());
         m_building   = keyspace{};
         m_provenance = provenance{};
         lay_content(std::move(content).value(), m_building, m_provenance);
+        return {};
+    }
+
+    // Without a named instance the stored values stay where the fold put them.
+    expected<void, resolve_fold_error> lay_merged()
+    {
+        if(m_keyed.unnamed().empty())
+            return {};
+        const std::set<std::string> repeated = m_schema.repeated_container_paths();
+        auto                        content  = m_composition.compose_merged({{}, {}, nullptr}, {repeated, m_keyed.unnamed()});
+        if(!content)
+            return unexpected(content.error());
+        lay_content(std::move(content).value(), m_building, m_provenance);
+        return {};
+    }
+
+    // An instance that is not selected is never composed, yet a collection of it that could not load is refused.
+    expected<void, resolve_fold_error> check_merged(const sliced_container &sliced) const
+    {
+        if(!m_keyed.any_in_an_instance())
+            return {};
+        sweep_index swept(m_displaced);
+        swept.open();
+        for(const auto &[key, introduced] : m_ledger.strains())
+        {
+            const strain_scope_bounds scope = m_layer_rules.scope_of(sliced, key, introduced.first_rank);
+            if(auto checked = m_composition.check_merged({own_prefix_of(sliced.container, key), key, &scope}, swept); !checked)
+                return checked;
+        }
         return {};
     }
 };

@@ -3,6 +3,7 @@
 #include "nucleus/error.h"
 #include "nucleus/config.h"
 #include "nucleus/config_space.h"
+#include "nucleus/strain_scope.h"
 
 #include "nucleus/schema/anchor.h"
 #include "nucleus/schema/schema.h"
@@ -170,9 +171,8 @@ TEST_CASE("Keyed merge composes with strain slicing (nested in a pkey strain)",
     {
         base.set("cluster/server/web/output[0]/id", "x");
         over.set("cluster/server/web/output[0]/id", "y");
-        load_options opt;
-        opt.selection = "web";
-        auto r        = load_config(space, source_stack{std::move(base), std::move(over)}, opt);
+        const load_options opt{.selection = "web", .scope = strain_scope_policy::container_open_until_next_strain};
+        auto               r = load_config(space, source_stack{std::move(base), std::move(over)}, opt);
         REQUIRE(r.has_value());
         auto ids = r->get_all("cluster/server/output/id");
         std::sort(ids.begin(), ids.end());
@@ -183,9 +183,8 @@ TEST_CASE("Keyed merge composes with strain slicing (nested in a pkey strain)",
         base.set("cluster/server/web/output[0]/id", "x")
                 .set("cluster/server/api/output[0]/id", "p"); // a different strain
         over.set("cluster/server/web/output[0]/id", "y");
-        load_options opt;
-        opt.selection = "web";
-        auto r        = load_config(space, source_stack{std::move(base), std::move(over)}, opt);
+        const load_options opt{.selection = "web", .scope = strain_scope_policy::container_open_until_next_strain};
+        auto               r = load_config(space, source_stack{std::move(base), std::move(over)}, opt);
         REQUIRE(r.has_value());
         auto ids = r->get_all("cluster/server/output/id");
         std::sort(ids.begin(), ids.end());

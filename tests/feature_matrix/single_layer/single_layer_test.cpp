@@ -1,6 +1,5 @@
 #include "feature_matrix/single_layer/single_layer.h"
 #include "feature_matrix/single_layer/unjudged_cells.h"
-#include "feature_matrix/single_layer/known_failing_cells.h"
 
 #include "feature_matrix/axes.h"
 #include "feature_matrix/run_set.h"
@@ -27,11 +26,9 @@ std::vector<cell> judged(const std::vector<cell> &cells)
 
 }
 
-TEST_CASE("the single-layer rules list the expected cells", "[feature_matrix][single_layer]")
+TEST_CASE("the single-layer rule judges the expected cells", "[feature_matrix][single_layer]")
 {
-    const cell_split cells = split_by(judged(artifact_free_cells()), known_failing_single_layer);
-    CHECK(cells.unlisted.size() == 208);
-    CHECK(cells_per_mechanism(single_layer_mechanisms, cells.listed) == std::vector<std::size_t>{13});
+    CHECK(judged(artifact_free_cells()).size() == 221);
 }
 
 TEST_CASE("each reason for withholding a verdict covers the expected cells", "[feature_matrix][single_layer]")
@@ -44,16 +41,9 @@ TEST_CASE("each reason for withholding a verdict covers the expected cells", "[f
 
 TEST_CASE("every instance comes from one layer", "[feature_matrix][single_layer]")
 {
-    const cell_split cells = split_by(judged(artifact_free_cells()), known_failing_single_layer);
-    const cell       at    = GENERATE_REF(from_range(cells.unlisted));
+    const std::vector<cell> cells = judged(artifact_free_cells());
+    const cell              at    = GENERATE_REF(from_range(cells));
     check_verdict(at, takes_each_instance_from_one_layer(at), no_failure);
-}
-
-TEST_CASE("each cell listed as mixing layers still fails the same way", "[feature_matrix][single_layer]")
-{
-    const cell_split cells = split_by(judged(artifact_free_cells()), known_failing_single_layer);
-    const cell       at    = GENERATE_REF(from_range(cells.listed));
-    check_verdict(at, takes_each_instance_from_one_layer(at), expected_verdict(single_layer_mechanisms, at));
 }
 
 TEST_CASE("a cell without a verdict builds its schema", "[feature_matrix][single_layer]")
@@ -64,9 +54,9 @@ TEST_CASE("a cell without a verdict builds its schema", "[feature_matrix][single
     CHECK(takes_each_instance_from_one_layer(at).result != outcome::refused_schema);
 }
 
-TEST_CASE("the single-layer rules agree with every legal cell", "[feature_matrix][single_layer][.exhaustive]")
+TEST_CASE("the single-layer rule holds in every legal cell", "[feature_matrix][single_layer][.exhaustive]")
 {
     const std::vector<cell> cells = judged(legal_cells());
     const cell              at    = GENERATE_REF(from_range(cells));
-    check_verdict(at, takes_each_instance_from_one_layer(at), expected_verdict(single_layer_mechanisms, at));
+    check_verdict(at, takes_each_instance_from_one_layer(at), no_failure);
 }

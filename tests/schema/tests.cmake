@@ -20,6 +20,9 @@ nucleus_add_test(empty_element_cost_test
 nucleus_add_test(keyed_merge_cost_test
     SOURCES keyed_merge_cost_test.cpp ../known_failing/strain/counted_allocation.cpp ../known_failing/replaced_allocation.cpp
     LINK nucleus::runtime)
+nucleus_add_test(keyed_preview_cost_test
+    SOURCES keyed_preview_cost_test.cpp ../known_failing/strain/counted_allocation.cpp ../known_failing/replaced_allocation.cpp
+    LINK nucleus::runtime)
 nucleus_add_test(absent_anchor_test LINK nucleus::runtime)
 nucleus_add_test(key_value_load_test
     SOURCES key_value_load_test.cpp key_reference_load_test.cpp
@@ -65,4 +68,5 @@ if(NUCLEUS_BUILD_SOURCE_XML)
     nucleus_add_test(keyed_repeated_leaf_test LINK nucleus::xml nucleus::runtime nucleus::env nucleus::argv)
     nucleus_add_test(keyed_replacement_test LINK nucleus::xml nucleus::runtime)
     nucleus_add_test(strain_inheritance_test LINK nucleus::xml nucleus::runtime nucleus::env nucleus::argv)
+    nucleus_add_test(strain_keyed_scope_test LINK nucleus::xml nucleus::runtime)
 endif()

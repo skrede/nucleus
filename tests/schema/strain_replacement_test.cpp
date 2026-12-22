@@ -162,3 +162,10 @@ TEST_CASE("the routes of the selected instance close up after a replacement", "[
           "loaded route[0]/port=1 route[1]/method=n");
     CHECK(loaded(space_open, runtime_layer({{"a/route[2]/port", "1"}}), runtime_layer({{"route[2]/method", "n"}})) == "loaded route[0]/method=n");
 }
+
+// Surviving instances are re-indexed to contiguous ordinals (docs/keyed-composition.md), whatever kind of content they hold.
+TEST_CASE("an instance that holds only a collection merged by key closes up as well", "[schema][strain][replacement][compaction][keyed]")
+{
+    for(const strain_scope_policy scope : policies)
+        CHECK(loaded(scope, runtime_layer({{"a/node[3]/output[0]/name", "x"}})) == "loaded node[0]/output[0]/name=x");
+}

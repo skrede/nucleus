@@ -27,6 +27,7 @@ struct keyed_site
     std::string container;
     std::string suffix;
     std::string segment;
+    bool        names_instance;
 };
 
 struct keyed_slot
