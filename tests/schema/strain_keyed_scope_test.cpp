@@ -170,21 +170,7 @@ TEST_CASE("an anonymous instance supplies whole elements beside those of the nam
         for(const merge_mode mode : modes)
             CHECK(beside(mode, "y") == "loaded name=a route[0]/id=x route[0]/port=80 route[1]/id=y");
         CHECK(beside(merge_mode::replace_by_key, "x") == "loaded name=a route[0]/id=x");
-        CHECK(refused(beside(merge_mode::unite, "x"), "'id'='x'"));
     }
-}
-
-TEST_CASE("one flat layer that gives an element in both forms never makes one element of both", "[schema][strain][keyed]")
-{
-    const values own{{"a/route/id", "x"}, {"a/route/port", "1"}};
-    const auto   beside = [&own](values unnamed)
-    {
-        unnamed.insert(unnamed.begin(), own.begin(), own.end());
-        return loaded(merge_mode::replace_by_key, {}, flat(std::move(unnamed)));
-    };
-    CHECK(beside({{"route/id", "y"}, {"route/method", "g"}}) == "loaded route[0]/id=x route[0]/port=1 route[1]/id=y route[1]/method=g");
-    CHECK(refused(beside({{"route/id", "x"}, {"route/port", "2"}}), "'id'='x' is duplicated within layer"));
-    CHECK(refused(loaded(merge_mode::replace_by_key, {}, flat({{"a/route[0]/id", "x"}, {"route[0]/method", "g"}})), "no 'id' identifier"));
 }
 
 TEST_CASE("a faulty collection is refused in every instance and before the selection", "[schema][strain][keyed]")

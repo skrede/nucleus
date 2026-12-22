@@ -486,14 +486,34 @@ additions. Entries describe behavior, not internals.
   `y` without a port. Under 0.4.2 it loaded one route, `y` with port `80` &mdash; a silent value
   change. With one identifier on both sides, `merge_mode::replace_by_key` keeps the element of
   the named instance whole. State every field of such an element in the named instance.
-- **An identifier that the selected instance holds is now refused when it is given again without
-  naming the instance.** Under `merge_mode::unite` this holds for a later source,
-  `cluster/server/a/route[0]/id=x` followed by `cluster/server/route[0]/id=x`, and for a
-  document whose anonymous instance and named instance both give the route `x`. In either keyed
-  mode it holds for one flat layer that gives both entries. Each fails the load with
-  `errc::layering_violation` naming the identifier; under 0.4.2 one of the two elements was
-  dropped, or the two were combined, without an error. This turns a previously clean load into a
-  failure. Give the element once, or use `replace_by_key` where a later layer has to replace it.
+- **`merge_mode::unite` now refuses an identifier that a named instance both gives and
+  inherits.** `<server><route id="x" port="80"/></server>` beside
+  `<server name="a"><route id="x"/></server>` in one document fails the load with
+  `errc::layering_violation` naming the collection, the identifier and the document. Under 0.4.2
+  it loaded the route `x` with port `80`. This turns a previously clean load into a failure.
+  State the element once, or merge the collection by `merge_mode::replace_by_key`, under which
+  the element of the named instance replaces the inherited one.
+- **`merge_mode::unite` now refuses an identifier of the selected instance that another source
+  repeats without naming the instance.** `cluster/server/a/route[0]/id=x`, followed by a later
+  source's `cluster/server/route[0]/id=x, cluster/server/route[0]/port=90`, fails the load with
+  `errc::layering_violation` naming the identifier and both sources. Under 0.4.2 the later route
+  was dropped without an error. This turns a previously clean load into a failure. Remove the
+  repeated element, or use `merge_mode::replace_by_key` where the later source has to replace it.
+- **A flat layer that gives one field of a keyed element both with and without the name of the
+  instance is now refused.** `cluster/server/a/route[0]/id=x, cluster/server/a/route[0]/port=1`
+  with `cluster/server/route[0]/id=x, cluster/server/route[0]/port=2` in one runtime, environment
+  or argv layer fails the load with `errc::layering_violation` naming the path and the instance,
+  under either keyed mode. The identifier is such a field, and entries without an ordinal count
+  from the first element: `cluster/server/a/route/id=x` with `cluster/server/route/id=y` names
+  the element at ordinal `0` twice. One identifier at two ordinals, once in each form, is refused
+  as a duplicate within the layer. Under 0.4.2 the first input loaded port `1`, and the other two
+  loaded route `x` alone. This turns a previously clean load into a failure. Give each field in
+  one form, and give a further element an ordinal of its own, `cluster/server/route[1]/id=y`.
+- **The two forms of one flat layer now make one keyed element.** `cluster/server/a/route[0]/id=x,
+  cluster/server/a/route[0]/port=1` with `cluster/server/route[0]/method=get` in one layer loads
+  one route with all three fields, and the identifier may stand in either form. Under 0.4.2 the
+  load failed with `errc::schema_violation` for an element without an identifier; this turns a
+  failure into a clean load.
 - **An element that the scope policy keeps out no longer fails the load.** Under
   `merge_mode::unite` and the default policy, `cluster/server/a/route[0]/id=x` in two sources
   loads the first; under 0.4.2 it was refused with `errc::layering_violation` as introduced at

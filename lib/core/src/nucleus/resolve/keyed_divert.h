@@ -80,7 +80,7 @@ private:
             return unexpected(slot.error());
         if(auto addressed = require_addressed(site, slot.value().ordinal, entry, layer); !addressed)
             return addressed;
-        m_keyed.divert(site.container, site.names_instance,
+        m_keyed.divert(site.container, site.canonical, site.names_instance,
                        keyed_merge_state::keyed_instance_entry{
                                layer.rank, slot.value().ordinal, std::move(slot.value().suffix), std::move(value),
                                origin{layer.rank, layer.label, layer.owner, layer.inheritance_layer}});

@@ -146,7 +146,7 @@ private:
     {
         const bool identity = identity_leaf(instance, at);
         if(const std::string twice = identity ? std::string{} : given_twice(at, held, content); !twice.empty())
-            return unexpected(error{errc::layering_violation, nucleus::format("source '{}' gives '{}' twice: through the instance '{}' and without naming it", held.prov.layer, twice, instance.key)});
+            return unexpected(given_in_both_forms(instance, held.prov.layer, twice));
         const auto [there, stored] = content.values.try_emplace(std::move(at.unified), std::move(held));
         if(stored)
             return {};

@@ -65,6 +65,20 @@ config_space outputs(merge_mode mode)
     return builder_result_test::built(builder);
 }
 
+// endpoints / server (keyed by key) / output[] merged by name / tls / ca
+config_space outputs_of_servers(merge_mode mode)
+{
+    config_space_builder builder;
+    const anchor         server = anchor::keyspace("endpoints/server");
+    const anchor         output = anchor::keyspace("endpoints/server/output");
+    for(const schema_element &each : {element("endpoints", anchor::root()), element("server", anchor::keyspace("endpoints")), primary_key_element("key", server),
+                                      merging(repeated_element("output", server), mode), element("name", output), element("tls", output),
+                                      element("ca", anchor::keyspace("endpoints/server/output/tls"))})
+        REQUIRE(builder.register_element(each));
+    REQUIRE(builder.register_identity_group(identity_group("names", server).members({"output"}).field("name")));
+    return builder_result_test::built(builder);
+}
+
 load_result load_marks(arrivals entries, merge_mode mode = merge_mode::unite)
 {
     return load_config(outputs(mode), source_stack{marking_source{std::move(entries)}});
@@ -114,4 +128,15 @@ TEST_CASE("an indexed mark under a keyed collection is stored as without a merge
     REQUIRE(control);
     CHECK(outcome(keyed) == outcome(control));
     CHECK(config_node(&keyed.value(), "endpoints/output[0]/tls").exists() == config_node(&control.value(), "endpoints/output[0]/tls").exists());
+}
+
+// An empty container element says nothing that a second one could contradict.
+TEST_CASE("one layer may mark a container through the instance and without naming it", "[keyed][group]")
+{
+    for(const merge_mode mode : {merge_mode::unite, merge_mode::replace_by_key})
+    {
+        const arrivals    entries{{"server/a/output[0]/name", "x"}, {"server/a/output[0]/tls", mark}, {"server/output[0]/tls", mark}, {"server/output[0]/tls/ca", "c"}};
+        const load_result result = load_config(outputs_of_servers(mode), source_stack{marking_source{entries}}, {.selection = "a"});
+        CHECK(outcome_with_reason(result) == "loaded endpoints/server/output[0]/name=x endpoints/server/output[0]/tls/ca=c");
+    }
 }

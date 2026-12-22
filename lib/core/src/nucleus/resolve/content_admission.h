@@ -6,6 +6,8 @@
 #include "nucleus/resolve/replacement_index.h"
 #include "nucleus/resolve/strain_scope_bounds.h"
 
+#include "nucleus/error.h"
+#include "nucleus/format.h"
 #include "nucleus/strain_scope.h"
 
 #include "nucleus/keyspace/key_path.h"
@@ -38,6 +40,11 @@ struct content_site
     std::string declared;
     bool        own;
 };
+
+inline error given_in_both_forms(const composed_instance &instance, const std::string &layer, const std::string &path)
+{
+    return error{errc::layering_violation, nucleus::format("source '{}' gives '{}' twice: through the instance '{}' and without naming it", layer, path, instance.key)};
+}
 
 class content_admission
 {

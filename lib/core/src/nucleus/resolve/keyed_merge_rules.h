@@ -11,10 +11,10 @@
 #include "nucleus/keyspace/provenance.h"
 
 #include <map>
-#include <tuple>
 #include <string>
 #include <vector>
 #include <cstddef>
+#include <utility>
 #include <functional>
 
 namespace nucleus {
@@ -31,34 +31,34 @@ public:
 
     struct merged_instance
     {
-        merged_instance(std::size_t weight, bool of_the_instance)
+        explicit merged_instance(std::size_t weight)
                 : precedence(weight)
-                , own(of_the_instance)
                 , has_key(false)
         {
         }
 
-        std::size_t                                                  precedence;
-        bool                                                         own;
-        std::string                                                  key;
-        bool                                                         has_key;
-        origin                                                       prov;
-        std::vector<const keyed_merge_state::keyed_instance_entry *> leaves;
+        std::size_t                                              precedence;
+        std::string                                              key;
+        bool                                                     has_key;
+        origin                                                   prov;
+        std::vector<std::reference_wrapper<const weighed_entry>> leaves;
     };
 
-    // The precedence, the ordinal, and whether the entry names no instance: what one flat layer gives with and without the name of
-    // the instance is two elements, its own before the other.
-    using instance_key = std::tuple<std::size_t, std::size_t, bool>;
+    // The precedence and the ordinal. What one flat layer gives with and without the name of the instance has both in common, which
+    // makes it one element; what an instance inherits from its own document has another precedence.
+    using instance_key = std::pair<std::size_t, std::size_t>;
 
-    static std::map<instance_key, merged_instance>
+    using elements = std::map<instance_key, merged_instance>;
+
+    static elements
     group_by_instance(const std::vector<weighed_entry> &entries, const std::string &field)
     {
-        std::map<instance_key, merged_instance> grouped;
+        elements grouped;
         for(const weighed_entry &each : entries)
         {
             const keyed_merge_state::keyed_instance_entry &e  = each.parked;
-            merged_instance                               &mi = grouped.try_emplace({each.precedence, e.source_ordinal, !each.own}, each.precedence, each.own).first->second;
-            mi.leaves.push_back(&e);
+            merged_instance                               &mi = grouped.try_emplace({each.precedence, e.source_ordinal}, each.precedence).first->second;
+            mi.leaves.push_back(each);
             if(e.suffix == field)
             {
                 mi.key     = e.value;
@@ -70,7 +70,7 @@ public:
     }
 
     static std::vector<merged_instance *>
-    ordered_instances(std::map<instance_key, merged_instance> &grouped)
+    ordered_instances(elements &grouped)
     {
         std::vector<merged_instance *> instances;
         instances.reserve(grouped.size());
@@ -136,6 +136,12 @@ public:
     }
 
 private:
+    // A document's inherited content and the instance's own share a rank and differ in the lowest bit of the precedence.
+    static bool given_and_inherited(const merged_instance &seen, const merged_instance &mi)
+    {
+        return seen.precedence != mi.precedence && seen.precedence / 2 == mi.precedence / 2;
+    }
+
     static expected<void, resolve_fold_error>
     reject_reintroduction(const merged_instance *seen, const merged_instance *mi,
                           const std::string &canonical, const std::string &field)
@@ -146,6 +152,10 @@ private:
             return unexpected(error{errc::layering_violation, nucleus::format("keyed collection '{}': identifier '{}'='{}' is duplicated "
                                                                               "within layer '{}'; unite is strict-additive (no duplicate "
                                                                               "identifiers within one layer)",
+                                                                              canonical, field, mi->key, mi->prov.layer)});
+        if(given_and_inherited(*seen, *mi))
+            return unexpected(error{errc::layering_violation, nucleus::format("keyed collection '{}': identifier '{}'='{}' is given by an instance "
+                                                                              "and by content that names no instance in '{}'; unite admits an identifier once",
                                                                               canonical, field, mi->key, mi->prov.layer)});
         return unexpected(error{errc::layering_violation, nucleus::format("keyed collection '{}': identifier '{}'='{}' is introduced at "
                                                                           "two layers ('{}' and '{}'); unite is strict-additive "

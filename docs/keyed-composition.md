@@ -34,6 +34,8 @@ builder.register_element(
   leaf replaces the lower list entirely, even when the higher list contains one value.
 - **`unite`** unions the layers. It is strict-additive: re-introducing an existing identifier
   in a higher layer is a loud error (additions only, never an accidental override).
+  So is an identifier that a named instance gives and also inherits, from content of the same
+  document that names no instance.
 - **`replace_by_key`** unions the layers, but a matching identifier replaces that whole
   element with the higher layer's version — never a per-field merge.
 
@@ -108,6 +110,15 @@ next identifier, so an instance may leave an optional field out. Within one laye
 - An empty container element (`endpoints/output/tls` written empty) is a field like any other.
 - A collection under two instances of a repeated parent is grouped per parent.
 - The same identifier twice opens two instances, refused as a duplicate within the layer.
+
+A flat layer may address the selected instance with and without its name. The entries of both
+forms at one ordinal make one element: `cluster/server/a/route[0]/id=x` with
+`cluster/server/route[0]/method=get` is the route `x` with that method. A leaf, or a list of
+repeated leaves, that the layer gives in both forms is refused with `errc::layering_violation`,
+the identifier included. Plain entries are numbered from `0` in each form, so
+`cluster/server/a/route/id=x` with `cluster/server/route/id=y` gives the identifier of one
+element twice; an explicit ordinal keeps the two apart. In a document the content that names no
+instance is inherited instead, and its elements stay apart from those of the instance.
 
 ## `modify_by_key` is deferred — and why
 

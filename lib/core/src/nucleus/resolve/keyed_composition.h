@@ -10,6 +10,7 @@
 #include "nucleus/resolve/keyed_merge_rules.h"
 #include "nucleus/resolve/keyed_merge_state.h"
 #include "nucleus/resolve/replacement_index.h"
+#include "nucleus/resolve/two_form_elements.h"
 
 #include "nucleus/expected.h"
 
@@ -39,13 +40,14 @@ class keyed_composition
     };
 
     using collections = std::map<std::string, collection>;
-    using elements    = std::map<keyed_merge_rules::instance_key, keyed_merge_rules::merged_instance>;
+    using elements    = keyed_merge_rules::elements;
     using survivors   = std::vector<keyed_merge_rules::merged_instance *>;
 
 public:
     keyed_composition(const schema_registry &schema, const keyed_merge_state &keyed, const strain_ledger &ledger)
             : m_keyed(keyed)
             , m_admission(schema, ledger)
+            , m_forms(schema, keyed, ledger)
     {
     }
 
@@ -58,7 +60,7 @@ public:
         {
             if(each.holds_own)
                 note_collections(content, reach.repeated, each.declared);
-            if(auto laid = lay(container, each, content); !laid)
+            if(auto laid = lay(instance, container, each, content); !laid)
                 return laid;
         }
         return {};
@@ -70,9 +72,10 @@ public:
         displaced_values around;
         for(const std::size_t i : sweeps_around(instance, swept))
             around.keep(swept.at(i));
-        for(const auto &[_, each] : own_collections(instance, m_admission.replacements(instance, around)))
+        for(const auto &[container, each] : own_collections(instance, m_admission.replacements(instance, around)))
         {
             elements grouped = keyed_merge_rules::group_by_instance(each.entries, m_keyed.field_of(each.declared));
+            m_forms.identify(instance, container, grouped);
             if(auto merged = merge(each, grouped); !merged)
                 return unexpected(merged.error());
         }
@@ -82,6 +85,7 @@ public:
 private:
     const keyed_merge_state &m_keyed;
     content_admission        m_admission;
+    two_form_elements        m_forms;
 
     collections own_collections(const composed_instance &instance, const replacement_index &replaced) const
     {
@@ -132,19 +136,24 @@ private:
                                                                    : keyed_merge_rules::replaced_survivors(ordered, each.declared, field);
     }
 
-    expected<void, resolve_fold_error> lay(const std::string &container, const collection &each, composed_content &content) const
+    expected<void, resolve_fold_error> lay(const composed_instance &instance, const std::string &container, const collection &each, composed_content &content) const
     {
-        elements   grouped = keyed_merge_rules::group_by_instance(each.entries, m_keyed.field_of(each.declared));
-        const auto merged  = merge(each, grouped);
+        elements grouped = keyed_merge_rules::group_by_instance(each.entries, m_keyed.field_of(each.declared));
+        if(auto one = m_forms.require_one_form(instance, container, each.declared, grouped); !one)
+            return one;
+        const auto merged = merge(each, grouped);
         if(!merged)
             return unexpected(merged.error());
         for(std::size_t next = 0; const keyed_merge_rules::merged_instance *element : merged.value())
         {
             const std::string unit = container + "[" + std::to_string(next++) + "]";
             content.replaced.replace(unit, element->precedence);
-            for(const keyed_merge_state::keyed_instance_entry *leaf : element->leaves)
-                content.values.insert_or_assign(leaf->suffix.empty() ? unit : extended_path(unit, leaf->suffix),
-                                                held_value{value::owned(leaf->value), leaf->prov, element->precedence, element->own});
+            for(const keyed_merge_rules::weighed_entry &leaf : element->leaves)
+            {
+                const keyed_merge_state::keyed_instance_entry &entry = leaf.parked;
+                content.values.insert_or_assign(entry.suffix.empty() ? unit : extended_path(unit, entry.suffix),
+                                                held_value{value::owned(entry.value), entry.prov, element->precedence, leaf.own});
+            }
         }
         return {};
     }

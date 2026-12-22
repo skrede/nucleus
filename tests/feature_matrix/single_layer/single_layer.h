@@ -17,18 +17,42 @@
 #include "nucleus/keyspace/provenance.h"
 
 #include <map>
+#include <set>
 #include <string>
+#include <vector>
 #include <cstddef>
 
 namespace nucleus::feature_matrix {
 
+// A value that a layer supplied, with the rank and the label of that layer.
+struct supplied_value
+{
+    std::string key;
+    std::size_t rank;
+    std::string layer;
+};
+
+using routes = std::set<std::string>;
+
+// docs/api-using.md: what a layer replaces is the innermost instance the addressed path names. A route that an overlay writes into
+// is replaced apart from its node, unless the overlay supplies the node whole.
+inline routes replaced_alone(const cell &at, const std::vector<supplied_value> &supplied)
+{
+    routes alone;
+    if(strained(at) && !whole_instances(at))
+        for(const supplied_value &each : supplied)
+            if(each.layer == "stack[0]")
+                alone.insert(route_of(at, each.key));
+    return alone;
+}
+
 // The innermost indexed instance, except that a keyed route is one unit with everything beneath it and belongs to the
 // enclosing ordinal instance when a layer above the base, a whole overlay or a strain's derived document, writes that
 // instance itself. Empty for a key outside every instance.
-inline std::string replacement_unit(const cell &at, const std::string &key)
+inline std::string replacement_unit(const cell &at, const std::string &key, const routes &alone)
 {
     const std::string route         = route_of(at, key);
-    const bool        node_replaced = at.place == anchor_place::under_repeated && (whole_instances(at) || strained(at));
+    const bool        node_replaced = at.place == anchor_place::under_repeated && (whole_instances(at) || strained(at)) && !alone.contains(route);
     if(keyed(at) && !route.empty())
         return node_replaced ? route.substr(0, route.rfind('/')) : route;
     const std::size_t end = key.rfind("]/");
@@ -43,18 +67,23 @@ inline bool patched_by_flag(const cell &at, const std::string &value)
 
 using layers_by_rank = std::map<std::size_t, std::string>;
 
-inline std::map<std::string, layers_by_rank> layers_of_units(const cell &at, const config &loaded)
+inline std::map<std::string, layers_by_rank> layers_of_units(const cell &at, const std::vector<supplied_value> &supplied)
 {
+    const routes                          alone = replaced_alone(at, supplied);
     std::map<std::string, layers_by_rank> units;
-    for(const std::string &key : loaded.keys())
-    {
-        const std::string unit = replacement_unit(at, key);
-        if(unit.empty() || patched_by_flag(at, loaded.get(key).value_or("")))
-            continue;
-        const origin &source = *loaded.provenance_of(key);
-        units[unit].emplace(source.rank, source.layer);
-    }
+    for(const auto &[key, rank, layer] : supplied)
+        if(const std::string unit = replacement_unit(at, key, alone); !unit.empty())
+            units[unit].emplace(rank, layer);
     return units;
+}
+
+inline std::vector<supplied_value> supplied_values(const cell &at, const config &loaded)
+{
+    std::vector<supplied_value> supplied;
+    for(const std::string &key : loaded.keys())
+        if(!patched_by_flag(at, loaded.get(key).value_or("")))
+            supplied.push_back({key, loaded.provenance_of(key)->rank, loaded.provenance_of(key)->layer});
+    return supplied;
 }
 
 inline std::string joined_layers(const layers_by_rank &layers)
@@ -98,7 +127,7 @@ inline verdict takes_each_instance_from_one_layer(const cell &at)
         return refused(outcome::refused_load, loaded.error());
     if(verdict overlay = keeps_the_overlay(at, *loaded); overlay.result != outcome::holds)
         return overlay;
-    const std::map<std::string, layers_by_rank> units = layers_of_units(at, *loaded);
+    const std::map<std::string, layers_by_rank> units = layers_of_units(at, supplied_values(at, *loaded));
     return units.empty() ? violated("no instance was loaded") : mixed_units(units);
 }
 
