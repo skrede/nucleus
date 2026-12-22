@@ -140,11 +140,12 @@ TEST_CASE("an inherit chain keeps an earlier empty element under a document that
                true);
 
     const std::string anonymous = "<cluster><server name=\"a\"><node><port>1</port></node></server><server><node><tls/><h>1</h></node></server></cluster>";
-    const std::string alone     = "loaded cluster/server/name=a cluster/server/node[0]/h=1 cluster/server/node[0]/port=1";
+    const std::string refused   = refused_group(node_zero, "at least", 0, "none");
+    const std::string own       = "loaded cluster/server/name=a cluster/server/node[0]/port=1";
     const std::string seven     = "loaded cluster/server/name=a cluster/server/node[0]/port=7";
     check_rows(credentials(group_bound::at_least),
-               {{{anonymous, "<cluster inherit=\"d0.xml\"><server><node><tls/></node></server></cluster>"}, {alone, alone, alone}},
-                {{anonymous, "<cluster inherit=\"d0.xml\"><server><node><tls/><port>7</port></node></server></cluster>"}, {alone, seven, seven}}},
+               {{{anonymous, "<cluster inherit=\"d0.xml\"><server><node><tls/></node></server></cluster>"}, {refused, own, own}},
+                {{anonymous, "<cluster inherit=\"d0.xml\"><server><node><tls/><port>7</port></node></server></cluster>"}, {refused, seven, seven}}},
                true);
 }
 

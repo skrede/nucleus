@@ -231,11 +231,18 @@ The rule holds when the routes are merged by key: a layer setting only
 `cluster/node[1]/route[0]/target` merges the routes by their mode and keeps the
 rest of `node[1]`, whereas a layer setting `cluster/node[1]/port` replaces
 `node[1]` with its routes and keeps only the routes it supplies itself. Two cases
-are a known limitation, to be fixed: within an instance of the container that holds
-the primary key, and under `strain_scope_policy::file_level` for a layer of an
-inheritance chain when the space declares a primary key, replacing the enclosing
-instance still merges its keyed collections by their mode, so lower routes can stay
-beside the replacement.
+are a known limitation, to be fixed. Under `strain_scope_policy::file_level`, when the
+space declares a primary key and the load holds no named instance, a layer of an
+inheritance chain that replaces the enclosing instance still merges its keyed
+collections by their mode, so lower routes can stay beside the replacement. And
+within a named instance `merge_mode::unite` still refuses a key that the replaced
+instance held.
+
+The rule holds inside a selected instance too. With `a` selected, a higher layer that
+gives `cluster/server/route[0]/method=patch` over
+`cluster/server/a/route[0]/{port=80, method=get}` leaves `route[0]` with the method
+alone. Only a command-line flag with a plain ordinal,
+`--cluster-server-route-0-method=patch`, changes one field and keeps the others.
 `extend=` may not target a repeated container (`errc::layering_violation`).
 `repeated` requires no `identity` or `unique` declaration: the three axes are
 orthogonal — `repeated` governs placement, `identity` governs strain selection,
@@ -410,11 +417,29 @@ is resolved, so one in an instance that is not selected, or in a value a higher 
 replaces, is not checked.
 
 Anonymous instances (no primary-key value) are templates: they compose in
-document order and are inherited by all named instances. Inheritance goes field by
-field inside a repeated container too. When the anonymous and the selected instance
-both hold `node[0]`, the result is one `node[0]` with the fields of both, and the
-selected instance wins where both set one; the anonymous node is not replaced as a
-whole.
+document order and are inherited by all named instances. A plain field of the named
+instance wins over the inherited one. Of a repeated container, inheritance fills in
+whole instances, never fields within one, and of a repeated leaf the whole list:
+
+```xml
+<server><route><port>80</port></route><route><port>443</port></route></server>
+<server name="a"><route><method>get</method></route></server>
+```
+
+With `a` selected, `route[0]` holds the method `get` alone and `route[1]` holds the
+inherited port `443`. An empty element of the anonymous `route[0]` goes with it. A
+collection merged by key is still
+[combined by position](keyed-composition.md#interactions).
+
+A flat layer (argv, environment, runtime) has no templates. When it names the selected
+instance in one entry and leaves the key out in another, both entries describe that one
+instance: `cluster/server/a/route[0]/port=1` with `cluster/server/route[0]/method=x` is
+one route with both fields, and it replaces the route of a lower layer whole. The same
+field of a repeated instance, or the same leaf list, given in both forms in one flat
+layer refuses the load with `errc::layering_violation`. A field outside any repeated
+instance keeps the value that names the instance: `cluster/server/a/port=1` with
+`cluster/server/port=2` loads `1`. Which sources count as documents is described under
+[Optional affordances](api-extending.md#affordances).
 
 Resolution always strips the transient key segment: the resolved keyspace
 contains `cluster/server/port`, never `cluster/server/primary/port`. The
@@ -468,7 +493,7 @@ layer introducing a competing strain above Ld):
 
 | Policy | Effect |
 |--------|--------|
-| `file_level` | The entire keyspace freezes at Ld; every entry whose winning rank exceeds Ld is discarded, keyed and general alike. |
+| `file_level` | The entire keyspace freezes at Ld; every entry whose winning rank exceeds Ld is discarded, keyed and general alike. An entry on a path that names no instance still wins by plain precedence when a source on the stack (argv, environment, runtime) supplies it; only layers of an inheritance chain are frozen there. |
 | `space_open_container_closed` | General entries compose freely from all layers; the strain's keyed entries freeze at Ld. **The default.** |
 | `container_open_until_next_strain` | The strain's keyed entries compose over [Ld, Ls); general entries are unconstrained. |
 

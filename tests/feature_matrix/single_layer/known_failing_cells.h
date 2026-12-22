@@ -20,15 +20,8 @@ inline constexpr mechanism ignored_strain_scope_mixes_an_instance{
         { return at.place == anchor_place::under_repeated && keyed_collection_ignores_the_strain_scope(at); },
         outcome::violated, reason_fragments{"1 mixed: path:base.xml + path:derived.xml in cluster/server/node[0];"}};
 
-// The nested-only overlay is the one that supplies an ordinal instance in part, which makes the merge visible.
-inline constexpr mechanism strain_merges_an_ordinal_instance_by_field{
-        [](const cell &at)
-        { return strained(at) && !keyed(at) && at.overlay == overlay_kind::nested_only; },
-        outcome::violated, reason_fragments{"1 mixed: path:base.xml + stack[0] in cluster/server/node[0]/route[0];"}};
-
 inline constexpr std::array single_layer_mechanisms{
-        ignored_strain_scope_mixes_an_instance,
-        strain_merges_an_ordinal_instance_by_field};
+        ignored_strain_scope_mixes_an_instance};
 
 inline bool known_failing_single_layer(const cell &at)
 {

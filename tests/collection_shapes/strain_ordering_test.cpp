@@ -13,6 +13,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <string>
+#include <optional>
 
 namespace {
 
@@ -58,19 +59,19 @@ nucleus::load_result load_overlay(const nucleus::config_space &space)
             opts);
 }
 
-void require_document_order(const nucleus::config &cfg, const std::string &middle)
+void require_document_order(const nucleus::config &cfg, const std::string &middle, const std::optional<std::string> &middle_port)
 {
     REQUIRE(cfg.get("cluster/server/route[0]/method") == "get");
     REQUIRE(cfg.get("cluster/server/route[0]/port") == "80");
     REQUIRE(cfg.get("cluster/server/route[1]/method") == middle);
-    REQUIRE(cfg.get("cluster/server/route[1]/port") == "443");
+    REQUIRE(cfg.get("cluster/server/route[1]/port") == middle_port);
     REQUIRE(cfg.get("cluster/server/route[2]/method") == "head");
     REQUIRE(cfg.get("cluster/server/route[2]/port") == "8443");
 }
 
 }
 
-TEST_CASE("document order survives a runtime override of the middle instance",
+TEST_CASE("document order survives a runtime replacement of the middle instance",
           "[collection_shapes][keyed][compaction][ordering]")
 {
     const nucleus::config_space space   = server_space();
@@ -80,8 +81,8 @@ TEST_CASE("document order survives a runtime override of the middle instance",
     REQUIRE(layered);
     INFO(nucleus::shapes::serialize(direct.value()));
     INFO(nucleus::shapes::serialize(layered.value()));
-    require_document_order(direct.value(), "post");
-    require_document_order(layered.value(), "patch");
+    require_document_order(direct.value(), "post", "443");
+    require_document_order(layered.value(), "patch", std::nullopt);
 }
 
 TEST_CASE("two single-document loads of a contiguous collection have identical values "

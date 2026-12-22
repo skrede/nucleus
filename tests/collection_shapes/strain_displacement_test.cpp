@@ -79,11 +79,10 @@ void require_direct_overlay(const nucleus::config &cfg)
     INFO(serialized);
     REQUIRE(serialized == "cluster/server/name = primary [0|stack[0]|anonymous|-]\n"
                           "cluster/server/route[0]/method = patch [1|stack[1]|anonymous|-]\n"
-                          "cluster/server/route[0]/port = 80 [0|stack[0]|anonymous|-]\n"
                           "cluster/server/route[1]/method = post [0|stack[0]|anonymous|-]\n"
                           "cluster/server/route[1]/port = 443 [0|stack[0]|anonymous|-]\n");
     REQUIRE(cfg.get("cluster/server/route[0]/method") == "patch");
-    REQUIRE(cfg.get("cluster/server/route[0]/port") == "80");
+    REQUIRE_FALSE(cfg.contains("cluster/server/route[0]/port"));
     REQUIRE(cfg.get("cluster/server/route[1]/method") == "post");
     REQUIRE(cfg.get("cluster/server/route[1]/port") == "443");
     REQUIRE(serialized.find(
@@ -97,8 +96,8 @@ void require_direct_overlay(const nucleus::config &cfg)
 
 }
 
-TEST_CASE("a runtime layer addressing one route leaf preserves every leaf and origin "
-          "of the untouched sibling route",
+TEST_CASE("a runtime layer addressing one route leaf replaces that route whole and preserves "
+          "every leaf and origin of the untouched sibling route",
           "[collection_shapes][keyed][displacement]")
 {
     const nucleus::config_space space = server_space();

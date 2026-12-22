@@ -56,20 +56,16 @@ public:
     {
         m_paths.clear();
         m_displaced_at.clear();
-        m_displaced_in.clear();
         m_swept_in.clear();
         for(const key_path &path : m_building.paths())
             m_paths.push_back(path.str());
         for(std::size_t i = 0; i < m_displaced.all().size(); ++i)
-        {
             m_displaced_at[m_displaced.all()[i].path.str()].push_back(i);
-            m_displaced_in[m_displaced.all()[i].unit].push_back(i);
-        }
         for(std::size_t i = 0; i < m_displaced.sweeps().size(); ++i)
             m_swept_in[m_displaced.sweeps()[i].unit.str()].push_back(i);
     }
 
-    // A unit ends right before a separator or an ordinal bracket, as in the restoration.
+    // A unit ends right before a separator or an ordinal bracket, as in the index of the replacements.
     void lay(preview_selection &chosen, const std::string &path) const
     {
         if(!chosen.paths.insert(path).second)
@@ -78,7 +74,8 @@ public:
             chosen.displaced.insert(at->second.begin(), at->second.end());
         for(std::size_t end = 1; end <= path.size(); ++end)
             if(end == path.size() || path[end] == key_path::separator || path[end] == '[')
-                lay_unit(chosen, path.substr(0, end));
+                if(const auto in = m_swept_in.find(path.substr(0, end)); in != m_swept_in.end())
+                    chosen.swept.insert(in->second.begin(), in->second.end());
     }
 
     std::vector<std::string> lay_below(preview_selection &chosen, const std::string &prefix) const
@@ -94,8 +91,8 @@ public:
         return below;
     }
 
-    // The relay writes over what names no instance, and compacts a collection that it writes into as a whole. A keyed path
-    // stays out: the selected load has none left when references resolve.
+    // Composing an instance weighs its own content against what names no instance, and closes up a collection that it writes into as
+    // a whole. A keyed path stays out: the selected load has none left when references resolve.
     preview_selection neighborhood(const schema_registry &schema, const cli_ordinal &overrides, const key_path &container, const std::string &key) const
     {
         preview_selection chosen;
@@ -147,24 +144,7 @@ private:
     const displaced_values  &m_displaced;
     std::vector<std::string> m_paths;
     positions                m_displaced_at;
-    positions                m_displaced_in;
     positions                m_swept_in;
-
-    // Another displaced value of the unit counts towards what replaced it, so its path is laid as well.
-    void lay_unit(preview_selection &chosen, const std::string &unit) const
-    {
-        if(const auto in = m_swept_in.find(unit); in != m_swept_in.end())
-            chosen.swept.insert(in->second.begin(), in->second.end());
-        const auto in = m_displaced_in.find(unit);
-        if(in == m_displaced_in.end())
-            return;
-        std::vector<std::string> siblings;
-        for(const std::size_t i : in->second)
-            if(chosen.displaced.insert(i).second)
-                siblings.push_back(m_displaced.all()[i].path.str());
-        for(const std::string &path : siblings)
-            lay(chosen, path);
-    }
 };
 
 }

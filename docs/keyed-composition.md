@@ -135,9 +135,9 @@ deterministic, schema-free, and lossless.
 - A layer that writes a plain field of the instance enclosing a keyed collection replaces that
   instance whole, so only the elements that layer supplies remain; a layer that writes only into
   the collection merges it by its mode (see the docs/api-using.md section "Repeated elements").
-  Two cases are a known limitation, to be fixed: within an instance of the container that holds
-  the primary key, and under `strain_scope_policy::file_level` for a layer of an inheritance chain
-  when the space declares a primary key, the collection is still merged by its mode, so lower
-  elements can stay beside the replacement.
+  Two cases are a known limitation, to be fixed. Under `strain_scope_policy::file_level`, when the
+  space declares a primary key and the load holds no named instance, a layer of an inheritance chain
+  still merges the collection by its mode, so lower elements can stay beside the replacement. And
+  within a named instance `unite` still refuses an identifier that the replaced instance held.
 - A flat layer's instances are grouped by their identifier before the merge (see
   [Flat sources](#flat-sources)), so the merge sees the same instances whichever form a layer used.

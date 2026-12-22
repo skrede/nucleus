@@ -3,7 +3,6 @@
 
 #include "nucleus/resolve/resolve_types.h"
 #include "nucleus/resolve/strain_ledger.h"
-#include "nucleus/resolve/strain_bucketing.h"
 #include "nucleus/resolve/strain_scope_bounds.h"
 
 #include "nucleus/error.h"
@@ -28,11 +27,10 @@ namespace nucleus {
 
 struct sliced_container
 {
-    const key_path       &container;
-    std::string_view      identity_path;
-    const strain_buckets &strains;
-    const strain_ledger  &ledger;
-    strain_scope_policy   policy;
+    const key_path      &container;
+    std::string_view     identity_path;
+    const strain_ledger &ledger;
+    strain_scope_policy  policy;
 };
 
 class strain_layer_rules

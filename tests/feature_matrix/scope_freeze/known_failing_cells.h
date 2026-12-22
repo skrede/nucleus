@@ -11,8 +11,11 @@
 
 namespace nucleus::feature_matrix {
 
+// An overlay that gives the enclosing node whole replaces the routes the policy should have kept out.
 inline constexpr mechanism ignored_strain_scope_admits_routes{
-        keyed_collection_ignores_the_strain_scope, outcome::violated, reason_fragments{"the second document gave only routes:"}};
+        [](const cell &at)
+        { return keyed_collection_ignores_the_strain_scope(at) && !(at.place == anchor_place::under_repeated && whole_instances(at)); },
+        outcome::violated, reason_fragments{"the second document gave only routes:"}};
 
 inline constexpr std::array scope_freeze_mechanisms{
         ignored_strain_scope_admits_routes};

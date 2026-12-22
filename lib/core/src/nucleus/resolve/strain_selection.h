@@ -3,14 +3,13 @@
 
 #include "nucleus/resolve/resolve_types.h"
 #include "nucleus/resolve/strain_ledger.h"
-#include "nucleus/resolve/strain_bucketing.h"
+#include "nucleus/resolve/strain_listing.h"
 
 #include "nucleus/error.h"
 #include "nucleus/format.h"
 #include "nucleus/expected.h"
 
 #include "nucleus/keyspace/key_path.h"
-#include "nucleus/keyspace/keyspace.h"
 
 #include "nucleus/schema/schema.h"
 #include "nucleus/schema/schema_registry.h"
@@ -25,18 +24,15 @@ namespace nucleus {
 class strain_selection
 {
 public:
-    // An empty choice means the container holds no keyed instances and nothing downstream applies to it. The buckets hold only what
-    // is still stored, so the chosen strain may have none.
+    // An empty choice means the container holds no keyed instances and nothing downstream applies to it.
     struct chosen_strain
     {
-        strain_buckets strains;
-        std::string    chosen;
-        std::size_t    defining_layer;
+        std::string chosen;
+        std::size_t defining_layer;
     };
 
-    strain_selection(const keyspace &building, const schema_registry &schema)
-            : m_bucketing(building, schema)
-            , m_schema(schema)
+    explicit strain_selection(const schema_registry &schema)
+            : m_schema(schema)
     {
     }
 
@@ -64,11 +60,10 @@ public:
         if(!chosen)
             return unexpected(chosen.error());
         const std::size_t defining = ledger.strains().at(chosen.value()).first_rank;
-        return chosen_strain{m_bucketing.bucket(container), std::move(chosen).value(), defining};
+        return chosen_strain{std::move(chosen).value(), defining};
     }
 
 private:
-    strain_bucketing       m_bucketing;
     const schema_registry &m_schema;
 
     static expected<chosen_strain, resolve_fold_error>
@@ -92,22 +87,14 @@ private:
                 return selection.value();
             return unexpected(error{errc::invalid_selection, nucleus::format("selection '{}' does not match any strain in container "
                                                                              "'{}'; available: {}",
-                                                                             selection.value(), container.str(), names(ledger))});
+                                                                             selection.value(), container.str(), strain_values(strains))});
         }
         if(strains.size() > 1)
             return unexpected(error{errc::invalid_selection, nucleus::format("container '{}' holds {} primary-keyed instances ({}) and "
                                                                              "no instance is selected: a config space resolves "
                                                                              "exactly one",
-                                                                             container.str(), strains.size(), names(ledger))});
+                                                                             container.str(), strains.size(), strain_values(strains))});
         return strains.begin()->first;
-    }
-
-    static std::string names(const strain_ledger &ledger)
-    {
-        strain_buckets named;
-        for(const auto &[key, _] : ledger.strains())
-            named[key];
-        return strain_values(named);
     }
 };
 

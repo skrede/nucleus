@@ -2,13 +2,15 @@
 #define HPP_GUARD_NUCLEUS_RESOLVE_STRAIN_PREVIEW_H
 
 #include "nucleus/resolve/cli_ordinal.h"
-#include "nucleus/resolve/repeated_sweep.h"
+#include "nucleus/resolve/strain_ledger.h"
 #include "nucleus/resolve/container_marks.h"
 #include "nucleus/resolve/preview_content.h"
-#include "nucleus/resolve/strain_bucketing.h"
+#include "nucleus/resolve/composed_content.h"
 #include "nucleus/resolve/keyed_merge_state.h"
-#include "nucleus/resolve/strain_extraction.h"
+#include "nucleus/resolve/content_admission.h"
+#include "nucleus/resolve/ordinal_compaction.h"
 #include "nucleus/resolve/strain_layer_rules.h"
+#include "nucleus/resolve/content_composition.h"
 #include "nucleus/resolve/strain_scope_bounds.h"
 #include "nucleus/resolve/reference_resolution.h"
 
@@ -28,6 +30,7 @@
 #include "nucleus/tokenizer/substitution_budget.h"
 #include "nucleus/tokenizer/tree_tokenizer_registry.h"
 
+#include <set>
 #include <limits>
 #include <string>
 #include <cassert>
@@ -48,36 +51,33 @@ struct loading_value
 };
 
 // What an instance would hold if the load selected it, worked out apart, so that the load itself neither sees nor pays for it
-// from its own expansion budget. The view holds the instance's own content and what its relay and the deferred argv ordinals
+// from its own expansion budget. The view holds the instance's own content and what its composition and the deferred argv ordinals
 // touch; anything else that a reference reads is laid when it is read.
 class strain_preview
 {
-    struct instance
-    {
-        const key_path            &container;
-        const std::string         &key;
-        const strain_scope_bounds &scope;
-    };
-
 public:
     strain_preview(const keyspace &building, const provenance &prov, const schema_registry &schema, const container_marks &marks,
-                   const keyed_merge_state &keyed, const displaced_values &displaced, const cli_ordinal &overrides,
+                   const keyed_merge_state &keyed, const strain_ledger &ledger, const displaced_values &displaced, const cli_ordinal &overrides,
                    const tree_tokenizer_registry &tokenizers, const substitution_budget &load_budget)
             : m_content(building, prov, displaced)
             , m_schema(schema)
             , m_marks(marks)
             , m_keyed(keyed)
+            , m_ledger(ledger)
             , m_overrides(overrides)
             , m_installed(tokenizers)
             , m_load_budget(load_budget)
             , m_view()
             , m_chosen()
-            , m_sweep(m_view.building, m_view.origins, schema, m_view.displaced)
-            , m_extraction(m_view.building, m_view.origins, schema, m_sweep, keyed, m_view.displaced)
+            , m_repeated()
     {
     }
 
-    void open() { m_content.open(); }
+    void open()
+    {
+        m_content.open();
+        m_repeated = m_schema.repeated_container_paths();
+    }
 
     // Why it has none is the error: no own value that the scope admits, or a reference that does not resolve. A token of the host stays
     // in the text, since no tokenizer of the host is called for an instance that the load did not ask for.
@@ -88,21 +88,23 @@ public:
         const key_path  leaf      = container.join(field);
         m_chosen                  = m_content.neighborhood(m_schema, m_overrides, container, key);
         m_view                    = m_content.laid(m_chosen);
-        m_extraction.isolate(container, strain_buckets{{key, sliced.strains.at(key)}}, key, scope);
-        const key_path own      = container.child(key).join(field);
-        const value   *admitted = m_view.building.find(own);
-        if(admitted == nullptr)
+        const composed_instance   composed{extended_path(container.str(), key) + key_path::separator, key, &scope};
+        const content_composition composition = composing(m_view);
+        const auto                own         = composition.own_value(composed, container.child(key).join(field));
+        if(!own)
             return {true, {}, unexpected(resolve_error(resolve_errc::missing_field, "no own value"))};
-        const bool        rescoped = admitted->text() != folded;
-        const std::size_t own_rank = rank_at(own.str());
-        if(auto relayed = m_extraction.relay(container, key, scope); !relayed)
-            return {false, {}, unexpected(resolve_error(resolve_errc::missing_field, relayed.error().message))};
+        auto content = composition.compose(composed, m_repeated);
+        if(!content)
+            return {false, {}, unexpected(resolve_error(resolve_errc::missing_field, content.error().message))};
+        ordinal_compaction(content.value().collections).compact(content.value());
+        lay(m_view, std::move(content).value());
         // An override of an ordinal that this instance lacks is refused only for the selected one.
         static_cast<void>(m_overrides.apply(m_view.building, m_view.origins));
         m_marks.withdrawn_from(m_view.building, m_view.origins);
         const value *loading = m_view.building.find(leaf);
         std::string  written = loading != nullptr ? std::string(loading->text()) : std::string{};
-        return {rescoped || rank_at(leaf.str()) != own_rank, std::move(written), resolved(instance{container, key, scope}, leaf)};
+        const bool   changed = own->val.text() != folded || rank_at(leaf.str()) != own->prov.rank;
+        return {changed, std::move(written), resolved(scope, leaf)};
     }
 
 private:
@@ -112,32 +114,41 @@ private:
     const schema_registry         &m_schema;
     const container_marks         &m_marks;
     const keyed_merge_state       &m_keyed;
+    const strain_ledger           &m_ledger;
     const cli_ordinal             &m_overrides;
     const tree_tokenizer_registry &m_installed;
     const substitution_budget     &m_load_budget;
     preview_part                   m_view;
     preview_selection              m_chosen;
-    repeated_sweep                 m_sweep;
-    strain_extraction              m_extraction;
+    std::set<std::string>          m_repeated;
 
-    // The relay keeps the own value unless an entry of a higher rank already holds the leaf.
+    content_composition composing(const preview_part &part) const { return {part.building, part.origins, m_schema, m_keyed, part.displaced, m_ledger}; }
+
+    static void lay(preview_part &part, composed_content &&content)
+    {
+        part.building = keyspace{};
+        part.origins  = provenance{};
+        lay_content(std::move(content), part.building, part.origins);
+    }
+
+    // The own value loads unless an entry of a higher rank holds the leaf.
     std::size_t rank_at(const std::string &path) const
     {
         const origin *recorded = m_view.origins.of(path);
         return recorded != nullptr ? recorded->rank : std::numeric_limits<std::size_t>::max();
     }
 
-    token_result resolved(const instance &previewed, const key_path &leaf)
+    token_result resolved(const strain_scope_bounds &scope, const key_path &leaf)
     {
         const auto reach = [&](const key_path &target)
-        { lay_read(previewed, target); };
+        { lay_read(scope, target); };
         const tree_tokenizer_registry tokenizers = m_installed.without_host_calls(key_reads(reach));
         substitution_budget           budget(m_load_budget.cap);
         return reference_resolution(m_view.building, tokenizers, budget).resolved(leaf, copied_bytes_cap, reach);
     }
 
     // Read as the scope leaves it for this instance, which depends on the path, its displaced versions and the instance's layers alone.
-    void lay_read(const instance &previewed, const key_path &target)
+    void lay_read(const strain_scope_bounds &scope, const key_path &target)
     {
         const std::string path = target.str();
         if(m_view.building.contains(target) || preview_content::covers(m_chosen, path) || !m_schema.canonical(path).key.empty())
@@ -145,10 +156,11 @@ private:
         preview_selection alone;
         m_content.lay(alone, path);
         m_chosen.paths.insert(path);
-        preview_part      part = m_content.laid(alone);
-        repeated_sweep    sweep(part.building, part.origins, m_schema, part.displaced);
-        strain_extraction extraction(part.building, part.origins, m_schema, sweep, m_keyed, part.displaced);
-        extraction.isolate(previewed.container, strain_buckets{{previewed.key, {}}}, previewed.key, previewed.scope);
+        preview_part part    = m_content.laid(alone);
+        auto         content = composing(part).compose({{}, {}, &scope}, m_repeated);
+        if(!content)
+            return;
+        lay(part, std::move(content).value());
         m_marks.withdrawn_from(part.building, part.origins);
         if(const value *held = part.building.find(target))
         {

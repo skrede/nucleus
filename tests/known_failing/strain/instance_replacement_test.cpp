@@ -54,7 +54,7 @@ const std::string label_won      = "loaded cluster/node[0]/label=new";
 
 // A higher layer replaces the innermost instance it addresses, whole (docs/keyed-composition.md, "Primary-keyed containers
 // without a merge mode").
-TEST_CASE("a flat layer replaces an instance of the selected strain whole", "[known_failing][strain][!shouldfail]")
+TEST_CASE("a flat layer replaces an instance of the selected strain whole", "[strain]")
 {
     REQUIRE(flat_layer_over_server(server_shape::strain) == flat_layer_won);
 }
@@ -64,7 +64,7 @@ TEST_CASE("a flat layer replaces an instance of a plain server whole", "[strain]
     REQUIRE(flat_layer_over_server(server_shape::plain) == flat_layer_won);
 }
 
-TEST_CASE("an instance of the selected strain replaces a lower flat instance whole", "[known_failing][strain][!shouldfail]")
+TEST_CASE("an instance of the selected strain replaces a lower flat instance whole", "[strain]")
 {
     REQUIRE(server_over_flat_layer(server_shape::strain) == server_won);
 }

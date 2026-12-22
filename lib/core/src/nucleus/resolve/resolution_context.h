@@ -74,7 +74,7 @@ public:
             , m_gate(m_building, m_schema, m_keyed_satisfied, m_marks, [this](bool marked)
                      { return group_snapshot(marked); })
             , m_divert(m_keyed, m_schema, m_layers, m_sweep)
-            , m_slicing(m_building, m_provenance, m_schema, m_sweep, m_keyed, m_dispositions, m_keyed_satisfied, m_displaced, m_cli_ordinal,
+            , m_slicing(m_building, m_provenance, m_schema, m_keyed, m_dispositions, m_keyed_satisfied, m_displaced, m_cli_ordinal,
                         m_tree_tokenizer, m_budget, m_marks, m_ledger)
             , m_entry(m_layers, m_sweep, m_cli_ordinal, m_divert, m_building,
                       m_provenance, m_schema, m_tokenizer, m_tree_tokenizer, m_budget, m_displaced, m_marks, m_ledger, m_keyed)
@@ -107,6 +107,7 @@ public:
             auto acquired = m_layers.acquire(*lh);
             if(!acquired)
                 return m_entry.verdict(unexpected(acquired.error()));
+            m_ledger.open_layer(*lh);
             config_source_batch &batch = acquired.value();
             if(auto begun = m_layers.begin_layer(batch); !begun)
                 return m_entry.verdict(std::move(begun));

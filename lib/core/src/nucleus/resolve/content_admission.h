@@ -1,0 +1,95 @@
+#ifndef HPP_GUARD_NUCLEUS_RESOLVE_CONTENT_ADMISSION_H
+#define HPP_GUARD_NUCLEUS_RESOLVE_CONTENT_ADMISSION_H
+
+#include "nucleus/resolve/strain_ledger.h"
+#include "nucleus/resolve/displaced_values.h"
+#include "nucleus/resolve/replacement_index.h"
+#include "nucleus/resolve/strain_scope_bounds.h"
+
+#include "nucleus/strain_scope.h"
+
+#include "nucleus/keyspace/canonical_path.h"
+
+#include "nucleus/schema/schema_registry.h"
+
+#include <string>
+#include <cstddef>
+#include <utility>
+#include <optional>
+
+namespace nucleus {
+
+// The instance that content is composed for. `own_prefix` ends in a separator and is empty where there is no instance; `scope` is
+// null where no scope applies.
+struct composed_instance
+{
+    std::string                own_prefix;
+    std::string                key;
+    const strain_scope_bounds *scope;
+};
+
+// Where an entry stands once the key segment is gone, and whether it is content of the instance's own.
+struct content_site
+{
+    std::string unified;
+    std::string declared;
+    bool        own;
+};
+
+class content_admission
+{
+public:
+    content_admission(const schema_registry &schema, const strain_ledger &ledger)
+            : m_ledger(ledger)
+            , m_schema(schema)
+    {
+    }
+
+    // Nothing for the content of another instance.
+    std::optional<content_site> site(const composed_instance &instance, const std::string &path) const
+    {
+        canonical_path at    = m_schema.canonical(path);
+        const bool     named = !at.key.empty();
+        if(named && (instance.own_prefix.empty() || !path.starts_with(instance.own_prefix)))
+            return std::nullopt;
+        return content_site{std::move(at.unified), std::move(at.declared), named};
+    }
+
+    // Content that names no instance is frozen only under file_level, and a flat source is exempt there: it always wins by plain
+    // precedence.
+    static bool admits(const composed_instance &instance, bool own, std::size_t rank, bool chain)
+    {
+        if(instance.scope == nullptr)
+            return true;
+        const strain_scope_bounds &scope = *instance.scope;
+        if(own)
+            return !scope_excludes(scope.policy, rank, scope.defining_layer, scope.competing_layer, scope.wide_ranks);
+        return scope.policy != strain_scope_policy::file_level || !chain || rank <= scope.defining_layer;
+    }
+
+    // Within one document, what names no instance ranks below what the instance holds itself, which makes it inherited content.
+    // A flat layer has no such order: both forms supply the one instance.
+    std::size_t precedence(const composed_instance &instance, bool own, std::size_t rank) const
+    {
+        const bool inherited = !own && !instance.own_prefix.empty() && m_ledger.document(rank);
+        return 2 * rank + (inherited ? 0 : 1);
+    }
+
+    // An admitted sweep counts even when an excluded layer had already emptied the instance.
+    replacement_index replacements(const composed_instance &instance, const displaced_values &displaced) const
+    {
+        replacement_index replaced;
+        for(const swept_unit &swept : displaced.sweeps())
+            if(const auto at = site(instance, swept.unit.str()); at && admits(instance, at->own, swept.swept_by, swept.swept_by_chain))
+                replaced.replace(at->unified, precedence(instance, at->own, swept.swept_by));
+        return replaced;
+    }
+
+private:
+    const strain_ledger   &m_ledger;
+    const schema_registry &m_schema;
+};
+
+}
+
+#endif

@@ -15,23 +15,25 @@
 
 namespace nucleus {
 
+class strain_ledger;
+
 // Move-only value type that erases a concept-satisfying source behind a manual vtable.
 // Erasure hides (does not remove) the vtable dispatch; the dispatch cost equals today's virtual.
 class source_handle
 {
 public:
     // Constructs a handle owning a moved-in source. Constrained to concept-satisfying types.
-    template <config_source S>
+    template<config_source S>
     explicit source_handle(S s)
-        : m_self(std::make_unique<model<S>>(std::move(s)))
+            : m_self(std::make_unique<model<S>>(std::move(s)))
     {
     }
 
     source_handle(source_handle &&) noexcept            = default;
-    source_handle & operator=(source_handle &&) noexcept = default;
+    source_handle &operator=(source_handle &&) noexcept = default;
 
     source_handle(const source_handle &)            = delete;
-    source_handle & operator=(const source_handle &) = delete;
+    source_handle &operator=(const source_handle &) = delete;
 
     ~source_handle() = default;
 
@@ -47,7 +49,7 @@ public:
         return m_self->do_caps();
     }
 
-    void apply_projection(const schema_projection & p)
+    void apply_projection(const schema_projection &p)
     {
         assert(valid() && "apply_projection() on a moved-from source_handle");
         if(!valid())
@@ -72,37 +74,43 @@ public:
     }
 
 private:
+    friend class strain_ledger;
+
     struct concept_t
     {
-        concept_t()                                              = default;
-        concept_t(const concept_t &)                            = default;
-        concept_t & operator=(const concept_t &)                = default;
-        concept_t(concept_t &&)                                 = default;
-        concept_t & operator=(concept_t &&)                     = default;
-        virtual ~concept_t()                                     = default;
-        virtual capability_descriptor    do_caps() const         = 0;
-        virtual void                     do_project(const schema_projection &) = 0;
-        virtual inherit_declaration      do_inherit() const      = 0;
-        virtual config_source_result do_pull()            = 0;
+        concept_t()                                                         = default;
+        concept_t(const concept_t &)                                        = default;
+        concept_t &operator=(const concept_t &)                             = default;
+        concept_t(concept_t &&)                                             = default;
+        concept_t &operator=(concept_t &&)                                  = default;
+        virtual ~concept_t()                                                = default;
+        virtual capability_descriptor do_caps() const                       = 0;
+        virtual void                  do_project(const schema_projection &) = 0;
+        virtual inherit_declaration   do_inherit() const                    = 0;
+        virtual config_source_result  do_pull()                             = 0;
+        virtual bool                  models_document() const               = 0;
     };
 
-    template <class S>
+    template<class S>
     struct model final : concept_t
     {
-        explicit model(S s) : m_src(std::move(s)) {}
+        explicit model(S s)
+                : m_src(std::move(s))
+        {
+        }
 
         capability_descriptor do_caps() const override { return m_src.capabilities(); }
 
-        void do_project(const schema_projection & p) override
+        void do_project(const schema_projection &p) override
         {
-            if constexpr (projects_source<S>)
+            if constexpr(projects_source<S>)
                 m_src.apply_projection(p);
             // else no-op: flat sources ignore projections
         }
 
         inherit_declaration do_inherit() const override
         {
-            if constexpr (inheriting_source<S>)
+            if constexpr(inheriting_source<S>)
                 return m_src.inheritance();
             else
                 return {};
@@ -110,10 +118,15 @@ private:
 
         config_source_result do_pull() override { return m_src.pull(); }
 
+        bool models_document() const override { return projects_source<S> || inheriting_source<S>; }
+
         S m_src;
     };
 
     std::unique_ptr<concept_t> m_self;
+
+    // Only a source that reads documents has a use for the schema's projection or names a parent, so either tells it from a flat one.
+    bool models_document() const { return valid() && m_self->models_document(); }
 };
 
 }

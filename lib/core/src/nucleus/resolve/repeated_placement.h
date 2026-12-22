@@ -47,11 +47,10 @@ public:
     // True when the entry was swept into place and `text` moved out; false leaves `text` untouched
     // for the plain store.
     expected<bool, resolve_fold_error>
-    place(const key_path &path, const keyspace_entry &entry, std::string &text,
-          const layered_handle &layer)
+    place(const key_path &path, const canonical_path &at, const keyspace_entry &entry,
+          std::string &text, const layered_handle &layer)
     {
-        const canonical_path at    = m_schema.canonical(path.str());
-        const std::string    scope = repeated_scope_of(m_layers.repeated_declared(), at.declared);
+        const std::string scope = repeated_scope_of(m_layers.repeated_declared(), at.declared);
         if(scope.empty())
             return false;
         // A repeated leaf has no declared sub-structure, so an entry deeper than
@@ -85,7 +84,7 @@ private:
         if(!site.empty_container)
             sweep_once(site);
         else
-            m_sweep.record_overwritten(target.value(), site.layer);
+            m_sweep.record_overwritten(target.value());
         m_layers.state().written.insert(target.value().str());
         m_sweep.store_entry(target.value(), std::move(text), site.layer);
         return {};

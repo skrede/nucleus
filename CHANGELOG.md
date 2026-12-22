@@ -222,19 +222,40 @@ additions. Entries describe behavior, not internals.
 - **An XML document whose anonymous instance holds a repeated container now loads.**
   Every instance keeps its ordinal. Under 0.4.2 the load failed with
   `errc::malformed_source`, so this turns a failure into a clean load. When the selected
-  instance holds the same ordinal, the result is one instance with the fields of both, as it
-  already was from a flat source:
+  instance holds the same ordinal, its node replaces the anonymous one whole:
   `<server><node><port>80</port><host>h</host></node></server>` beside
   `<server name="a"><node><port>81</port></node></server>` loads
-  `cluster/server/node[0]/host` as `h` and `cluster/server/node[0]/port` as `81`, and no
-  error says so. State every field of the node in the named instance, or keep repeated
-  containers out of the anonymous one. The same holds for a collection merged by key, where
+  `cluster/server/node[0]/port` as `81` and no `host`. State every field of the node in the
+  named instance. A collection merged by key differs, where
   the behavior is that of 0.4.2: what the anonymous instance supplies is combined with the
   elements of the named one by position and field by field, whatever their keys.
   `<server><route id="x" port="80"/></server>` beside
   `<server name="a"><route id="y"/></server>` loads `cluster/server/route[0]/id` as `y` and
   `cluster/server/route[0]/port` as `80`, and no error says so. State every field of such an
   element in the named instance.
+- **A layer now replaces an instance inside the selected one whole.** With `a` selected,
+  `cluster/server/a/route[0]/{port=80, method=get}` under a later source's
+  `cluster/server/route[0]/method=patch` loads `route[0]` with the method `patch` alone, as it
+  does in a container without a primary key. Under 0.4.2 it loaded `port=80` beside
+  `method=patch` &mdash; a silent value change. The same holds for a repeated leaf, for the
+  other order (a lower source without the key, a higher one with it), and for a layer of an
+  inheritance chain. Give every field of the instance in the higher layer, or override one
+  field on the command line with a plain ordinal, `--cluster-server-route-0-method=patch`,
+  which keeps the others.
+- **A repeated instance or a leaf list of the named instance now replaces the inherited one
+  whole.** `<server><tag>x</tag><tag>y</tag></server>` beside
+  `<server name="a"><tag>z</tag></server>` loads the one tag `z` for `a`; under 0.4.2 it loaded
+  `z` and `y` &mdash; a silent value change. What the named instance does not address is
+  inherited as before: a `route[1]` that only the anonymous instance holds, or a plain field.
+  Repeat in the named instance every value it should keep.
+- **A flat layer that gives one value of a repeated instance both with and without the key is
+  now refused.** `cluster/server/a/route[0]/port=1` with `cluster/server/route[0]/port=2` in one
+  runtime, environment or argv layer fails the load with `errc::layering_violation` naming the
+  path and the instance, and so does one leaf list given in both forms,
+  `cluster/server/a/tag=x` with `cluster/server/tag=y`. Under 0.4.2 the first loaded port `1`
+  and the second mixed the two lists. This turns a previously clean load into a failure. Use
+  one form for the value. Different fields of the instance may still use different forms, and a
+  field outside any repeated instance still loads the value that names the instance.
 - **The query context canonicalizes a path by the schema's rule.**
   `schema_query_context::canonicalize` now recognizes a path declared through
   `register_schema` and keeps an undeclared segment after the key; under 0.4.2 it
@@ -532,10 +553,16 @@ additions. Entries describe behavior, not internals.
   merges the outputs by their mode and keeps the rest of the instance, as before. Under 0.4.2
   the lower outputs stayed beside the upper ones &mdash; a silent value change. To keep the
   lower outputs, write only into the collection. Two cases are a known limitation, to be
-  fixed: within an instance of the container that holds the primary key, and under
-  `strain_scope_policy::file_level` for a layer of an inheritance chain when the space
-  declares a primary key, replacing the enclosing instance still merges its keyed collections
-  by their mode, so lower outputs can stay beside the replacement.
+  fixed. Under `strain_scope_policy::file_level`, when the space declares a primary key and the
+  load holds no named instance, a layer of an inheritance chain that replaces the enclosing
+  instance still merges its keyed collections by their mode, so lower outputs can stay beside
+  the replacement. And within a named instance `merge_mode::unite` still refuses an identifier
+  that the replaced instance held.
+- **The same rule now holds inside a named instance.** With `a` selected,
+  `cluster/server/a/node[0]/label=L` and two outputs in that node, under a later source's
+  `cluster/server/node[0]/label=N`, load `node[0]` with `label=N` and no output. Under 0.4.2
+  both outputs stayed &mdash; a silent value change. Give the outputs in the higher layer too,
+  or write only into the collection.
 - **Inputs that the replaced instance used to conflict with now load.** Under
   `merge_mode::unite`, a layer that replaces the instance and supplies an output key the lower
   instance held (`label=N` with output `a` over a base output `a`) loads the upper `a`; under

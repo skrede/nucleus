@@ -131,6 +131,15 @@ concept inheriting_source =
 The shipped `xml_source` models both; `env_source`, `argv_source`, and
 `runtime_source` model neither.
 
+A source on the stack counts as a document when it models one of the two concepts, and
+every source of an inheritance chain counts as one whatever it models. The two kinds differ
+in how content that names no instance ranks beside an instance named by its primary key in
+the same layer. In a document it is a template that the instance inherits, so what the
+instance holds itself wins; in a flat layer both describe the one instance (see
+[Keying](api-using.md#keying)). There is no other way to state the kind: a document source
+on the stack that models neither concept is read as a flat source, and a flat source that
+models one, even to ignore the projection, is read as a document.
+
 ---
 
 <a id="erasure"></a>

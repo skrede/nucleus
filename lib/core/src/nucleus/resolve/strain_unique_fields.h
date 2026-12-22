@@ -3,7 +3,7 @@
 
 #include "nucleus/resolve/resolve_types.h"
 #include "nucleus/resolve/strain_preview.h"
-#include "nucleus/resolve/strain_bucketing.h"
+#include "nucleus/resolve/strain_listing.h"
 #include "nucleus/resolve/strain_layer_rules.h"
 #include "nucleus/resolve/strain_scope_bounds.h"
 
@@ -30,7 +30,7 @@
 
 namespace nucleus {
 
-// Runs before pruning, so every strain is still visible. A value that holds a reference, that content naming no instance replaces, or
+// Runs before the selected instance is composed, so every strain is still visible. A value that holds a reference, that content naming no instance replaces, or
 // that the scope keeps out of its instance is compared as it would load.
 class strain_unique_fields
 {
@@ -107,7 +107,7 @@ private:
     std::vector<stated_value> stated_values(const sliced_container &sliced, const key_path &field) const
     {
         std::vector<stated_value> stated;
-        for(const auto &[key, _] : sliced.strains)
+        for(const auto &[key, _] : sliced.ledger.strains())
         {
             const key_path own = sliced.container.child(key).join(field);
             if(const value *v = m_building.find(own))

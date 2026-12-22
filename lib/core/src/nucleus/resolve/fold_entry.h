@@ -152,7 +152,7 @@ private:
         auto diverted = m_divert.divert(path, entry, text, layer);
         if(!diverted || diverted.value())
             return diverted;
-        return m_placement.place(path, entry, text, layer);
+        return m_placement.place(path, at, entry, text, layer);
     }
 
     // A repeated leaf written without an ordinal stands for the one that its placement is about to mint.
@@ -171,7 +171,7 @@ private:
     void store_plainly(const key_path &path, const keyspace_entry &entry,
                        std::string &text, const layered_handle &layer)
     {
-        m_displaced.record(path, m_building, m_provenance, entry.value.is_empty_element() ? std::string{} : path.str(), layer);
+        m_displaced.record(path, m_building, m_provenance);
         m_building.set(path, value::owned(std::move(text)));
         m_provenance.record(entry.path, origin{layer.rank, layer.label, layer.owner, layer.inheritance_layer});
     }

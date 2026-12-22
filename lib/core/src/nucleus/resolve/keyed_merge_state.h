@@ -64,8 +64,7 @@ public:
         m_keyed_accumulator[actual_container].push_back(std::move(entry));
     }
 
-    // Such a collection is finalized across layers by the keyed merge, so the slice relays it
-    // verbatim and never rank-prunes it.
+    // Such a collection is finalized across layers by the keyed merge, which knows no strain scope.
     bool under_keyed_merge(const std::string &canonical_path) const { return collection_of(canonical_path) != nullptr; }
 
     // The declared path of the merged collection that holds `declared`; null outside every such collection. A prefix sorts before

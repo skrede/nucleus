@@ -115,19 +115,15 @@ public:
                         const layered_handle &displacer)
     {
         m_displaced.record_sweep(unit, displacer);
-        const std::string key = unit.str();
         for(const key_path &existing : bucket)
         {
-            m_displaced.record(existing, m_building, m_provenance, key, displacer);
+            m_displaced.record(existing, m_building, m_provenance);
             m_building.remove(existing);
             m_provenance.forget(existing.str());
         }
     }
 
-    void record_overwritten(const key_path &target, const layered_handle &displacer)
-    {
-        m_displaced.record(target, m_building, m_provenance, std::string{}, displacer);
-    }
+    void record_overwritten(const key_path &target) { m_displaced.record(target, m_building, m_provenance); }
 
     void store_entry(const key_path &target, std::string &&text, const layered_handle &lh)
     {
