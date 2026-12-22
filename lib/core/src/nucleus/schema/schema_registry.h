@@ -30,7 +30,6 @@
 #include <vector>
 #include <cstddef>
 #include <utility>
-#include <variant>
 #include <optional>
 #include <string_view>
 
@@ -98,7 +97,9 @@ public:
     {
         if(auto refused = check_unique_can_fire(m_elements); !refused)
             return refused;
-        return check_keyed_merge_identified(m_elements, m_identity_groups);
+        if(auto refused = check_keyed_merge_identified(m_elements, m_identity_groups); !refused)
+            return refused;
+        return check_keyed_merge_repeated(m_elements);
     }
 
     schema_attach_result attach_constraint_group(constraint_group group)

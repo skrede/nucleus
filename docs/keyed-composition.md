@@ -60,8 +60,10 @@ duplicate-identifier and uniqueness failures.
 (the .NET `IConfiguration` array-merge-by-index bug is the canonical anti-pattern). They
 therefore **require an `identity_group`** (see [constraint-groups.md](constraint-groups.md))
 whose `field` is the merge key. A keyed mode with no covering identity group refuses to build:
-`config_space_builder::build()` returns `errc::rejected_registration`. An instance missing its
-key, or giving it an empty value, fails the load with `errc::schema_violation`:
+`config_space_builder::build()` returns `errc::rejected_registration`, and so does a keyed mode on
+an element that is not a `repeated_element`, since only a repeated element has instances to merge.
+An instance missing its key, or giving it an empty value, fails the load with
+`errc::schema_violation`:
 
 ```cpp
 builder.register_element(

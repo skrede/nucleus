@@ -34,7 +34,7 @@ namespace {
 nucleus::source_handle xml_of(const std::string &text)
 {
     return nucleus::source_handle(
-        nucleus::xml_source::from(nucleus::xml_source_options::of_string(text)));
+            nucleus::xml_source::from(nucleus::xml_source_options::of_string(text)));
 }
 
 // A schema where <cluster> contains repeatable <server> instances keyed by the
@@ -44,12 +44,11 @@ void declare_cluster(nucleus::config_space_builder &engine)
     REQUIRE(engine.register_element(nucleus::element("cluster", anchor::root())));
     REQUIRE(engine.register_element(nucleus::element("server", anchor::keyspace("cluster"))));
     REQUIRE(engine.register_element(
-        nucleus::primary_key_element("name", anchor::keyspace("cluster/server"))));
+            nucleus::primary_key_element("name", anchor::keyspace("cluster/server"))));
     REQUIRE(engine.register_element(nucleus::element("port", anchor::keyspace("cluster/server"))));
     REQUIRE(engine.register_element(
-        nucleus::element("protocol", anchor::keyspace("cluster/server"))));
+            nucleus::element("protocol", anchor::keyspace("cluster/server"))));
 }
-
 
 // Loads `doc` as the sole document layer against `space`, with an optional strain
 // selection.
@@ -58,7 +57,8 @@ nucleus::load_result load_doc(const nucleus::config_space &space, const char *do
 {
     nucleus::load_options opts;
     opts.document_paths = {"doc.xml"};
-    opts.make_document = [doc](const std::string &) { return xml_of(doc); };
+    opts.make_document  = [doc](const std::string &)
+    { return xml_of(doc); };
     opts.selection = std::move(selection);
     return nucleus::load_config(space, nucleus::source_stack{}, opts);
 }
@@ -195,29 +195,27 @@ TEST_CASE("an explicitly-empty primary-key value is rejected",
     // it cannot silently degrade to the structural walk and shadow real strains.
     SECTION("empty key attribute")
     {
-        const char *doc = R"(
+        const char *doc    = R"(
             <cluster>
                 <server name=""><port>80</port></server>
             </cluster>)";
-        auto loaded = load_doc(space, doc);
+        auto        loaded = load_doc(space, doc);
         REQUIRE_FALSE(loaded);
-        REQUIRE(loaded.error().code == nucleus::errc::malformed_source);
-        REQUIRE(loaded.error().message.find("empty primary-key value")
-                != std::string::npos);
+        REQUIRE(loaded.error().code == nucleus::errc::schema_violation);
+        REQUIRE(loaded.error().message.find("is empty") != std::string::npos);
         REQUIRE(loaded.error().message.find("cluster/server") != std::string::npos);
     }
 
     SECTION("empty key text child")
     {
-        const char *doc = R"(
+        const char *doc    = R"(
             <cluster>
                 <server><name></name><port>80</port></server>
             </cluster>)";
-        auto loaded = load_doc(space, doc);
+        auto        loaded = load_doc(space, doc);
         REQUIRE_FALSE(loaded);
-        REQUIRE(loaded.error().code == nucleus::errc::malformed_source);
-        REQUIRE(loaded.error().message.find("empty primary-key value")
-                != std::string::npos);
+        REQUIRE(loaded.error().code == nucleus::errc::schema_violation);
+        REQUIRE(loaded.error().message.find("is empty") != std::string::npos);
     }
 }
 
@@ -260,11 +258,11 @@ TEST_CASE("a config space admits only one primary key (no keyed-under-keyed)",
     REQUIRE(engine.register_element(nucleus::element("cluster", anchor::root())));
     REQUIRE(engine.register_element(nucleus::element("server", anchor::keyspace("cluster"))));
     REQUIRE(engine.register_element(
-        nucleus::primary_key_element("name", anchor::keyspace("cluster/server"))));
+            nucleus::primary_key_element("name", anchor::keyspace("cluster/server"))));
     REQUIRE(engine.register_element(nucleus::element("route", anchor::keyspace("cluster/server"))));
 
     auto second = engine.register_element(
-        nucleus::primary_key_element("id", anchor::keyspace("cluster/server/route")));
+            nucleus::primary_key_element("id", anchor::keyspace("cluster/server/route")));
     REQUIRE_FALSE(second);
     REQUIRE(second.error().message.find("exactly one") != std::string::npos);
 }
@@ -278,7 +276,7 @@ TEST_CASE("a primary key may not sit under a repeated ancestor (no keyed-under-r
     REQUIRE(engine.register_element(nucleus::element("server", anchor::keyspace("root/rack"))));
 
     auto keyed = engine.register_element(
-        nucleus::primary_key_element("name", anchor::keyspace("root/rack/server")));
+            nucleus::primary_key_element("name", anchor::keyspace("root/rack/server")));
     REQUIRE_FALSE(keyed);
     REQUIRE(keyed.error().message.find("repeated ancestor") != std::string::npos);
 }
@@ -298,12 +296,12 @@ TEST_CASE("an anonymous keyed instance keeps its nested containers intact",
     REQUIRE(engine.register_element(nucleus::element("cluster", anchor::root())));
     REQUIRE(engine.register_element(nucleus::element("server", anchor::keyspace("cluster"))));
     REQUIRE(engine.register_element(
-        nucleus::primary_key_element("name", anchor::keyspace("cluster/server"))));
+            nucleus::primary_key_element("name", anchor::keyspace("cluster/server"))));
     REQUIRE(engine.register_element(nucleus::element("profile", anchor::keyspace("cluster/server"))));
     REQUIRE(engine.register_element(
-        nucleus::unique_element("name", anchor::keyspace("cluster/server/profile"))));
+            nucleus::unique_element("name", anchor::keyspace("cluster/server/profile"))));
     REQUIRE(engine.register_element(
-        nucleus::element("message", anchor::keyspace("cluster/server/profile"))));
+            nucleus::element("message", anchor::keyspace("cluster/server/profile"))));
     nucleus::config_space space = nucleus::builder_result_test::built(engine);
 
     const char *doc = R"(
@@ -332,8 +330,8 @@ TEST_CASE("without a declared primary key the structural walk is unchanged",
 
     // No schema at all: projection is empty, so the source walks structurally and
     // the name attribute is an ordinary leaf.
-    nucleus::config_space space = nucleus::builder_result_test::built(nucleus::config_space_builder{});
-    auto loaded = load_doc(space, doc);
+    nucleus::config_space space  = nucleus::builder_result_test::built(nucleus::config_space_builder{});
+    auto                  loaded = load_doc(space, doc);
     REQUIRE(loaded);
     const nucleus::config &config = loaded.value();
 

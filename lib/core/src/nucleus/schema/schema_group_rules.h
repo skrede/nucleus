@@ -174,6 +174,16 @@ inline schema_attach_result check_keyed_merge_identified(std::span<const schema_
     return {};
 }
 
+inline schema_attach_result check_keyed_merge_repeated(std::span<const schema_element> declared)
+{
+    for(const schema_element &el : declared)
+        if(!el.repeated && el.merge != merge_mode::replace_by_ordinal)
+            return unexpected(nucleus::format(
+                    "element '{}' declares a keyed merge mode but does not repeat: a keyed merge mode needs a repeated element",
+                    escaped_text(el.declared_path().str())));
+    return {};
+}
+
 }
 
 #endif

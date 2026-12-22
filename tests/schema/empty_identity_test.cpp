@@ -100,8 +100,8 @@ TEST_CASE("a keyed identifier is not judged as a path segment", "[schema][keyed]
     CHECK(outcome(load_values(space, {{"endpoints/output[0]/name", "a/b"}})) == "loaded endpoints/output[0]/name=a/b");
 }
 
-TEST_CASE("an empty primary key in a document is refused by the reader", "[schema][key]")
+TEST_CASE("an empty primary key in a document is refused as from a flat source", "[schema][key]")
 {
     const load_result result = load_config(servers(), source_stack{document("<cluster><server name=\"\"/></cluster>")});
-    check_refused(result, errc::malformed_source, "explicit empty primary-key value in container 'cluster/server'");
+    check_refused(result, errc::schema_violation, empty_key);
 }

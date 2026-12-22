@@ -86,9 +86,9 @@ TEST_CASE("an instance key that would write into another instance is refused", "
     check_refused(load_beside_web("x[0]"), errc::schema_violation, named("x[0]", shaped_like_one));
 }
 
-TEST_CASE("an empty or malformed instance key is still a malformed document", "[xml][keyed]")
+TEST_CASE("an empty instance key is refused as from a flat source, and a malformed one as a malformed document", "[xml][keyed]")
 {
-    check_refused(load_beside_web(""), errc::malformed_source, "explicit empty primary-key value in container 'cluster/server': an empty primary-key value is not a valid identity");
+    check_refused(load_beside_web(""), errc::schema_violation, named("", "is empty: an empty value names no instance"));
     check_refused(load_beside_web("x[y]"), errc::malformed_source, "malformed indexed segment 'x[y]'");
 }
 

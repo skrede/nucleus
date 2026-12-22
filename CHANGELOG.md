@@ -401,7 +401,10 @@ additions. Entries describe behavior, not internals.
   `<output><name/></output>` and `<output name=""/>` name the identifier and the
   collection. Under 0.4.2 each loaded as an instance with an empty name, for example from
   an environment variable that was set but empty. This turns a previously clean load into
-  a failure. Give the value, or leave the entry out.
+  a failure. Give the value, or leave the entry out. An empty primary key in an XML
+  document, `<server name="">` or `<server><name></name>...</server>`, is now refused with
+  `errc::schema_violation` and the same text, where 0.4.2 returned `errc::malformed_source`
+  with its own text &mdash; a changed error code.
 
 ### Keyed-merge collections
 
@@ -412,6 +415,12 @@ additions. Entries describe behavior, not internals.
   and leaves the builder usable. Under 0.4.2 the space was built and every load failed with
   `errc::schema_violation`. This turns a previously clean build into a failure and moves
   the error from the load to `build()`. Register the identity group.
+- **A keyed merge mode on an element that does not repeat is now refused when the space is
+  built.** `merging(element("endpoints", anchor::root()), merge_mode::unite)`, and the same
+  with `merge_mode::replace_by_key`, makes `config_space_builder::build()` return
+  `errc::rejected_registration` naming the element: a keyed merge mode needs a repeated
+  element. Under 0.4.2 the space was built and the mode was ignored. This turns a previously
+  clean build into a failure. Mark the element repeated, or drop the mode.
 - **Flat entries of a collection merged by key are grouped by the identifier.** In a
   runtime, environment or argv layer, the identifier (the identity group's `field`) opens
   each instance, and the fields after it belong to that instance until the next identifier,

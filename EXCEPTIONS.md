@@ -273,7 +273,7 @@ instead, each into a second source of the same test executable, so none of them 
 | `tests/schema/repeated_element_test.cpp` | 475 |
 | `tests/system/integration_shape_test.cpp` | 433 |
 | `tests/keyspace/strain_scope_policy_test.cpp` | 405 |
-| `tests/xml/keyed_projection_test.cpp` | 343 |
+| `tests/xml/keyed_projection_test.cpp` | 341 |
 | `tests/schema/registry_test.cpp` | 333 |
 | `tests/query/selector_test.cpp` | 322 |
 | `tests/schema/constraint_group_test.cpp` | 312 |
