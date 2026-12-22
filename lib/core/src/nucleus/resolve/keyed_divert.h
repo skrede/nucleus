@@ -1,7 +1,9 @@
 #ifndef HPP_GUARD_NUCLEUS_RESOLVE_KEYED_DIVERT_H
 #define HPP_GUARD_NUCLEUS_RESOLVE_KEYED_DIVERT_H
 
+#include "nucleus/resolve/layer_fold.h"
 #include "nucleus/resolve/resolve_types.h"
+#include "nucleus/resolve/repeated_sweep.h"
 #include "nucleus/resolve/keyed_merge_state.h"
 #include "nucleus/resolve/keyed_flat_grouping.h"
 
@@ -30,8 +32,10 @@ namespace nucleus {
 class keyed_divert
 {
 public:
-    keyed_divert(keyed_merge_state &keyed, const schema_registry &schema)
+    keyed_divert(keyed_merge_state &keyed, const schema_registry &schema, const layer_fold &layers, const repeated_sweep &sweep)
             : m_keyed(keyed)
+            , m_layers(layers)
+            , m_sweep(sweep)
             , m_schema(schema)
     {
     }
@@ -51,15 +55,8 @@ public:
             const std::optional<keyed_site> site = site_at(segs, len);
             if(!site)
                 continue;
-            if(auto empty = identifier_fault(*site, value))
-                return unexpected(error{errc::schema_violation, nucleus::format("source '{}': entry '{}': {}", layer.label, entry.path, *empty)});
-            auto ordinal = m_grouping.slot(*site, m_keyed.field_of(site->canonical), entry, layer.label);
-            if(!ordinal)
-                return unexpected(ordinal.error());
-            m_keyed.divert(site->container, site->canonical,
-                           keyed_merge_state::keyed_instance_entry{
-                                   layer.rank, ordinal.value(), site->suffix, std::move(value),
-                                   origin{layer.rank, layer.label, layer.owner, layer.inheritance_layer}});
+            if(auto parked = park(path, *site, entry, value, layer); !parked)
+                return unexpected(parked.error());
             return true;
         }
         return false;
@@ -67,8 +64,49 @@ public:
 
 private:
     keyed_merge_state     &m_keyed;
+    const layer_fold      &m_layers;
+    const repeated_sweep  &m_sweep;
     keyed_flat_grouping    m_grouping;
     const schema_registry &m_schema;
+
+    expected<void, resolve_fold_error>
+    park(const key_path &path, const keyed_site &site, const keyspace_entry &entry, std::string &value, const layered_handle &layer)
+    {
+        if(auto empty = identifier_fault(site, value))
+            return unexpected(error{errc::schema_violation, nucleus::format("source '{}': entry '{}': {}", layer.label, entry.path, *empty)});
+        auto slot = m_grouping.slot(site, m_keyed.field_of(site.canonical), entry, layer.label, repeated_leaf(path));
+        if(!slot)
+            return unexpected(slot.error());
+        if(auto addressed = require_addressed(site, slot.value().ordinal, entry, layer); !addressed)
+            return addressed;
+        m_keyed.divert(site.container, site.canonical,
+                       keyed_merge_state::keyed_instance_entry{
+                               layer.rank, slot.value().ordinal, std::move(slot.value().suffix), std::move(value),
+                               origin{layer.rank, layer.label, layer.owner, layer.inheritance_layer}});
+        return {};
+    }
+
+    // Must agree with repeated_placement: a declared repeated leaf written without its own ordinal is minted the next one.
+    bool repeated_leaf(const key_path &path) const
+    {
+        const std::string declared = m_schema.canonical(path.str()).declared;
+        return m_layers.repeated_declared().contains(declared) && !m_layers.repeated_containers().contains(declared) &&
+                !key_path::is_indexed_segment(path.leaf());
+    }
+
+    // The keyed segment is indexed in the readdressed path, so only the repeated containers above and below the site are
+    // judged; the site is the shortest keyed prefix, so no keyed collection lies above it.
+    expected<void, resolve_fold_error>
+    require_addressed(const keyed_site &site, std::size_t ordinal, const keyspace_entry &entry, const layered_handle &layer) const
+    {
+        const std::string instance    = site.container + "[" + std::to_string(ordinal) + "]";
+        auto              readdressed = key_path::parse(site.suffix.empty() ? instance : instance + key_path::separator + site.suffix);
+        if(!readdressed)
+            return unexpected(error{errc::malformed_source, nucleus::format("internal invariant violation: readdressed path '{}' of a keyed "
+                                                                            "entry failed to parse: {}",
+                                                                            instance, readdressed.error())});
+        return m_sweep.require_addressed(m_layers.repeated_containers(), readdressed.value(), entry, layer);
+    }
 
     std::optional<keyed_site>
     site_at(const std::vector<std::string> &segs, std::size_t len) const

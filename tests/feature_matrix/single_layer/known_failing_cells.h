@@ -5,23 +5,9 @@
 #include "feature_matrix/verdict.h"
 #include "feature_matrix/mechanism.h"
 
-#include "feature_matrix/conservation/known_failing_cells.h"
-
 #include <array>
 
 namespace nucleus::feature_matrix {
-
-// A keyed merge stores the document's repeated leaf without ordinals, which clashes with the overlay's indexed one.
-inline constexpr mechanism keyed_merge_drops_the_ordinals_of_a_leaf{
-        [](const cell &at)
-        { return keyed(at) && at.leaf == leaf_shape::repeated_leaf && writes_resolved_paths(at); },
-        outcome::refused_load, reason_fragments{"route/hop' has conflicting concrete paths", "must use one indexed storage shape"}};
-
-// The overlay is the only layer whose values this invariant compares.
-inline constexpr mechanism keyed_merge_collapses_the_leaf_of_an_overlay{
-        [](const cell &at)
-        { return at.overlay == overlay_kind::whole && keyed_route_repeats_a_leaf_without_ordinals(at); },
-        outcome::violated, a_repeated_leaf_holds_only_its_last_value};
 
 inline constexpr mechanism nested_keyed_collection_outlives_its_instance{
         [](const cell &at)
@@ -46,9 +32,6 @@ inline constexpr mechanism strain_merges_an_ordinal_instance_by_field{
         outcome::violated, reason_fragments{"1 mixed: path:base.xml + stack[0] in cluster/server/node[0]/route[0];"}};
 
 inline constexpr std::array single_layer_mechanisms{
-        keyed_merge_drops_the_ordinals_of_a_leaf,
-        flat_grouping_splits_a_repeated_leaf,
-        keyed_merge_collapses_the_leaf_of_an_overlay,
         nested_keyed_collection_outlives_its_instance,
         ignored_strain_scope_mixes_an_instance,
         strain_merges_an_ordinal_instance_by_field};

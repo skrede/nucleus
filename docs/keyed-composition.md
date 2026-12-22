@@ -75,6 +75,10 @@ The namespace may sit at `anchor::root()` when the repeated element is a top-lev
 
 Surviving instances are re-indexed to contiguous ordinals in a stable order
 (defining-layer rank, then original ordinal), and provenance travels with every instance.
+Within an instance the shape is the one stored without a merge mode: a repeated leaf keeps
+every value, at `endpoints/output[0]/tag[0]` and `endpoints/output[0]/tag[1]`.
+A path must give the ordinal of each repeated element nested in the instance or enclosing the
+collection (`endpoints/output[0]/hop[0]/host`), or the load fails with `errc::malformed_source`.
 The merge runs after all layers are folded and before strain slicing, so it sees every layer
 and the key is still present; it composes correctly with primary-key strain selection (a
 keyed collection nested inside a selected strain merges within that strain).

@@ -2,6 +2,7 @@
 #define HPP_GUARD_NUCLEUS_RESOLVE_KEYED_FLAT_GROUPING_H
 
 #include "nucleus/resolve/resolve_types.h"
+#include "nucleus/resolve/repeated_sweep.h"
 
 #include "nucleus/error.h"
 #include "nucleus/format.h"
@@ -28,6 +29,12 @@ struct keyed_site
     std::string segment;
 };
 
+struct keyed_slot
+{
+    std::size_t ordinal;
+    std::string suffix;
+};
+
 // In a flat layer the identifier opens each instance of a keyed collection and the fields after it belong to it until the
 // next identifier. Every verdict is reached at arrival, so the layer needs no end-of-layer pass.
 class keyed_flat_grouping
@@ -50,27 +57,43 @@ class keyed_flat_grouping
     };
 
 public:
-    void reset() { m_containers.clear(); }
+    void reset()
+    {
+        m_containers.clear();
+        m_leaf_ordinals.clear();
+    }
 
-    expected<std::size_t, resolve_fold_error>
-    slot(const keyed_site &site, const std::string &field, const keyspace_entry &entry, const std::string &label)
+    expected<keyed_slot, resolve_fold_error>
+    slot(const keyed_site &site, const std::string &field, const keyspace_entry &entry, const std::string &label, bool repeated_leaf)
     {
         container_state &state   = m_containers[site.container];
         const bool       indexed = key_path::is_indexed_segment(site.segment);
         if(auto mixed = form_fault(state, indexed ? form::explicit_ordinal : form::plain, site, entry))
             return unexpected(error{errc::layering_violation, nucleus::format("source '{}': {}", label, *mixed)});
-        if(indexed)
-        {
-            const std::uint64_t ordinal = key_path::ordinal_of(site.segment);
-            return static_cast<std::size_t>(ordinal);
-        }
-        if(site.suffix == field)
+        if(!indexed && site.suffix == field)
             return open(state, site, field, entry, label);
-        return join(state, site, field, entry, label);
+        const std::uint64_t written = indexed ? key_path::ordinal_of(site.segment) : 0;
+        keyed_slot          placed{indexed ? static_cast<std::size_t>(written) : (state.identifiers == 0 ? 0 : state.identifiers - 1), site.suffix};
+        // Minted before the repeated-field check, so each value of a repeated leaf is a field of its own.
+        auto minted = repeated_leaf ? mint(site, std::move(placed), entry, label) : expected<keyed_slot, resolve_fold_error>(std::move(placed));
+        if(!minted || indexed)
+            return minted;
+        return join(state, site, std::move(minted).value(), field, entry, label);
     }
 
 private:
+    std::map<std::string, std::size_t>     m_leaf_ordinals;
     std::map<std::string, container_state> m_containers;
+
+    expected<keyed_slot, resolve_fold_error> mint(const keyed_site &site, keyed_slot placed, const keyspace_entry &entry, const std::string &label)
+    {
+        const std::string instance = site.container + "[" + std::to_string(placed.ordinal) + "]" + key_path::separator;
+        auto              minted   = repeated_sweep::mint_leaf_ordinal(entry, instance + placed.suffix, label, m_leaf_ordinals);
+        if(!minted)
+            return unexpected(minted.error());
+        placed.suffix = minted.value().str().substr(instance.size());
+        return placed;
+    }
 
     static std::optional<std::string> form_fault(container_state &state, form written, const keyed_site &site, const keyspace_entry &entry)
     {
@@ -86,11 +109,11 @@ private:
                                entry.path, state.first_path, site.canonical);
     }
 
-    static expected<std::size_t, resolve_fold_error>
+    static expected<keyed_slot, resolve_fold_error>
     open(container_state &state, const keyed_site &site, const std::string &field, const keyspace_entry &entry, const std::string &label)
     {
         if(state.identifiers == 0)
-            return state.identifiers++;
+            return keyed_slot{state.identifiers++, site.suffix};
         if(!entry.capabilities.supports(capability::duplicate_keys))
             return unexpected(error{errc::layering_violation, nucleus::format("source '{}': flat entry '{}' cannot address keyed "
                                                                               "collection '{}': a source without duplicate_keys can "
@@ -102,22 +125,22 @@ private:
                                                                               "each instance's identifier before its fields",
                                                                               label, state.early_path, state.early_field, field, site.canonical)});
         state.fields.clear();
-        return state.identifiers++;
+        return keyed_slot{state.identifiers++, site.suffix};
     }
 
-    static expected<std::size_t, resolve_fold_error>
-    join(container_state &state, const keyed_site &site, const std::string &field, const keyspace_entry &entry, const std::string &label)
+    static expected<keyed_slot, resolve_fold_error>
+    join(container_state &state, const keyed_site &site, keyed_slot placed, const std::string &field, const keyspace_entry &entry, const std::string &label)
     {
         if(state.identifiers == 0 && state.early_path.empty())
         {
             state.early_path  = entry.path;
             state.early_field = site.suffix;
         }
-        if(!state.fields.insert(site.suffix).second)
+        if(!state.fields.insert(placed.suffix).second)
             return unexpected(error{errc::layering_violation, nucleus::format("source '{}': flat entry '{}': field '{}' repeated within one instance of "
                                                                               "keyed collection '{}'; give each instance's '{}' identifier before its fields",
-                                                                              label, entry.path, site.suffix, site.canonical, field)});
-        return state.identifiers == 0 ? 0 : state.identifiers - 1;
+                                                                              label, entry.path, placed.suffix, site.canonical, field)});
+        return placed;
     }
 };
 

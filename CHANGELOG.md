@@ -444,6 +444,35 @@ additions. Entries describe behavior, not internals.
   per layer; different layers may use different forms. An argv ordinal override such as
   `--endpoints-output-0-addr` patches the merged instance as before, and the same
   identifier twice in one layer is still refused as a duplicate.
+- **A repeated leaf inside an instance of a collection merged by key keeps every value,
+  stored with its ordinals.** One document whose output `a` gives `<tag>x</tag><tag>y</tag>`
+  stores `endpoints/output[0]/tag[0]=x` and `endpoints/output[0]/tag[1]=y`, the keys it has
+  without a merge mode, and two documents giving tags `1 2 3` and `4 5 6` keep all six.
+  Under 0.4.2 the leaf was stored without ordinals, `endpoints/output[0]/tag`, and only the
+  last value of each instance survived &mdash; a silent value change: both the keys and the
+  values differ. Read the leaf with `get_all`, or address `tag[n]`.
+- **Flat and argv layers may repeat a leaf of a keyed instance.** `endpoints/output/name=a,
+  endpoints/output/tag=x, endpoints/output/tag=y` in a runtime layer, and
+  `--endpoints-output-name=a --endpoints-output-tag=x --endpoints-output-tag=y` on the command
+  line, load one output with both tags at `tag[0]` and `tag[1]`; a field that does not
+  repeat, given twice in one instance, is still refused. Emitting such a configuration as
+  XML now succeeds as well. Under 0.4.2 the flat and argv inputs were refused, and the XML
+  emitter refused the leaf stored without ordinals. A previously refused input and a
+  previously refused emit now succeed. A source without `duplicate_keys`, such as the
+  environment, still supplies one value per repeated leaf per layer: a second value fails
+  with `errc::layering_violation`, now with the text used outside a keyed collection.
+- **An argv artifact emitted from such a configuration is now refused on reload.** The
+  emitter writes the leaf with its ordinals, as it does for a repeated leaf outside a keyed
+  collection, and the argv recognizer does not yet accept a flag that indexes a repeated
+  leaf. Under 0.4.2 the artifact reloaded, carrying the one value the merge had kept. This
+  turns a previously clean load into a failure.
+- **A path below a keyed instance must name an instance of every repeated element on it.**
+  `endpoints/output[0]/hop/host=h` (a repeated `hop` inside the output),
+  `cluster/node/output[0]/name=a` (a repeated `node` enclosing the collection), and
+  `endpoints/output[0]/s/k=1` (a keyed collection `s` inside the output) now fail with
+  `errc::malformed_source` naming the repeated element, as they do without a merge mode.
+  Under 0.4.2 each loaded at the path without an ordinal. This turns a previously clean load
+  into a failure. Give the ordinal: `hop[0]`, `node[0]`, `s[0]`.
 
 ### Exception specifications
 

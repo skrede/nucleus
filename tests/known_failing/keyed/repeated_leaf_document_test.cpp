@@ -50,7 +50,7 @@ std::string tags_of_two_layers(merge_mode mode, const std::vector<std::string> &
 
 }
 
-TEST_CASE("a keyed merge keeps every value of a repeated leaf", "[known_failing][keyed][!shouldfail]")
+TEST_CASE("a keyed merge keeps every value of a repeated leaf", "[keyed]")
 {
     const std::vector<std::string> kept{tags_of_two_layers(merge_mode::unite, {"1", "2", "3"}, {"4", "5", "6"}),
                                         tags_of_two_layers(merge_mode::replace_by_key, {"1", "2", "3"}, {"4", "5", "6"})};
@@ -64,7 +64,7 @@ TEST_CASE("a keyed merge keeps the value of a leaf given once and an ordinal mer
     REQUIRE(tags_of_two_layers(merge_mode::replace_by_ordinal, {"1", "2", "3"}, {"4", "5", "6"}) == "4 5 6");
 }
 
-TEST_CASE("a keyed merge stores a repeated leaf in its indexed shape", "[known_failing][keyed][!shouldfail]")
+TEST_CASE("a keyed merge stores a repeated leaf in its indexed shape", "[keyed]")
 {
     const std::vector<std::string>              unmerged = keys_of_one_layer(merge_mode::replace_by_ordinal, {"x"});
     const std::vector<std::vector<std::string>> merged{keys_of_one_layer(merge_mode::unite, {"x"}), keys_of_one_layer(merge_mode::replace_by_key, {"x"})};

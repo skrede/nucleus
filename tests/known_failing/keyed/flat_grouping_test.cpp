@@ -72,7 +72,7 @@ std::string address_of(const std::string &name, const load_result &result)
 
 }
 
-TEST_CASE("flat repeated leaves join the instance their identifier opened", "[known_failing][keyed][!shouldfail]")
+TEST_CASE("flat repeated leaves join the instance their identifier opened", "[keyed]")
 {
     const std::vector<std::vector<std::string>> instances{instances_of(load_tags({{"name", "a"}, {"tag", "x"}, {"tag", "y"}})),
                                                           instances_of(load_tags({{"name", "a"}, {"tag", "x"}, {"tag", "y"}, {"name", "b"}}))};

@@ -5,8 +5,6 @@
 #include "feature_matrix/verdict.h"
 #include "feature_matrix/mechanism.h"
 
-#include "feature_matrix/conservation/known_failing_cells.h"
-
 #include "feature_matrix/single_layer/known_failing_cells.h"
 
 #include <array>
@@ -17,8 +15,6 @@ inline constexpr mechanism ignored_strain_scope_admits_routes{
         keyed_collection_ignores_the_strain_scope, outcome::violated, reason_fragments{"the second document gave only routes:"}};
 
 inline constexpr std::array scope_freeze_mechanisms{
-        keyed_merge_drops_the_ordinals_of_a_leaf,
-        flat_grouping_splits_a_repeated_leaf,
         ignored_strain_scope_admits_routes};
 
 inline bool known_failing_scope_freeze(const cell &at)
