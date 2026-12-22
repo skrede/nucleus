@@ -9,7 +9,6 @@
 #include "nucleus/schema/schema_group_rules.h"
 
 #include <map>
-#include <set>
 #include <string>
 #include <vector>
 #include <cstddef>
@@ -43,7 +42,6 @@ public:
             m_keyed_modes[cpath]  = el.merge;
             m_keyed_fields[cpath] = field;
         }
-        build_declared_suffixes(schema);
     }
 
     bool any_declared() const { return !m_keyed_modes.empty(); }
@@ -57,13 +55,6 @@ public:
     const std::string &canonical_of_actual(const std::string &actual) const { return m_actual_to_canonical.at(actual); }
 
     std::map<std::string, std::vector<keyed_instance_entry>> &accumulator() { return m_keyed_accumulator; }
-
-    const std::set<std::string> &declared_suffixes(const std::string &canonical) const
-    {
-        static const std::set<std::string> undeclared;
-        const auto                         it = m_declared_suffixes.find(canonical);
-        return it == m_declared_suffixes.end() ? undeclared : it->second;
-    }
 
     void divert(const std::string &actual_container, const std::string &canonical,
                 keyed_instance_entry &&entry)
@@ -89,26 +80,9 @@ private:
     // The two maps carry the same key set: a keyed mode without a covering identity group is refused when the space is built.
     std::map<std::string, merge_mode>  m_keyed_modes;
     std::map<std::string, std::string> m_keyed_fields;
-    // Taken from the schema rather than learned from the arriving data, so field-major arrival can
-    // be told apart from instance-major arrival.
-    std::map<std::string, std::set<std::string>> m_declared_suffixes;
     // Keyed by the actual container path, whose strain-key segments the slice has not yet stripped.
     std::map<std::string, std::vector<keyed_instance_entry>> m_keyed_accumulator;
     std::map<std::string, std::string>                       m_actual_to_canonical;
-
-    void build_declared_suffixes(const schema_registry &schema)
-    {
-        for(const auto &[cpath, mode] : m_keyed_modes)
-        {
-            const auto container_kp = key_path::parse(cpath);
-            if(!container_kp)
-                continue;
-            std::set<std::string> &declared = m_declared_suffixes[cpath];
-            for(const schema_element &child : schema.elements())
-                if(child.container() == container_kp.value())
-                    declared.insert(child.name);
-        }
-    }
 };
 
 }

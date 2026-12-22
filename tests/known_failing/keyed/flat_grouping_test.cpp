@@ -2,6 +2,7 @@
 
 #include "known_failing/load_test_support.h"
 
+#include "nucleus/error.h"
 #include "nucleus/config.h"
 #include "nucleus/config_space.h"
 
@@ -83,7 +84,7 @@ TEST_CASE("a single flat leaf joins the instance its identifier opened", "[keyed
     REQUIRE(instances_of(load_tags({{"name", "a"}, {"tag", "x"}, {"name", "b"}, {"tag", "y"}})) == std::vector<std::string>{"name=a tag=x", "name=b tag=y"});
 }
 
-TEST_CASE("an identifier opens the next flat instance when a field was omitted", "[known_failing][keyed][!shouldfail]")
+TEST_CASE("an identifier opens the next flat instance when a field was omitted", "[keyed]")
 {
     REQUIRE(instances_of(load_addresses({{"name", "a"}, {"addr", "1"}, {"name", "b"}, {"addr", "2"}, {"port", "3"}})) ==
             std::vector<std::string>{"name=a addr=1", "name=b addr=2 port=3"});
@@ -95,11 +96,13 @@ TEST_CASE("an identifier opens the next flat instance when every field was given
             std::vector<std::string>{"name=a addr=1 port=2", "name=b addr=3"});
 }
 
-TEST_CASE("a flat field never joins an instance whose identifier follows it", "[known_failing][keyed][!shouldfail]")
+TEST_CASE("a flat field never joins an instance whose identifier follows it", "[keyed]")
 {
-    const std::string address = address_of("b", load_addresses({{"name", "a"}, {"addr", "1"}, {"port", "2"}, {"addr", "3"}, {"name", "b"}}));
-    CAPTURE(address);
-    REQUIRE((address == "refused" || address == "none"));
+    const load_result result = load_addresses({{"name", "a"}, {"addr", "1"}, {"port", "2"}, {"addr", "3"}, {"name", "b"}});
+    REQUIRE_FALSE(result);
+    REQUIRE(result.error().code == errc::layering_violation);
+    REQUIRE(result.error().message.find("field 'addr' repeated") != std::string::npos);
+    REQUIRE(result.error().message.find("endpoints/output") != std::string::npos);
 }
 
 TEST_CASE("a flat field joins the instance whose identifier precedes it", "[keyed]")

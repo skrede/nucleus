@@ -412,6 +412,38 @@ additions. Entries describe behavior, not internals.
   and leaves the builder usable. Under 0.4.2 the space was built and every load failed with
   `errc::schema_violation`. This turns a previously clean build into a failure and moves
   the error from the load to `build()`. Register the identity group.
+- **Flat entries of a collection merged by key are grouped by the identifier.** In a
+  runtime, environment or argv layer, the identifier (the identity group's `field`) opens
+  each instance, and the fields after it belong to that instance until the next identifier,
+  so an instance may leave an optional field out: `endpoints/output/name=a, addr=1, name=b,
+  addr=2, port=3` loads `a` with `addr=1` and `b` with `addr=2` and `port=3`. Under 0.4.2 it
+  was refused with `errc::layering_violation` as not instance-major, and so was a flat
+  instance with a field declared by `register_schema` path, counted as "2 of 1 declared
+  fields". A previously refused input now loads. The field-major refusal (every name, then
+  every address) keeps `errc::layering_violation` and changes its text: it now names the
+  field repeated within one instance.
+- **A flat field before the first of several identifiers is now refused.** When the layer
+  gives one identifier for the collection, a field before it belongs to that instance:
+  `addr=1, name=a` loads `a` with `addr=1`, as environment variables have no natural order.
+  When the layer gives more, `addr=1, name=a, name=b` fails with `errc::layering_violation`
+  naming the field, the collection and the identifier. Under 0.4.2 such a field joined the
+  first instance when that instance gave every declared field, and the load was refused
+  otherwise. This turns a previously clean load into a failure. Give each instance's
+  identifier before its fields.
+- **A flat field given twice within one instance is now refused.** `name=a, addr=1, port=2,
+  addr=3, name=b` fails with `errc::layering_violation` naming `addr` and the collection.
+  Under 0.4.2 the repeated field could silently start the next instance and hand its value
+  to the wrong one: that input gave `b` the address `3`. The same holds for an empty
+  container element given twice. This turns a previously clean load into a failure. Give
+  each instance's identifier before its fields.
+- **Explicit ordinals and plain entries for one collection in one layer are now refused.**
+  `endpoints/output[0]/name=a, endpoints/output[0]/addr=1, endpoints/output/name=b`, and
+  the same forms in the other order, fail with `errc::layering_violation` quoting both
+  entries. Under 0.4.2 the plain entry silently joined the instance at ordinal 0, giving one
+  output `name=b addr=1`. This turns a previously clean load into a failure. Use one form
+  per layer; different layers may use different forms. An argv ordinal override such as
+  `--endpoints-output-0-addr` patches the merged instance as before, and the same
+  identifier twice in one layer is still refused as a duplicate.
 
 ### Exception specifications
 

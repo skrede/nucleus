@@ -79,6 +79,24 @@ The merge runs after all layers are folded and before strain slicing, so it sees
 and the key is still present; it composes correctly with primary-key strain selection (a
 keyed collection nested inside a selected strain merges within that strain).
 
+## Flat sources
+
+A runtime, environment or argv layer can give a keyed collection plain entries, with no
+ordinal: `endpoints/output/name=a`, `endpoints/output/addr=1`, `endpoints/output/name=b`.
+The identifier opens each instance, and the fields after it belong to that instance until the
+next identifier, so an instance may leave an optional field out. Within one layer:
+
+- A field before the first identifier belongs to the instance only when the layer gives one
+  identifier for the collection; with more, the load fails with `errc::layering_violation`.
+- A field given twice within one instance is refused with `errc::layering_violation`, which
+  catches a source that lists every name first and every address after.
+- One layer uses one form for a collection, explicit ordinals or plain entries; a mix is
+  refused. Different layers may use different forms, and an argv ordinal override
+  (`--endpoints-output-0-addr`) patches the merged instance.
+- An empty container element (`endpoints/output/tls` written empty) is a field like any other.
+- A collection under two instances of a repeated parent is grouped per parent.
+- The same identifier twice opens two instances, refused as a duplicate within the layer.
+
 ## `modify_by_key` is deferred — and why
 
 A deep field-patch-by-key mode (`modify_by_key`) is **not** shipped. Every mature
@@ -104,3 +122,5 @@ deterministic, schema-free, and lossless.
   two, and can refuse a route that is valid on its own. State every field of such an element
   in the named instance.
 - Identity-group uniqueness is enforced on the **merged** tree.
+- A flat layer's instances are grouped by their identifier before the merge (see
+  [Flat sources](#flat-sources)), so the merge sees the same instances whichever form a layer used.

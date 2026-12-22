@@ -34,6 +34,8 @@ nucleus_add_test(cli_bijection_test LINK nucleus::argv)
 nucleus_add_test(constraint_group_test LINK nucleus::runtime)
 nucleus_add_test(identity_group_test LINK nucleus::runtime)
 nucleus_add_test(keyed_composition_test LINK nucleus::runtime nucleus::argv nucleus::env)
+nucleus_add_test(keyed_flat_grouping_test LINK nucleus::runtime nucleus::env nucleus::argv)
+nucleus_add_test(keyed_flat_marks_test LINK nucleus::runtime)
 nucleus_add_test(converter_registry_test LINK nucleus::env)
 nucleus_add_test(converter_edge_cases_test)
 
