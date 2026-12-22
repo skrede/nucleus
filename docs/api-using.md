@@ -472,6 +472,10 @@ layer introducing a competing strain above Ld):
 | `space_open_container_closed` | General entries compose freely from all layers; the strain's keyed entries freeze at Ld. **The default.** |
 | `container_open_until_next_strain` | The strain's keyed entries compose over [Ld, Ls); general entries are unconstrained. |
 
+A layer introduces an instance with its first entry for it, whether or not a later
+layer replaced that entry. Ls is the first layer above Ld in which another instance
+gets something new; a layer that only replaces what another instance held is not one.
+
 An excluded entry never displaces what a lower layer supplied: the instance or
 value it addressed resolves as that layer left it.
 

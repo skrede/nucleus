@@ -405,6 +405,40 @@ additions. Entries describe behavior, not internals.
   document, `<server name="">` or `<server><name></name>...</server>`, is now refused with
   `errc::schema_violation` and the same text, where 0.4.2 returned `errc::malformed_source`
   with its own text &mdash; a changed error code.
+- **The layer that defines a named instance is now the one that first gave it an entry.**
+  Under the default scope policy and `file_level`, `cluster/server/a/node[0]/port=1`,
+  followed by a later source's `cluster/server/a/node[0]/port=2`, now loads port `1`, as
+  it already did when the first source also gave `a/host=h`. Under 0.4.2 it loaded `2`: a
+  layer whose every entry a later one replaced no longer counted, so the later layer
+  became the defining one &mdash; a silent value change. To let the later value in, load
+  with `strain_scope_policy::container_open_until_next_strain`, or re-open the instance in
+  a derived document with `extend="wide"`.
+- **A replacement inside another instance no longer moves the end of an open one.** Under
+  `strain_scope_policy::container_open_until_next_strain` the selected instance is closed
+  by the first layer above its defining one that gives another instance something new, and
+  a value that is only replaced is not new. With `a` selected, `a/port=1, b/node[0]/port=1`,
+  followed by `b/node[0]/port=2` and then `a/port=3`, now loads port `3`; under 0.4.2 it
+  loaded `1`. The end can move the other way too: with `route` merged by
+  `merge_mode::replace_by_key`, `a/port=1, b/port=1`, followed by
+  `b/route[0]/id=x, a/host=h` and then `b/route[0]/id=x`, now loads without `host`, which
+  the third layer used to let in &mdash; a silent value change. To close the instance at a
+  layer, give another instance a new entry there; to keep a value in, supply it below that
+  layer.
+- **Replacing all of a named instance in a derived document without `extend` is now
+  refused.** When a base document holds only `cluster/server/a/node[0]/port=1`, a derived
+  one that gives `cluster/server/a/node[0]/port=9` fails the load with
+  `errc::layering_violation`, as it does when the base holds anything else. Under 0.4.2 the
+  replaced base was forgotten and the re-opening went unnoticed. This turns a previously
+  clean load into a failure. Declare the `extend` disposition, which such a document can
+  now do: 0.4.2 refused it for want of a base. An XML document always writes the key of an
+  instance, so it was refused before.
+- **A `unique` value above the layer that first introduced its instance is no longer
+  compared where the scope keeps it out.** Under the default policy, `b/host=1,
+  a/node[0]/port=1`, followed by `a/node[0]/port=2, a/host=1`, loads `host=1` for `b`: the
+  later layer does not define `a`, so `a` never loads its `host`. Under 0.4.2 the load
+  failed with `errc::layering_violation` as a duplicate, so this turns a failure into a
+  clean load. To have the value compared, give it in the layer that introduces the
+  instance.
 
 ### Keyed-merge collections
 

@@ -5,10 +5,12 @@
 #include "nucleus/resolve/cli_ordinal.h"
 #include "nucleus/resolve/keyed_divert.h"
 #include "nucleus/resolve/resolve_types.h"
+#include "nucleus/resolve/strain_ledger.h"
 #include "nucleus/resolve/repeated_sweep.h"
 #include "nucleus/resolve/container_marks.h"
 #include "nucleus/resolve/entry_admission.h"
 #include "nucleus/resolve/displaced_values.h"
+#include "nucleus/resolve/keyed_merge_state.h"
 #include "nucleus/resolve/repeated_placement.h"
 
 #include "nucleus/error.h"
@@ -20,6 +22,7 @@
 #include "nucleus/keyspace/key_path.h"
 #include "nucleus/keyspace/keyspace.h"
 #include "nucleus/keyspace/provenance.h"
+#include "nucleus/keyspace/canonical_path.h"
 
 #include "nucleus/schema/schema_registry.h"
 
@@ -44,7 +47,8 @@ public:
                keyed_divert &divert, keyspace &building, provenance &prov,
                const schema_registry &schema, const tokenizer_registry &tokenizer,
                const tree_tokenizer_registry &tree_tokenizer,
-               substitution_budget &budget, displaced_values &displaced, container_marks &marks)
+               substitution_budget &budget, displaced_values &displaced, container_marks &marks,
+               strain_ledger &ledger, const keyed_merge_state &keyed)
             : m_cli(cli)
             , m_layers(layers)
             , m_building(building)
@@ -54,6 +58,9 @@ public:
             , m_tree_tokenizer(tree_tokenizer)
             , m_budget(budget)
             , m_displaced(displaced)
+            , m_ledger(ledger)
+            , m_schema(schema)
+            , m_keyed(keyed)
             , m_placement(layers, sweep, schema)
             , m_admission(schema, cli, sweep, marks)
     {
@@ -102,6 +109,9 @@ private:
     const tree_tokenizer_registry &m_tree_tokenizer;
     substitution_budget           &m_budget;
     displaced_values              &m_displaced;
+    strain_ledger                 &m_ledger;
+    const schema_registry         &m_schema;
+    const keyed_merge_state       &m_keyed;
     repeated_placement             m_placement;
     entry_admission                m_admission;
 
@@ -136,10 +146,26 @@ private:
                 m_cli.defer(path, m_layers.repeated_containers(), entry, text, layer);
         if(!deferred || deferred.value())
             return deferred;
+        const canonical_path at = m_schema.canonical(path.str());
+        if(!at.key.empty())
+            m_ledger.note(at.key, introduced_path(path, at.declared, text), layer);
         auto diverted = m_divert.divert(path, entry, text, layer);
         if(!diverted || diverted.value())
             return diverted;
         return m_placement.place(path, entry, text, layer);
+    }
+
+    // A repeated leaf written without an ordinal stands for the one that its placement is about to mint.
+    std::string introduced_path(const key_path &path, const std::string &declared, const std::string &text) const
+    {
+        const std::string written = path.str();
+        if(const std::string *collection = m_keyed.collection_of(declared))
+            return m_keyed.introduced_instance(*collection, declared, written, text);
+        if(key_path::is_indexed_segment(path.leaf()) || !m_layers.repeated_declared().contains(declared) || m_layers.repeated_containers().contains(declared))
+            return written;
+        const auto &minted = m_layers.state().leaf_ordinals;
+        const auto  next   = minted.find(written);
+        return written + "[" + std::to_string(next == minted.end() ? 0 : next->second) + "]";
     }
 
     void store_plainly(const key_path &path, const keyspace_entry &entry,

@@ -2,6 +2,7 @@
 #define HPP_GUARD_NUCLEUS_RESOLVE_STRAIN_LAYER_RULES_H
 
 #include "nucleus/resolve/resolve_types.h"
+#include "nucleus/resolve/strain_ledger.h"
 #include "nucleus/resolve/strain_bucketing.h"
 #include "nucleus/resolve/strain_scope_bounds.h"
 
@@ -15,7 +16,6 @@
 
 #include "nucleus/config_source/inherit_declaration.h"
 
-#include <map>
 #include <set>
 #include <limits>
 #include <string>
@@ -23,17 +23,16 @@
 #include <cstddef>
 #include <utility>
 #include <string_view>
-#include <initializer_list>
 
 namespace nucleus {
 
 struct sliced_container
 {
-    const key_path                              &container;
-    std::string_view                             identity_path;
-    const strain_buckets                        &strains;
-    strain_scope_policy                          policy;
-    std::map<std::size_t, std::set<std::string>> introduced;
+    const key_path       &container;
+    std::string_view      identity_path;
+    const strain_buckets &strains;
+    const strain_ledger  &ledger;
+    strain_scope_policy   policy;
 };
 
 class strain_layer_rules
@@ -47,17 +46,6 @@ public:
     {
     }
 
-    sliced_container sliced(const key_path &container, std::string_view identity_path, const strain_buckets &strains,
-                            strain_scope_policy policy) const
-    {
-        sliced_container sliced{container, identity_path, strains, policy, {}};
-        for(const auto &[key_value, paths] : strains)
-            for(const key_path &keyed : paths)
-                if(const std::size_t *first = m_provenance.first_rank_of(keyed.str()))
-                    sliced.introduced[*first].insert(key_value);
-        return sliced;
-    }
-
     strain_scope_bounds scope_of(const sliced_container &sliced, const std::string &chosen, std::size_t defining_layer) const
     {
         return {sliced.identity_path, sliced.policy, defining_layer, competitor_layer(sliced, chosen, defining_layer),
@@ -68,26 +56,20 @@ public:
     bool above_defining_layer(const sliced_container &sliced, const std::string &key, const std::string &own) const
     {
         const origin *written = m_provenance.of(own);
-        if(written == nullptr)
-            return false;
-        for(const auto &[rank, keys] : sliced.introduced)
-            if(keys.contains(key))
-                return written->rank > rank;
-        return false;
+        return written != nullptr && written->rank > sliced.ledger.strains().at(key).first_rank;
     }
 
     // A flat source carries no inheritance layer and forms one flat layer by design, so it is never
     // a re-open error.
     expected<void, resolve_fold_error>
-    check_reopen(const key_path &container, const strain_buckets &strains) const
+    check_reopen(const key_path &container, const strain_ledger &ledger) const
     {
         const disposition_index disposed = index_dispositions();
-        for(const auto &[key_value, paths] : strains)
+        for(const auto &[key_value, introduced] : ledger.strains())
         {
-            const std::set<std::size_t> layers = inheritance_layers(paths);
-            if(layers.empty())
+            if(introduced.chain_layers.empty())
                 continue;
-            auto checked = check_strain(container, key_value, layers.size() > 1, disposed);
+            auto checked = check_strain(container, key_value, introduced.chain_layers.size() > 1, disposed);
             if(!checked)
                 return unexpected(checked.error());
         }
@@ -100,7 +82,8 @@ private:
 
     static std::size_t competitor_layer(const sliced_container &sliced, const std::string &chosen, std::size_t defining_layer)
     {
-        for(auto rank = sliced.introduced.upper_bound(defining_layer); rank != sliced.introduced.end(); ++rank)
+        const auto &introduced = sliced.ledger.path_introductions();
+        for(auto rank = introduced.upper_bound(defining_layer); rank != introduced.end(); ++rank)
             if(rank->second.size() > 1 || !rank->second.contains(chosen))
                 return rank->first;
         return std::numeric_limits<std::size_t>::max();
@@ -121,20 +104,6 @@ private:
             if(d.strength == extend_strength::wide && d.key_value == chosen && d.container_path == container.str())
                 ranks.insert(rank);
         return ranks;
-    }
-
-    // A path counts at its first and its last chain writer, neither of which a
-    // flat source's overwrite replaces, so that overwrite neither hides a derived
-    // layer nor leaves a re-open without its base.
-    std::set<std::size_t> inheritance_layers(const std::vector<key_path> &paths) const
-    {
-        std::set<std::size_t> layers;
-        for(const key_path &kp : paths)
-            for(const std::size_t *writer : {m_provenance.first_inheritance_layer_of(kp.str()),
-                                             m_provenance.last_inheritance_layer_of(kp.str())})
-                if(writer != nullptr)
-                    layers.insert(*writer);
-        return layers;
     }
 
     static expected<void, resolve_fold_error>

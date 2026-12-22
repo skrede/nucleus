@@ -4,7 +4,6 @@
 #include "nucleus/resolve/resolve_types.h"
 #include "nucleus/resolve/strain_preview.h"
 #include "nucleus/resolve/strain_bucketing.h"
-#include "nucleus/resolve/strain_selection.h"
 #include "nucleus/resolve/strain_layer_rules.h"
 #include "nucleus/resolve/strain_scope_bounds.h"
 
@@ -45,12 +44,11 @@ class strain_unique_fields
     };
 
 public:
-    strain_unique_fields(const keyspace &building, const schema_registry &schema, const strain_selection &selection,
+    strain_unique_fields(const keyspace &building, const schema_registry &schema,
                          const strain_layer_rules &layer_rules, strain_preview &preview)
             : m_preview(preview)
             , m_building(building)
             , m_schema(schema)
-            , m_selection(selection)
             , m_layer_rules(layer_rules)
     {
     }
@@ -70,7 +68,6 @@ private:
     strain_preview           &m_preview;
     const keyspace           &m_building;
     const schema_registry    &m_schema;
-    const strain_selection   &m_selection;
     const strain_layer_rules &m_layer_rules;
 
     static bool holds_token(std::string_view text) { return text.find("${") != std::string_view::npos; }
@@ -125,15 +122,9 @@ private:
     {
         for(stated_value &each : stated)
         {
-            const auto defining = m_selection.defining_layer(sliced.container, sliced.strains, each.key);
-            if(!defining)
-            {
-                if(!literals)
-                    each.text.reset();
-                continue;
-            }
-            loading_value loading = m_preview.value_of(sliced, each.key, field, each.written, m_layer_rules.scope_of(sliced, each.key, defining.value()));
-            each.changed          = loading.changed;
+            const std::size_t defining = sliced.ledger.strains().at(each.key).first_rank;
+            loading_value     loading  = m_preview.value_of(sliced, each.key, field, each.written, m_layer_rules.scope_of(sliced, each.key, defining));
+            each.changed               = loading.changed;
             if(literals && !loading.changed)
                 continue;
             if(loading.changed)

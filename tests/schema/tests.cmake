@@ -41,6 +41,7 @@ nucleus_add_test(keyed_flat_grouping_test LINK nucleus::runtime nucleus::env nuc
 nucleus_add_test(keyed_flat_marks_test LINK nucleus::runtime)
 nucleus_add_test(keyed_sibling_sweep_test LINK nucleus::runtime nucleus::argv)
 nucleus_add_test(keyed_declaration_test LINK nucleus::runtime)
+nucleus_add_test(defining_layer_test LINK nucleus::runtime)
 nucleus_add_test(converter_registry_test LINK nucleus::env)
 nucleus_add_test(converter_edge_cases_test)
 

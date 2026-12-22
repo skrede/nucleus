@@ -7,6 +7,7 @@
 #include "nucleus/resolve/schema_gate.h"
 #include "nucleus/resolve/keyed_divert.h"
 #include "nucleus/resolve/resolve_types.h"
+#include "nucleus/resolve/strain_ledger.h"
 #include "nucleus/resolve/repeated_sweep.h"
 #include "nucleus/resolve/strain_slicing.h"
 #include "nucleus/resolve/container_marks.h"
@@ -74,9 +75,9 @@ public:
                      { return group_snapshot(marked); })
             , m_divert(m_keyed, m_schema, m_layers, m_sweep)
             , m_slicing(m_building, m_provenance, m_schema, m_sweep, m_keyed, m_dispositions, m_keyed_satisfied, m_displaced, m_cli_ordinal,
-                        m_tree_tokenizer, m_budget, m_marks)
+                        m_tree_tokenizer, m_budget, m_marks, m_ledger)
             , m_entry(m_layers, m_sweep, m_cli_ordinal, m_divert, m_building,
-                      m_provenance, m_schema, m_tokenizer, m_tree_tokenizer, m_budget, m_displaced, m_marks)
+                      m_provenance, m_schema, m_tokenizer, m_tree_tokenizer, m_budget, m_displaced, m_marks, m_ledger, m_keyed)
     {
     }
 
@@ -176,6 +177,7 @@ private:
     // Only inheritance-chain layers contribute; a flat layer's dispositions are dropped.
     std::vector<ranked_disposition> m_dispositions;
     displaced_values                m_displaced;
+    strain_ledger                   m_ledger;
 
     layer_fold             m_layers;
     repeated_sweep         m_sweep;

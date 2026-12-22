@@ -4,12 +4,12 @@
 namespace nucleus {
 
 // Composition-scope policy governing which entries survive after the slice step
-// resolves one named strain. It applies rank-bounded filtering on an entry's WINNING
-// rank against two first-introduction ranks recorded during the fold: the defining
-// layer (the layer that defined the resolved strain) and the competing layer (the
-// first competing strain's layer above the defining one; unbounded if none). Flat
-// unified-path writes (argv/env) are not instance-scoped and always win by plain
-// precedence. No keyed content => no defining layer => no-op.
+// resolves one named strain. It bounds the rank of the layer that supplied an entry by
+// two ranks recorded during the fold: the defining layer (the first one with an entry
+// for the resolved strain, even if a later layer replaced that entry) and the competing
+// layer (the first above the defining one in which another strain gets something new;
+// unbounded if none). Flat unified-path writes (argv/env) are not instance-scoped and
+// always win by plain precedence. No keyed content => no defining layer => no-op.
 enum class strain_scope_policy : int
 {
     // Freeze the entire keyspace at the strain's defining layer: an entry a layer above it

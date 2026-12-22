@@ -3,6 +3,7 @@
 
 #include "nucleus/keyspace/key_path.h"
 #include "nucleus/keyspace/provenance.h"
+#include "nucleus/keyspace/canonical_path.h"
 
 #include "nucleus/schema/schema.h"
 #include "nucleus/schema/schema_registry.h"
@@ -65,15 +66,27 @@ public:
 
     // Such a collection is finalized across layers by the keyed merge, so the slice relays it
     // verbatim and never rank-prunes it.
-    bool under_keyed_merge(const std::string &canonical_path) const
+    bool under_keyed_merge(const std::string &canonical_path) const { return collection_of(canonical_path) != nullptr; }
+
+    // The declared path of the merged collection that holds `declared`; null outside every such collection. A prefix sorts before
+    // what it starts, so the first match is the shortest.
+    const std::string *collection_of(const std::string &declared) const
     {
-        for(const auto &[cpath, mode] : m_keyed_modes)
-        {
-            const std::string cslash = cpath + key_path::separator;
-            if(canonical_path == cpath || canonical_path.starts_with(cslash))
-                return true;
-        }
-        return false;
+        for(const auto &[collection, _] : m_keyed_modes)
+            if(declared == collection || declared.starts_with(collection + key_path::separator))
+                return &collection;
+        return nullptr;
+    }
+
+    // An instance of a merged collection is new by its identifier, not by its ordinal, so the entry `written` names one only when it
+    // gives the identifier; the result is empty for any other field.
+    std::string introduced_instance(const std::string &collection, const std::string &declared, const std::string &written, const std::string &value) const
+    {
+        const std::string &field = field_of(collection);
+        if(declared != extended_path(collection, field))
+            return {};
+        const std::string instance = written.substr(0, written.size() - field.size() - 1);
+        return instance.substr(0, instance.find('[', instance.rfind(key_path::separator))) + "=" + value;
     }
 
 private:

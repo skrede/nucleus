@@ -3,6 +3,7 @@
 
 #include "nucleus/resolve/cli_ordinal.h"
 #include "nucleus/resolve/resolve_types.h"
+#include "nucleus/resolve/strain_ledger.h"
 #include "nucleus/resolve/repeated_sweep.h"
 #include "nucleus/resolve/strain_preview.h"
 #include "nucleus/resolve/container_marks.h"
@@ -51,14 +52,16 @@ public:
                    const cli_ordinal                     &overrides,
                    const tree_tokenizer_registry         &tree_tokenizer,
                    const substitution_budget             &budget,
-                   const container_marks                 &marks)
-            : m_schema(schema)
+                   const container_marks                 &marks,
+                   const strain_ledger                   &ledger)
+            : m_ledger(ledger)
+            , m_schema(schema)
             , m_keyed_satisfied(keyed_satisfied)
             , m_preview(building, prov, schema, marks, keyed, displaced, overrides, tree_tokenizer, budget)
-            , m_selection(building, prov, schema)
+            , m_selection(building, schema)
             , m_extraction(building, prov, schema, sweep, keyed, displaced)
             , m_layer_rules(prov, dispositions)
-            , m_unique(building, schema, m_selection, m_layer_rules, m_preview)
+            , m_unique(building, schema, m_layer_rules, m_preview)
     {
     }
 
@@ -87,6 +90,7 @@ public:
     }
 
 private:
+    const strain_ledger      &m_ledger;
     const schema_registry    &m_schema;
     std::vector<std::string> &m_keyed_satisfied;
     strain_preview            m_preview;
@@ -101,10 +105,10 @@ private:
                     strain_scope_policy               policy)
     {
         const key_path container = el.container();
-        const auto     selected  = m_selection.select(container, selection);
+        const auto     selected  = m_selection.select(container, m_ledger, selection);
         if(!selected)
             return unexpected(selected.error());
-        if(selected.value().strains.empty())
+        if(selected.value().chosen.empty())
             return {};
         return apply_strain(container, el.declared_path().str(),
                             selected.value(), policy);
@@ -117,9 +121,9 @@ private:
     {
         const strain_buckets &strains = selected.strains;
         const std::string    &chosen  = selected.chosen;
-        if(auto reopened = m_layer_rules.check_reopen(container, strains); !reopened)
+        if(auto reopened = m_layer_rules.check_reopen(container, m_ledger); !reopened)
             return reopened;
-        const sliced_container sliced = m_layer_rules.sliced(container, identity_path, strains, policy);
+        const sliced_container sliced{container, identity_path, strains, m_ledger, policy};
         if(auto unique = m_unique.check(sliced); !unique)
             return unique;
         const strain_scope_bounds scope = m_layer_rules.scope_of(sliced, chosen, selected.defining_layer);
