@@ -2,13 +2,13 @@
 #define HPP_GUARD_NUCLEUS_RESOLVE_ENTRY_ADMISSION_H
 
 #include "nucleus/resolve/cli_ordinal.h"
+#include "nucleus/resolve/stated_keys.h"
 #include "nucleus/resolve/ordinal_rule.h"
 #include "nucleus/resolve/resolve_types.h"
 #include "nucleus/resolve/repeated_sweep.h"
 #include "nucleus/resolve/container_marks.h"
 
 #include "nucleus/error.h"
-#include "nucleus/format.h"
 #include "nucleus/expected.h"
 
 #include "nucleus/keyspace/entry.h"
@@ -23,8 +23,6 @@
 #include "nucleus/schema/violation_report.h"
 #include "nucleus/schema/schema_containers.h"
 #include "nucleus/schema/schema_validation.h"
-
-#include "nucleus/utility/display_controls.h"
 
 #include <set>
 #include <string>
@@ -181,8 +179,7 @@ private:
     {
         std::optional<std::string> fault = m_schema.key_fault(entry.container, text);
         if(!fault && !entry.instance.empty() && entry.instance != text)
-            fault = nucleus::format("primary-key value '{}' at '{}' disagrees with the instance '{}' it is written in",
-                                    detail::displayed_text(text), detail::displayed_text(entry.written), detail::displayed_text(entry.instance));
+            fault = disagreeing_key(text, entry.written, entry.instance);
         if(!fault)
             return true;
         m_refused.push_back(schema_violation{entry.written, *std::move(fault)});

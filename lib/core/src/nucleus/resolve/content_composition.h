@@ -1,7 +1,6 @@
 #ifndef HPP_GUARD_NUCLEUS_RESOLVE_CONTENT_COMPOSITION_H
 #define HPP_GUARD_NUCLEUS_RESOLVE_CONTENT_COMPOSITION_H
 
-#include "nucleus/resolve/stated_keys.h"
 #include "nucleus/resolve/sweep_index.h"
 #include "nucleus/resolve/resolve_types.h"
 #include "nucleus/resolve/strain_ledger.h"
@@ -142,7 +141,7 @@ private:
         return twice && !m_schema.is_container(at.declared) ? unit : std::string{};
     }
 
-    // The identity leaf is read-only: content that names no instance may restate the key, and the instance's own value stays.
+    // The identity leaf is read-only: the instance's own value stays, whatever ranks above it.
     expected<void, resolve_fold_error> keep(const composed_instance &instance, content_site at, held_value held, composed_content &content) const
     {
         const bool identity = identity_leaf(instance, at);
@@ -151,13 +150,9 @@ private:
         const auto [there, stored] = content.values.try_emplace(std::move(at.unified), std::move(held));
         if(stored)
             return {};
-        held_value       &kept    = there->second;
-        const held_value &own     = held.own ? held : kept;
-        const held_value &unnamed = held.own ? kept : held;
+        held_value &kept = there->second;
         if(identity && held.own != kept.own)
         {
-            if(unnamed.precedence > own.precedence && unnamed.val.text() != instance.key)
-                return unexpected(read_only_identity(there->first, unnamed.prov.rank));
             if(held.own)
                 kept = std::move(held);
             return {};

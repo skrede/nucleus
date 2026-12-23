@@ -134,7 +134,8 @@ public:
     expected<void, resolve_fold_error> resolve_references()
     {
         m_marks.withdraw(m_building, m_provenance);
-        return m_entry.settle_keys(m_references.resolve(), m_slicing.settled().key());
+        auto settled = m_entry.settle_keys(m_references.resolve(), m_slicing.settled().key());
+        return settled ? m_slicing.name().compare(m_budget) : settled;
     }
 
     expected<void, resolve_fold_error> validate() { return m_gate.validate(); }

@@ -341,18 +341,34 @@ additions. Entries describe behavior, not internals.
   of the instance. Under 0.4.2 it was refused with `errc::layering_violation`, so the flags
   that `argv::render_document` writes for a named instance did not replay over their base. This
   turns a failure into a clean load. A layer that restates the key gives the other instances
-  nothing, so its values are not compared as theirs in a `unique` field. An instance that an XML
-  document names by an unresolved reference, `name="${rel:host}"`, still refuses the resolved
-  name in a higher layer; leave the key flag out there.
+  nothing, so its values are not compared as theirs in a `unique` field. Where an XML document
+  names the instance by a reference, `name="${rel:host}"`, the restated key is compared with the
+  resolved name, which 0.4.2 refused as well.
 - **A flat key field that names another instance than the selected one is now refused.** With
   `a` selected, `cluster/server/name=b` in a higher, the same or a lower layer fails the load
-  with `errc::layering_violation`, whether or not the instance writes the field itself. A value
-  that holds a reference is compared once it resolves, and fails with `errc::schema_violation`.
-  Beside an instance that writes the field it is not resolved: as before, one in a higher layer is
-  refused with `errc::layering_violation` and one in the same or a lower layer is ignored. Under
+  with `errc::layering_violation`, whether or not the instance writes the field itself. Under
   0.4.2 `a` loaded with the name `b` when it did not write the field, and otherwise a `b` that
   did not rank higher was dropped without an error. This turns a previously clean load into a
   failure. Leave the entry out, or select the instance it names.
+
+  A key field that holds a reference is compared once it is resolved, in every layer that the
+  scope policy admits. Beside an instance that writes the field itself:
+  - In a higher layer, `cluster/server/name=${rel:host}` loads when the host is `a`. 0.4.2 refused
+    it, so this turns a failure into a clean load. One that does not resolve fails with
+    `errc::unresolved_token`, where 0.4.2 returned `errc::layering_violation` &mdash; a changed
+    error code.
+  - In the same or a lower layer, 0.4.2 dropped it without an error. Now one that resolves to
+    another name fails with `errc::layering_violation`, and one that does not resolve with
+    `errc::unresolved_token`. This turns a previously clean load into a failure. Leave the entry
+    out, or make the reference resolve to the name of the instance.
+
+  Where only the paths name the instance, a reference that resolves to another name fails with
+  `errc::schema_violation`, also in a layer below another key field. A name that is itself a
+  reference in a path, `cluster/server/${rel:host}/host=web`, is resolved for the comparison: the
+  key field `web` loads as before, `api` fails with `errc::schema_violation`, and a name that does
+  not resolve fails with `errc::unresolved_token` once a key field is given. 0.4.2 loaded each of
+  these without comparing, so this turns a previously clean load into a failure, with the same
+  remedy.
 - **The query context canonicalizes a path by the schema's rule.**
   `schema_query_context::canonicalize` now recognizes a path declared through
   `register_schema` and keeps an undeclared segment after the key; under 0.4.2 it
@@ -547,7 +563,8 @@ additions. Entries describe behavior, not internals.
   leave the field out.
 - **A primary-key value that holds a tree reference is judged once it is resolved.**
   The two refusals above then apply to what `${rel:port}` resolved to, so a reference in
-  an instance that is not selected, or in a value a higher layer replaces, is not judged.
+  an instance that is not selected, or in a value a higher layer replaces, is not judged. A key
+  field without an instance in its path is compared with the selected one even where it is replaced.
   This turns a previously clean load into a failure where the resolved value is refused.
 - **An XML primary key whose token text holds a `/` is now refused.** The text as
   written becomes the path segment, so `name="${rel:auth/user}"` fails with

@@ -418,16 +418,23 @@ loads, `cluster/server/a/name=b` is refused with the same code, naming both. Eve
 a source emits is checked after token expansion, in unselected instances too. A value
 that still holds a tree reference, such as `${rel:port}`, is checked after the reference
 is resolved, so one in an instance that is not selected, or in a value a higher layer
-replaces, is not checked.
+replaces, is not checked. The key field described next is compared even where it is replaced.
 
 A key field without an instance in its path, `cluster/server/name`, has to name the
 selected instance. `cluster/server/name=a` with `a` selected loads, and an instance that
 writes the field itself keeps its own value and origin. Any other name that the scope
 policy admits refuses the load with `errc::layering_violation`, in whichever layer it
-stands; the last write of a layer counts. A value that holds a reference is compared once it
-is resolved, with `errc::schema_violation`. Where the instance writes the field itself, such a
-value is refused in a higher layer and ignored in any other. A layer that names one instance
-this way gives the others nothing.
+stands; the last write of a layer counts. A layer that names one instance this way gives the
+others nothing.
+
+Where this field or the name of the instance holds a reference, the two are compared once both
+are resolved, again in whichever layer the field stands. Over
+`<server name="${rel:host}"><host>web</host></server>`, `cluster/server/name=web` loads, and
+over `cluster/server/a/name=a` so does `cluster/server/name=${rel:host}` when the host is `a`.
+A different name is refused with `errc::layering_violation` where the instance writes the field
+itself, and with `errc::schema_violation` where only its path names it. A field that does not
+resolve refuses the load with `errc::unresolved_token`. So does a name that only a path gives,
+as in `cluster/server/${rel:port}/host`, when there is such a field to compare it with.
 
 Anonymous instances (no primary-key value) are templates: they compose in
 document order and are inherited by all named instances. A plain field of the named

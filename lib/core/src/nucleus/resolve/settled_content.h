@@ -41,6 +41,7 @@ public:
             , m_lists(lists)
             , m_overrides(overrides)
             , m_key()
+            , m_wrote_key(false)
             , m_replaced()
             , m_kept_out()
     {
@@ -55,6 +56,9 @@ public:
     // Empty when the load names no instance by its key.
     const std::string &key() const { return m_key; }
 
+    // Whether the named instance gives its key field itself.
+    bool wrote_key() const { return m_wrote_key; }
+
     expected<void, resolve_fold_error> settle(const content_composition &composition, const composed_instance &instance)
     {
         const std::set<std::string> repeated = m_schema.repeated_container_paths();
@@ -65,9 +69,11 @@ public:
         for(const ordinal_patch &patch : m_overrides.parked())
             if(!content_admission::admits_override(instance, patch.prov))
                 m_kept_out.insert(patch.prov.rank);
-        m_key        = instance.key;
-        m_building   = keyspace{};
-        m_provenance = provenance{};
+        const auto named = content.value().values.find(std::string(instance.scope->identity_path));
+        m_wrote_key      = named != content.value().values.end() && named->second.own;
+        m_key            = instance.key;
+        m_building       = keyspace{};
+        m_provenance     = provenance{};
         lay(std::move(content).value());
         return {};
     }
@@ -117,6 +123,7 @@ private:
     const leaf_list_forms   &m_lists;
     const cli_ordinal       &m_overrides;
     std::string              m_key;
+    bool                     m_wrote_key;
     replacement_index        m_replaced;
     std::set<std::size_t>    m_kept_out;
 

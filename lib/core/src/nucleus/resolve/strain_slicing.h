@@ -4,6 +4,7 @@
 #include "nucleus/resolve/cli_ordinal.h"
 #include "nucleus/resolve/stated_keys.h"
 #include "nucleus/resolve/sweep_index.h"
+#include "nucleus/resolve/instance_name.h"
 #include "nucleus/resolve/resolve_types.h"
 #include "nucleus/resolve/strain_ledger.h"
 #include "nucleus/resolve/strain_preview.h"
@@ -68,6 +69,7 @@ public:
             , m_layer_rules(prov, dispositions)
             , m_unique(building, schema, m_layer_rules, m_preview)
             , m_settled(building, prov, schema, keyed, lists, overrides)
+            , m_name(building, schema, tree_tokenizer)
     {
     }
 
@@ -104,6 +106,8 @@ public:
 
     const settled_content &settled() const { return m_settled; }
 
+    instance_name &name() { return m_name; }
+
 private:
     const keyspace           &m_building;
     const provenance         &m_provenance;
@@ -120,6 +124,7 @@ private:
     strain_layer_rules        m_layer_rules;
     strain_unique_fields      m_unique;
     settled_content           m_settled;
+    instance_name             m_name;
 
     // Without inheritance only a collection merged by key moves, and only an override asks what replaced the stored values.
     expected<void, resolve_fold_error> settle_unselected()
@@ -165,6 +170,7 @@ private:
             return unique;
         if(auto settled = m_settled.settle(m_composition, {own_prefix_of(container, chosen), chosen, &scope}); !settled)
             return settled;
+        m_name.select(key_path::parse(sliced.identity_path).value(), chosen, m_settled.wrote_key(), sliced.stated.open_keys(chosen, scope));
         m_keyed_satisfied.push_back(container.str());
         return {};
     }

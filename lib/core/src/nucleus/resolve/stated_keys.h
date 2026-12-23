@@ -14,6 +14,8 @@
 #include "nucleus/keyspace/keyspace.h"
 #include "nucleus/keyspace/provenance.h"
 
+#include "nucleus/utility/display_controls.h"
+
 #include <set>
 #include <string>
 #include <vector>
@@ -27,17 +29,25 @@ inline error read_only_identity(const std::string &path, std::size_t rank)
     return error{errc::layering_violation, nucleus::format("identity field '{}' is read-only; source at rank {} cannot override it", path, rank)};
 }
 
+inline std::string disagreeing_key(const std::string &text, const std::string &written, const std::string &instance)
+{
+    return nucleus::format("primary-key value '{}' at '{}' disagrees with the instance '{}' it is written in", detail::displayed_text(text), detail::displayed_text(written),
+                           detail::displayed_text(instance));
+}
+
+inline bool holds_reference(std::string_view text) { return text.find("${") != std::string_view::npos; }
+
+struct stated_key
+{
+    std::string text;
+    std::size_t rank;
+    bool        chain;
+};
+
 // What content that names no instance gives the key field. A layer that names one instance there gives the others nothing, and one
 // that names another than the selected one is refused.
 class stated_keys
 {
-    struct stated_key
-    {
-        std::string text;
-        std::size_t rank;
-        bool        chain;
-    };
-
 public:
     stated_keys(const keyspace &building, const provenance &prov, const displaced_values &displaced, const key_path &identity)
             : m_identity(identity.str())
@@ -66,6 +76,16 @@ public:
         return {};
     }
 
+    // Those that name the instance or another one only once references are resolved. One that a higher layer replaces is among them.
+    std::vector<stated_key> open_keys(const std::string &key, const strain_scope_bounds &scope) const
+    {
+        std::vector<stated_key> open;
+        for(const stated_key &each : m_stated)
+            if(each.text != key && (holds_reference(each.text) || holds_reference(key)) && scope_admits_unnamed(scope, each.rank, each.chain))
+                open.push_back(each);
+        return open;
+    }
+
 private:
     std::string             m_identity;
     std::vector<stated_key> m_stated;
@@ -78,10 +98,8 @@ private:
         m_stated.push_back({std::string(val.text()), prov.rank, prov.inheritance_layer.has_value()});
     }
 
-    static bool refers(std::string_view text) { return text.find("${") != std::string_view::npos; }
-
     // A reference is compared once it has resolved. A key can hold one too, as the text that a document gave for the name.
-    static bool names_another(const stated_key &each, const std::string &key) { return each.text != key && !refers(each.text) && !refers(key); }
+    static bool names_another(const stated_key &each, const std::string &key) { return each.text != key && !holds_reference(each.text) && !holds_reference(key); }
 };
 
 }

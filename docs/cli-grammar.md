@@ -159,9 +159,7 @@ These replays are refused:
 - an argv artifact of keyed instances named by ordinal, for the same reason:
   `--cluster-server-0-host=h`. Their environment artifact replays;
 - an environment artifact holding a collection merged by `merge_mode::unite`, whose
-  identifiers the base already introduced;
-- either artifact of an instance that an XML document names by an unresolved
-  reference, because of the key it restates.
+  identifiers the base already introduced.
 
 An XML document emitted from the configuration needs no base: load it in place of
 the base, and select an instance by its resolved name. Keyed instances named by

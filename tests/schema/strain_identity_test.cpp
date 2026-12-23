@@ -183,7 +183,7 @@ TEST_CASE("a flat key field that holds a reference is compared once it resolves"
     CHECK(loaded({{{"a/host", "a"}}, {{"name", reference}}}) == "loaded cluster/server/host=a cluster/server/name=a");
     const values named_b{{"a/name", "a"}, {"a/host", "b"}};
     CHECK(loaded({named_b, {{"name", reference}}}).starts_with(read_only));
-    CHECK(loaded({{{"name", reference}}, named_b}) == "loaded cluster/server/host=b cluster/server/name=a");
+    CHECK(loaded({{{"name", reference}}, named_b}).starts_with(read_only));
 }
 
 // docs/cli-grammar.md, "Flat replay and repeated anchors".
