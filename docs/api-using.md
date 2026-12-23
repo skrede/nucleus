@@ -232,11 +232,12 @@ The rule holds when the routes are merged by key: a layer setting only
 rest of `node[1]`, whereas a layer setting `cluster/node[1]/port` replaces
 `node[1]` with its routes and keeps only the routes it supplies itself.
 
-A repeated leaf written without ordinals is replaced as a whole list, and an ordinal
-addresses one element of it: over `config/tags=a, config/tags=b`, a higher layer's
-`config/tags=z` leaves the one tag `z`, and `config/tags[0]=z` gives `z` and `b`. A layer
-that writes one list in both forms is refused with `errc::layering_violation`. See
-[the merge modes](keyed-composition.md).
+A repeated leaf is replaced as a whole list by a layer that writes it without ordinals, or
+with ordinals that run from `0` without a gap: over `config/tags=a, config/tags=b`, a higher
+layer's `config/tags=z` leaves the one tag `z`, and so does `config/tags[0]=z`. Any other set
+of ordinals addresses single elements: `config/tags[1]=z` gives `a` and `z`. A layer that
+writes one list in both forms is refused with `errc::layering_violation`. See
+[the merge modes](keyed-composition.md#the-three-modes).
 
 The rule holds inside a selected instance too. With `a` selected, a higher layer that
 gives `cluster/server/route[0]/method=patch` over
@@ -448,8 +449,9 @@ as in `cluster/server/${rel:port}/host`, when there is such a field to compare i
 Anonymous instances (no primary-key value) are templates: they compose in
 document order and are inherited by all named instances. A plain field of the named
 instance wins over the inherited one. Of a repeated container, inheritance fills in
-whole instances, never fields within one, and of a repeated leaf the whole list, or the
-other elements when the instance gives its own with ordinals:
+whole instances, never fields within one, and of a repeated leaf the whole list. If
+the instance gives [single elements](keyed-composition.md#the-three-modes) of the list by
+their ordinals, it inherits the others:
 
 ```xml
 <server><route><port>80</port></route><route><port>443</port></route></server>
@@ -471,10 +473,10 @@ layer refuses the load with `errc::layering_violation` where the selected instan
 load both. One layer may therefore pass with one selection and fail with another:
 `cluster/server/b/route[0]/port=1` with `cluster/server/route[0]/port=2` is refused when `b`
 is selected, and `a` loads the port `2`. The refusal also falls away when a higher layer
-replaces that route or the scope policy keeps one of the two values out. A field outside
-any repeated instance keeps the value that names the instance: `cluster/server/a/port=1`
-with `cluster/server/port=2` loads `1`. Which sources count as documents is described under
-[Optional affordances](api-extending.md#affordances).
+replaces that route or list, or the scope policy keeps one of the two values out. A field
+outside any repeated instance keeps the value that names the instance:
+`cluster/server/a/port=1` with `cluster/server/port=2` loads `1`. Which sources
+count as documents is described under [Optional affordances](api-extending.md#affordances).
 
 Resolution always strips the transient key segment: the resolved keyspace
 contains `cluster/server/port`, never `cluster/server/primary/port`. The
@@ -506,9 +508,11 @@ them:
 - The own value of an instance wins within a layer and over lower layers, and a template in a
   higher layer wins over it. Nothing is selected, so no scope policy keeps either out.
 - Of a repeated container an instance inherits whole instances, never fields within one, and of
-  a repeated leaf the whole list, or the other elements when it gives its own with ordinals.
-  Its nodes keep their ordinals. A collection merged by key is
-  [merged by its keys](keyed-composition.md#interactions).
+  a repeated leaf the whole list. If it gives single elements of the list by their ordinals,
+  it inherits the others, and a list that it gives whole replaces the inherited one:
+  `cluster/server[0]/tag[0]=c` beside `cluster/server/tag=a, cluster/server/tag=b` loads `c`
+  alone, and `cluster/server[0]/tag[1]=c` loads `a` and `c`. Its nodes keep their ordinals.
+  A collection merged by key is [merged by its keys](keyed-composition.md#interactions).
 - A command-line override of a slot, `--cluster-server-node-0-port=5`, applies in every
   instance that holds `node[0]` once it has inherited. It is refused when none does.
 

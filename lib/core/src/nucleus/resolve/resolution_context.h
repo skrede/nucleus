@@ -113,6 +113,7 @@ public:
             for(const keyspace_entry &entry : batch.entries)
                 if(auto folded = m_entry.fold_one(entry, *lh); !folded)
                     return m_entry.verdict(std::move(folded));
+            m_entry.close_layer(*lh);
             m_layers.end_layer(batch, *lh);
         }
         return m_entry.verdict({});

@@ -80,6 +80,11 @@ ordinal. From any other source, a source of your own that wraps `argv_source`
 included, `cluster/node/0/port` names the instance as `cluster/node[0]/port` does:
 it replaces `node[0]` whole, or adds it when no lower layer holds it.
 
+A flag that spells every ordinal in brackets is an entry like that of any other source, so
+ordinals from `0` without a gap give a [whole list](keyed-composition.md#the-three-modes):
+over the tags `a` and `b`, `--cluster-node[0]-tag[0]=z` leaves `z` alone, and
+`--cluster-node[0]-tag[1]=z` gives `a` and `z`.
+
 An override ranks like its argv layer. When a higher layer supplies the instance, or
 one around it, the override is dropped, even if the slot it names no longer exists.
 Every other ordinal out of range is refused.
@@ -150,12 +155,12 @@ recomputed rather than encoded in the artifact.
 
 An overlay cannot say that something in the base is gone. Where the loaded
 configuration holds less than the base, or holds it at other ordinals, the replay
-succeeds with more than was emitted:
+succeeds with more than was emitted. A leaf list is exempt in an environment artifact: its
+ordinals run from `0`, so it replaces the [whole list](keyed-composition.md#the-three-modes) of
+the base. These two remain:
 
 | Artifact | Base and result | Replay over the base |
 |----------|-----------------|----------------------|
-| environment | a higher layer shortened a list: tags `a`, `b`, `c` under `cluster/tag=z` load `z` | `z`, `b`, `c` |
-| environment | a list with a gap closed up: `cluster/tag[2]=z` alone loads `z` at `tag[0]` | `z`, `z` |
 | environment | a container of the selected instance [closed up](keyed-composition.md#primary-keyed-containers-without-a-merge-mode): `cluster/server/a/node[2]/label=L` loads `node[0]` | `node[0]` and `node[1]`, both `L` |
 | argv | a higher layer replaced an instance whole: `node[0]/{label=L, port=1}` under `node[0]/label=N` loads the label alone | `node[0]` with the label `N` and the port `1`, since a flag overrides one field |
 
@@ -183,8 +188,7 @@ An XML document emitted from the configuration needs no base: load it in place o
 the base, and select an instance by its resolved name. If no source wrote the key
 field, the document holds no name: load it without a selection, since one is refused
 with `errc::invalid_selection`. Keyed instances named by
-ordinal have no XML form. For a shortened list, a layer between the base and the
-artifact that gives the list without ordinals, `cluster/tag=z`, is enough.
+ordinal have no XML form.
 
 ## Multi-space CLI addressing
 

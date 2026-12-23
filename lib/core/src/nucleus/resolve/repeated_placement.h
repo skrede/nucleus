@@ -2,8 +2,10 @@
 #define HPP_GUARD_NUCLEUS_RESOLVE_REPEATED_PLACEMENT_H
 
 #include "nucleus/resolve/layer_fold.h"
+#include "nucleus/resolve/cli_ordinal.h"
 #include "nucleus/resolve/resolve_types.h"
 #include "nucleus/resolve/repeated_sweep.h"
+#include "nucleus/resolve/keyed_merge_state.h"
 
 #include "nucleus/error.h"
 #include "nucleus/format.h"
@@ -64,6 +66,18 @@ public:
         return true;
     }
 
+    // Whether a layer gives a list whole is known once all of its ordinals are. What an element merged by key holds is parked, not stored.
+    void close_layer(const layered_handle &layer, const cli_ordinal &overrides, const keyed_merge_state &keyed)
+    {
+        for(const std::string &list : m_layers.lists().given_whole())
+        {
+            const key_path    unit     = key_path::parse(list).value();
+            const std::string declared = m_schema.canonical_text(unit);
+            if(keyed.collection_of(declared) == nullptr && !overrides.may_override(declared, layer))
+                sweep_once(declared, unit, true, layer);
+        }
+    }
+
 private:
     layer_fold            &m_layers;
     repeated_sweep        &m_sweep;
@@ -82,7 +96,7 @@ private:
         // An instance that holds only empty container elements replaces no earlier one, and an ordinal on a repeated leaf addresses one
         // element of the list. Such an entry records only the version it overwrites.
         if(!site.empty_container && !(site.scope_is_leaf && key_path::is_indexed_segment(site.path.leaf())))
-            sweep_once(site);
+            sweep_once(site.scope, site.sweep_unit, site.scope_is_leaf, site.layer);
         else
             m_sweep.record_overwritten(target.value());
         m_layers.state().written.insert(target.value().str());
@@ -114,17 +128,15 @@ private:
     }
 
     // A layer never sweeps away what it wrote itself.
-    void sweep_once(const entry_site &site)
+    void sweep_once(const std::string &scope, const key_path &unit, bool scope_is_leaf, const layered_handle &layer)
     {
         auto             &state = m_layers.state();
-        const std::string key   = site.sweep_unit.str();
+        const std::string key   = unit.str();
         if(!state.swept.insert(key).second)
             return;
-        if(!state.buckets.contains(site.scope))
-            state.buckets[site.scope] =
-                    m_sweep.bucket_by_instance(site.scope, site.scope_is_leaf);
-        m_sweep.sweep_instance(unwritten(state.buckets[site.scope][key]),
-                               site.sweep_unit, site.layer);
+        if(!state.buckets.contains(scope))
+            state.buckets[scope] = m_sweep.bucket_by_instance(scope, scope_is_leaf);
+        m_sweep.sweep_instance(unwritten(state.buckets[scope][key]), unit, layer);
     }
 
     std::vector<key_path> unwritten(const std::vector<key_path> &bucket) const

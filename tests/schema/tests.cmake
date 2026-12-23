@@ -43,6 +43,7 @@ nucleus_add_test(ordinal_instance_inheritance_test LINK nucleus::runtime nucleus
 nucleus_add_test(ordinal_instance_keyed_test LINK nucleus::runtime)
 nucleus_add_test(leaf_list_forms_test LINK nucleus::runtime nucleus::argv)
 nucleus_add_test(leaf_list_compaction_test LINK nucleus::runtime nucleus::argv)
+nucleus_add_test(leaf_list_replacement_test LINK nucleus::runtime nucleus::env nucleus::argv)
 nucleus_add_test(leaf_list_cost_test
     SOURCES leaf_list_cost_test.cpp ../known_failing/strain/counted_allocation.cpp ../known_failing/replaced_allocation.cpp
     LINK nucleus::runtime nucleus::argv)

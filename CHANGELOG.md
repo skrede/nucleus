@@ -230,15 +230,16 @@ additions. Entries describe behavior, not internals.
   `cluster/server/a/route[0]/{port=80, method=get}` under a later source's
   `cluster/server/route[0]/method=patch` loads `route[0]` with the method `patch` alone, as it
   does in a container without a primary key. Under 0.4.2 it loaded `port=80` beside
-  `method=patch` &mdash; a silent value change. The same holds for a repeated leaf given
-  without ordinals, for the other order (a lower source without the key, a higher one with it),
-  and for a layer of an inheritance chain. Give every field of the instance in the higher
-  layer, or override one field on the command line with a plain ordinal,
+  `method=patch` &mdash; a silent value change. The same holds for the other order (a
+  lower source without the key, a higher one with it), there for a leaf list that the higher
+  source gives whole as well, and for a layer of an inheritance chain. Give every field of the
+  instance in the higher layer, or override one field on the command line with a plain ordinal,
   `--cluster-server-route-0-method=patch`, which keeps the others. The argv artifact of such a
   load brings the replaced `port=80` back when it is replayed over the base, as it does outside
   a selected instance; the environment artifact does not.
-- **A repeated instance of the named instance, or a leaf list it gives without ordinals, now
-  replaces the inherited one whole.** `<server><tag>x</tag><tag>y</tag></server>` beside
+- **A repeated instance of the named instance, or a leaf list it gives whole, now replaces the
+  inherited one whole.** A list is given whole without ordinals, or with ordinals from `0` without
+  a gap. `<server><tag>x</tag><tag>y</tag></server>` beside
   `<server name="a"><tag>z</tag></server>` loads the one tag `z` for `a`; under 0.4.2 it loaded
   `z` and `y` &mdash; a silent value change. What the named instance does not address is
   inherited as before: a `route[1]` that only the anonymous instance holds, or a plain field.
@@ -273,21 +274,14 @@ additions. Entries describe behavior, not internals.
   `errc::unresolved_token`. Read the list with `get_all`, or by its position. Repeated containers
   keep their gaps as before, outside a selected instance and where the instance only inherits
   them.
-- **An ordinal on a list element now replaces that element alone.** Over a lower
-  `cluster/node[0]/tag=a, cluster/node[0]/tag=b`, a layer's `cluster/node[0]/tag[0]=z` loads the
-  tags `z` and `b`. Under 0.4.2 it replaced the whole list and loaded `z` alone &mdash; a silent
-  value change. The same holds in a selected instance and for the list that an instance
-  inherits. A flag that names the instance by a plain ordinal counts differently, as the next
-  entry says. To replace the whole list, write it without ordinals: `cluster/node[0]/tag=z`. An
-  environment or argv artifact writes the ordinals, so it cannot say that a list ends. When a
-  higher layer shortened a list of the base, the artifact does not restore the result even over
-  the same base: `cluster/tag=a, cluster/tag=b, cluster/tag=c` with a higher `cluster/tag=z`
-  loads `z` alone, and the artifact's `cluster/tag[0]=z` over that base gives `z`, `b` and `c`.
-  Under 0.4.2 it gave `z` alone &mdash; a silent value change. Give the shortened list without
-  ordinals in a layer above the base, `cluster/tag=z`, and replay the artifact over both. A
-  base list with a gap does not replay either: `cluster/tag[2]=z` alone loads `z` at `tag[0]`,
-  and the environment artifact over that base gives `z` twice, where 0.4.2 gave it once &mdash;
-  a silent value change. Write the ordinals of the base list from `0` without a gap.
+- **Ordinals on a list that leave one out now replace single elements.** Over a lower
+  `cluster/node[0]/tag=a, cluster/node[0]/tag=b`, a layer's `cluster/node[0]/tag[1]=z` loads the
+  tags `a` and `z`. Under 0.4.2 it replaced the whole list and loaded `z` alone &mdash; a silent
+  value change. The same holds in a selected instance. Ordinals that run from `0` without a gap
+  replace the whole list as before: `cluster/node[0]/tag[0]=z` over the same tags loads `z`
+  alone. The ordinals of a layer are judged together, in any order. A flag that names the
+  instance by a plain ordinal counts differently, as the next entry says. To replace the whole
+  list, number it from `0` or write it without ordinals: `cluster/node[0]/tag=z`.
 - **A list ordinal behind a plain ordinal in a flag now counts the closed list.** Over
   `cluster/node[0]/{label=L, tag[2]=a, tag[5]=b}`, the flag `--cluster-node-0-tag[2]=p` loads the
   tags `a`, `b` and `p`; under 0.4.2 it loaded `p` and `b` &mdash; a silent value change. The flag
@@ -504,10 +498,10 @@ additions. Entries describe behavior, not internals.
   both servers load `host=h`, and `cluster/server/host` is no longer in the result. Under 0.4.2
   the content loaded as written and no server had a `host` &mdash; a silent value change. The
   provenance of an inherited value names the source that gave it. Of a repeated container an
-  instance inherits whole instances, of a repeated leaf the whole list or, beside elements that
-  the instance gives with ordinals, the other elements, and a collection merged by key merges
-  by its mode. Read the value from an instance, or, to keep it out of them, give it in the
-  instances that should hold it. Instances named by key inherit as before, and content beside
+  instance inherits whole instances, of a repeated leaf the whole list or, beside single
+  elements that the instance gives by their ordinals, the other elements, and a collection merged
+  by key merges by its mode. Read the value from an instance, or, to keep it out of them, give it
+  in the instances that should hold it. Instances named by key inherit as before, and content beside
   which nothing names an instance stays as written.
 - **A reference to that content now has to name an instance.** `${rel:server/host}` in
   `cluster/label` found `cluster/server/host` beside `cluster/server[0]/port` under 0.4.2, and

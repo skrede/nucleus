@@ -23,20 +23,25 @@ builder.register_element(
 
 | Mode | Identifier only in lower | only in higher | same identifier in both layers |
 |------|--------------------------|----------------|--------------------------------|
-| `replace_by_ordinal` (default) | repeated container: kept unless the higher layer addresses its ordinal; repeated leaf: kept unless the higher layer gives the list without ordinals | kept | repeated container: higher whole instance wins; repeated leaf: the higher element wins at an ordinal, the higher whole list without ordinals |
+| `replace_by_ordinal` (default) | repeated container: kept unless the higher layer addresses its ordinal; repeated leaf: kept unless the higher layer gives the whole list | kept | repeated container: higher whole instance wins; repeated leaf: the higher element wins at its ordinal, and a whole list replaces the lower one |
 | `unite` | kept | kept | **loud error** (duplicate across layers; strict-additive, no override) |
 | `replace_by_key` | kept | kept | higher layer's **whole element** replaces the lower's |
 
 - **`replace_by_ordinal`** is the default. A repeated container composes by ordinal position:
   each instance the higher layer supplies replaces, whole, the lower layer's instance at that
   ordinal, and an instance the higher layer does not address stays in place. A repeated leaf is a
-  list of values under one enclosing instance, and the form of the entry decides what it replaces.
-  Entries without an ordinal, `cluster/tag=z`, are the whole list: they replace the lower one
-  entirely, even with one value. A document always writes a list this way. An ordinal addresses one
-  element: over the tags `a` and `b`, `cluster/tag[0]=z` gives `z` and `b`, and `cluster/tag[2]=z`
-  over the tag `a` gives `a` and `z`. One layer uses one form for a list; a mix is refused with
-  `errc::layering_violation`. After the last layer the list closes up, so its ordinals run from `0`
-  without a gap, everywhere and under every mode. A repeated container keeps its gaps, except one
+  list of values under one enclosing instance, and a layer gives either the whole list or single
+  elements of it. Entries without an ordinal, `cluster/tag=z`, are the whole list: they replace the
+  lower one entirely, even with one value. A document always writes a list this way. Ordinals that
+  run from `0` without a gap are the whole list too: over the tags `a`, `b` and `c`,
+  `cluster/tag[0]=z` gives `z` alone, and `cluster/tag[0]=y` with `cluster/tag[1]=z` gives `y` and
+  `z`. Any other set of ordinals addresses single elements: over the same tags,
+  `cluster/tag[0]=x` with `cluster/tag[2]=z` gives `x`, `b` and `z`, and over the tag `a` alone
+  `cluster/tag[2]=z` gives `a` and `z`. A layer is judged by all of its ordinals together, in
+  whatever order it gives them, and never together with another layer. One layer uses one form for a
+  list; a mix of entries with and without ordinals is refused with `errc::layering_violation`.
+  After the last layer the list closes up, so its ordinals run from `0` without a gap, everywhere
+  and under every mode. A repeated container keeps its gaps, except one
   that [a selected instance writes into](#primary-keyed-containers-without-a-merge-mode).
 - **`unite`** unions the layers. It is strict-additive: re-introducing an existing identifier
   in a higher layer is a loud error (additions only, never an accidental override).

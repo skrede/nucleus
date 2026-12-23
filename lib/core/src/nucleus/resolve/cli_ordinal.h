@@ -49,7 +49,11 @@ public:
     {
     }
 
-    void reset() { m_parked.clear(); }
+    void reset()
+    {
+        m_parked.clear();
+        m_list_overrides.clear();
+    }
 
     bool any_parked() const { return !m_parked.empty(); }
 
@@ -67,12 +71,17 @@ public:
             return unexpected(rebracketed.error());
         if(!state.ordinal)
             return false;
+        if(key_path::is_indexed_segment(state.segments.back()))
+            m_list_overrides.emplace(layer.rank, m_schema.canonical_text(key_path{state.segments}));
         m_parked.push_back(
                 {*state.ordinal, std::move(state.prefix),
                  key_path{std::move(state.segments)}, value::owned(std::move(expanded)),
                  origin{layer.rank, layer.label, layer.owner, layer.inheritance_layer}});
         return true;
     }
+
+    // Which list an override addresses is known only after the fold, so it may be any with that declared path.
+    bool may_override(const std::string &declared, const layered_handle &layer) const { return m_list_overrides.contains({layer.rank, declared}); }
 
     // The path of the last write that was parked, every ordinal in brackets.
     const key_path &latest() const { return m_parked.back().path; }
@@ -104,6 +113,8 @@ public:
 private:
     const schema_registry     &m_schema;
     std::vector<ordinal_patch> m_parked;
+    // By the rank of the layer and the declared path.
+    std::set<std::pair<std::size_t, std::string>> m_list_overrides;
 
     expected<void, resolve_fold_error>
     rebracket_cli_ordinals(cli_rebracket_state &state, const key_path &path) const

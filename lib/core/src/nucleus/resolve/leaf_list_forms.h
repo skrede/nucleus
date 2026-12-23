@@ -8,11 +8,14 @@
 #include "nucleus/expected.h"
 
 #include "nucleus/keyspace/entry.h"
+#include "nucleus/keyspace/key_path.h"
 
 #include <map>
 #include <set>
 #include <string>
+#include <vector>
 #include <cstddef>
+#include <cstdint>
 #include <utility>
 #include <iterator>
 #include <algorithm>
@@ -26,8 +29,9 @@ class leaf_list_forms
 {
     struct written_form
     {
-        bool             indexed;
-        std::string_view first_path;
+        bool                    indexed;
+        std::string_view        first_path;
+        std::set<std::uint64_t> stored;
     };
 
 public:
@@ -45,7 +49,7 @@ public:
     bool declares(const std::string &declared) const { return m_leaves.contains(declared); }
 
     // `path` names every instance around the list by its ordinal or key. A path that is no repeated leaf has no form.
-    expected<void, resolve_fold_error> note(const std::string &path, const std::string &declared, const keyspace_entry &entry, const std::string &label)
+    expected<void, resolve_fold_error> note(const std::string &path, const std::string &declared, const keyspace_entry &entry, const std::string &label, bool stored = true)
     {
         if(!declares(declared))
             return {};
@@ -56,12 +60,24 @@ public:
             m_indexed_lists.insert(list);
             m_indexed_leaves.insert(declared);
         }
-        const auto [at, first] = m_forms.try_emplace(std::move(list), written_form{indexed, entry.path});
+        const auto [at, first] = m_forms.try_emplace(std::move(list), written_form{indexed, entry.path, {}});
+        if(indexed && stored)
+            at->second.stored.insert(key_path::ordinal_of(std::string_view(path).substr(path.rfind(key_path::separator) + 1)));
         if(first || at->second.indexed == indexed)
             return {};
         return unexpected(error{errc::layering_violation, nucleus::format("source '{}': entries '{}' and '{}' address repeated field '{}' in two forms; "
                                                                           "one layer uses one form for a list: explicit ordinals or plain entries",
                                                                           label, at->second.first_path, entry.path, at->first)});
+    }
+
+    // The lists that the open layer stored with ordinals from zero and without a gap.
+    std::vector<std::string> given_whole() const
+    {
+        std::vector<std::string> lists;
+        for(const auto &[list, form] : m_forms)
+            if(!form.stored.empty() && form.stored.size() == *form.stored.rbegin() + 1)
+                lists.push_back(list);
+        return lists;
     }
 
     // Each list that some layer wrote with ordinals, by its path without them.

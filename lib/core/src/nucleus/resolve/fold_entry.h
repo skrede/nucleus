@@ -90,6 +90,8 @@ public:
         return deferred.value() ? note_override(entry, layer) : store(parsed.value(), entry, expanded.value(), layer);
     }
 
+    void close_layer(const layered_handle &layer) { m_placement.close_layer(layer, m_cli, m_keyed); }
+
     expected<void, resolve_fold_error> verdict(expected<void, resolve_fold_error> folded) const { return m_admission.verdict(std::move(folded)); }
 
     expected<void, resolve_fold_error> settle_keys(expected<void, resolve_fold_error> resolved, const std::string &chosen)
@@ -139,7 +141,7 @@ private:
     expected<void, resolve_fold_error> note_override(const keyspace_entry &entry, const layered_handle &layer)
     {
         const key_path &path = m_cli.latest();
-        return m_layers.lists().note(path.str(), m_schema.canonical_text(path), entry, layer.label);
+        return m_layers.lists().note(path.str(), m_schema.canonical_text(path), entry, layer.label, false);
     }
 
     // What is not parked as an override names its instances, so a plain ordinal stands for the bracketed one from here on.

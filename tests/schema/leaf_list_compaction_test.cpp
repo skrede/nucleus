@@ -45,13 +45,13 @@ const values own_two{{"server/a/tag", "p"}, {"server/a/tag", "q"}};
 
 }
 
-// docs/keyed-composition.md, "Merge modes": an ordinal addresses one element, a plain entry the whole list, and the result has no gap.
-TEST_CASE("an ordinal replaces or adds one element of the lower list", "[schema][leaf_list]")
+// docs/keyed-composition.md, "Merge modes": ordinals from 0 without a gap and plain entries give the whole list, other ordinals single elements, and the result has no gap.
+TEST_CASE("ordinals from zero without a gap replace the lower list, and others replace or add single elements", "[schema][leaf_list]")
 {
     CHECK(stacked(values{{"tag", "a"}}, values{{"tag[2]", "z"}}) == "loaded tag[0]=a tag[1]=z");
-    CHECK(stacked(lower_two, values{{"tag[0]", "z"}}) == "loaded tag[0]=z tag[1]=b");
+    CHECK(stacked(lower_two, values{{"tag[0]", "z"}}) == "loaded tag[0]=z");
     CHECK(stacked(lower_two, values{{"tag[1]", "y"}, {"tag[0]", "x"}}) == "loaded tag[0]=x tag[1]=y");
-    CHECK(stacked(values{{"tag[0]", "a"}, {"tag[1]", "b"}}, values{{"tag[0]", "z"}}) == "loaded tag[0]=z tag[1]=b");
+    CHECK(stacked(values{{"tag[0]", "a"}, {"tag[1]", "b"}}, values{{"tag[0]", "z"}}) == "loaded tag[0]=z");
     CHECK(loaded(list_space(), {}, runtime_layer(lower_two), argv_layer({"--cluster-tag[2]=z"})) == "loaded tag[0]=a tag[1]=b tag[2]=z");
 }
 
@@ -84,8 +84,8 @@ TEST_CASE("a list of the selected instance closes up in every part that the scop
 {
     for(const strain_scope_policy scope : policies)
     {
-        const std::string own = scope == until_next ? "loaded tag[0]=z tag[1]=q" : "loaded tag[0]=p tag[1]=q";
-        CHECK(scoped(scope, own_two, values{{"server/tag[0]", "z"}}) == "loaded tag[0]=z tag[1]=q");
+        const std::string own = scope == until_next ? "loaded tag[0]=z" : "loaded tag[0]=p tag[1]=q";
+        CHECK(scoped(scope, own_two, values{{"server/tag[0]", "z"}}) == "loaded tag[0]=z");
         CHECK(scoped(scope, own_two, values{{"server/a/tag[0]", "z"}}) == own);
         CHECK(scoped(scope, own_two, values{{"server/tag[7]", "z"}}) == "loaded tag[0]=p tag[1]=q tag[2]=z");
         CHECK(scoped(scope, values{{"server/a/node[2]/tag[4]", "x"}, {"node[2]/tag[4]", "y"}}) == "loaded node[2]/tag[0]=y node[0]/tag[0]=x");

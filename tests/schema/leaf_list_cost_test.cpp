@@ -69,6 +69,25 @@ load_shape overridden_lists(std::size_t count)
     return shape;
 }
 
+// n lists that a flag with every ordinal in brackets gives whole.
+load_shape replaced_lists(std::size_t count)
+{
+    load_shape shape = one_list_each(count, "node", "tag[7]");
+    for(std::size_t i = 0; i != count; ++i)
+        shape.flags.push_back("--cluster-node[" + std::to_string(i) + "]-tag[0]=w");
+    return shape;
+}
+
+// The flags behind a plain ordinal keep every list of the layer from being whole.
+load_shape undecided_lists(std::size_t count)
+{
+    load_shape shape = replaced_lists(count);
+    for(std::size_t i = 0; i != count; ++i)
+        shape.flags.push_back("--cluster-node-" + std::to_string(i) + "-tag[3]=x");
+    shape.loaded = 3 * count;
+    return shape;
+}
+
 std::uint64_t allocations_to_load(load_shape shape)
 {
     const config_space  space = list_space();
@@ -103,6 +122,12 @@ TEST_CASE("closing up n lists costs linear work", "[schema][leaf_list][cost]")
     check_linear(one_long_list);
     check_linear(inherited_lists);
     check_linear(overridden_lists);
+}
+
+TEST_CASE("replacing n lists by ordinals that run from zero costs linear work", "[schema][leaf_list][cost]")
+{
+    check_linear(replaced_lists);
+    check_linear(undecided_lists);
 }
 
 TEST_CASE("loading n lists of plain entries costs linear work", "[schema][leaf_list][cost]")
