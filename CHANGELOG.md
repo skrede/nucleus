@@ -251,7 +251,8 @@ additions. Entries describe behavior, not internals.
   and the second mixed the two lists. This turns a previously clean load into a failure. It is
   refused where the selected instance would load both, so a layer may pass with one selection
   and fail with another: with `b` selected, `cluster/server/a/route[0]/port=1` beside
-  `cluster/server/route[0]/port=2` loads the port `2`. Use one form for the value. Different fields of the instance may still use different forms, and a
+  `cluster/server/route[0]/port=2` loads the port `2`. Use one form for the value. Different
+  fields of the instance may still use different forms, and a
   field outside any repeated instance still loads the value that names the instance.
 - **A layer that gives one leaf list both with ordinals and without is now refused.**
   `cluster/node[0]/tag[0]=a` with `cluster/node[0]/tag=b` in one layer fails the load with
