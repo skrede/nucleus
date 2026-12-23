@@ -2,13 +2,20 @@
 
 #include "known_failing/strain/counted_allocation.h"
 
+#include "nucleus/strain_scope.h"
 #include "nucleus/config_space.h"
 
 #include "nucleus/schema/anchor.h"
 #include "nucleus/schema/schema.h"
 
+#include "nucleus/runtime/runtime_source.h"
+
+#include "nucleus/config_source/source_stack.h"
+#include "nucleus/config_source/source_handle.h"
+
 #include <catch2/catch_test_macros.hpp>
 
+#include <map>
 #include <string>
 #include <vector>
 #include <cstddef>
@@ -88,6 +95,46 @@ std::uint64_t allocations_of_literals(std::int32_t stated)
     return spent;
 }
 
+// The middle document names a server by a reference, and file_level keeps it out of `s0`.
+std::map<std::string, std::vector<std::pair<std::string, std::string>>> kept_out_key(std::int32_t servers)
+{
+    std::map<std::string, std::vector<std::pair<std::string, std::string>>> chain{{"1", {{"cluster/server/s0/user", "u0"}}}, {"2", {{"cluster/server/name", "${rel:host}"}}}, {"3", {}}};
+    for(std::int32_t server = 1; server < servers; ++server)
+    {
+        const std::string name = std::to_string(server);
+        chain["3"].emplace_back("cluster/server/s" + name + "/host", name);
+        chain["3"].emplace_back("cluster/server/s" + name + "/user", "u" + name);
+    }
+    return chain;
+}
+
+std::uint64_t allocations_of_kept_out_key(std::int32_t servers)
+{
+    const auto   chain = kept_out_key(servers);
+    load_options options;
+    options.selection      = "s0";
+    options.scope          = strain_scope_policy::file_level;
+    options.document_paths = {"1", "2", "3"};
+    options.make_document  = [&chain](const std::string &path)
+    { return source_handle(runtime_source(chain.at(path))); };
+    const config_space  space  = sealed_space({element("cluster", anchor::root()), element("server", anchor::keyspace("cluster")), primary_key_element("name", below_server),
+                                               element("host", below_server), unique_element("user", below_server)});
+    const std::uint64_t before = known_failing::allocation_calls();
+    const load_result   loaded = load_config(space, source_stack{}, options);
+    const std::uint64_t spent  = known_failing::allocation_calls() - before;
+    INFO(outcome(loaded).substr(0, 80));
+    REQUIRE(loaded);
+    return spent;
+}
+
+}
+
+TEST_CASE("naming the server of a kept-out key costs work in proportion to the servers", "[schema][unique]")
+{
+    const std::uint64_t single = allocations_of_kept_out_key(500);
+    const std::uint64_t twice  = allocations_of_kept_out_key(1000);
+    CAPTURE(single, twice);
+    CHECK(10 * twice <= 22 * single);
 }
 
 TEST_CASE("comparing the references of keyed instances costs work in proportion to the instances and the content", "[schema][unique]")

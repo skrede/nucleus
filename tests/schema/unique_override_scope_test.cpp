@@ -89,6 +89,26 @@ flags rendered(const load_result &result)
     return given;
 }
 
+// Each server is given as its key and the name that it loads.
+void check_replay(const std::string &first, const std::string &second, const values &servers)
+{
+    const std::string text     = "<cluster>" + server_document(first, "1") + server_document(second, "2") + "</cluster>";
+    const auto        document = [&text]
+    { return source_handle(xml_source::from(xml_source_options::of_string(text))); };
+    for(const merge_mode mode : {merge_mode::replace_by_ordinal, merge_mode::replace_by_key})
+        for(const auto &[server, name] : servers)
+        {
+            const config_space space = ordinal_space(mode);
+            const load_options options{.selection = server};
+            const std::string  port     = server == first ? "1" : "2";
+            const std::string  expected = "loaded name=" + name + " route[0]/id=x route[0]/port=" + port + " user=u-" + port;
+            CAPTURE(mode, server);
+            CHECK(loaded(space, options, document()) == expected);
+            const flags given = rendered(load_config(space, source_stack{document()}, options));
+            CHECK(loaded(space, options, document(), argv_layer(given)) == expected);
+        }
+}
+
 }
 
 TEST_CASE("a flag for one server leaves what the other derives from its own routes", "[schema][unique][argv]")
@@ -160,18 +180,6 @@ TEST_CASE("a flag for a slot that a server lacks hides none of its other flags",
 // docs/cli-grammar.md, "Flat replay and repeated anchors".
 TEST_CASE("the flags of a server whose unique field derives from its routes replay over a document", "[schema][unique][argv][xml]")
 {
-    const std::string text     = "<cluster>" + server_document("a", "1") + server_document("b", "2") + "</cluster>";
-    const auto        document = [&text]
-    { return source_handle(xml_source::from(xml_source_options::of_string(text))); };
-    for(const merge_mode mode : {merge_mode::replace_by_ordinal, merge_mode::replace_by_key})
-        for(const auto &[server, port] : values{{"a", "1"}, {"b", "2"}})
-        {
-            const config_space space = ordinal_space(mode);
-            const load_options options{.selection = server};
-            const std::string  expected = "loaded name=" + server + " route[0]/id=x route[0]/port=" + port + " user=u-" + port;
-            CAPTURE(mode, server);
-            CHECK(loaded(space, options, document()) == expected);
-            const flags given = rendered(load_config(space, source_stack{document()}, options));
-            CHECK(loaded(space, options, document(), argv_layer(given)) == expected);
-        }
+    check_replay("a", "b", {{"a", "a"}, {"b", "b"}});
+    check_replay("${rel:user}", "${server.user}", {{"${rel:user}", "u-1"}, {"${server.user}", "u-2"}});
 }

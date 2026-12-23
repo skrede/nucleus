@@ -3,7 +3,6 @@
 
 #include "nucleus/resolve/cli_ordinal.h"
 #include "nucleus/resolve/stated_keys.h"
-#include "nucleus/resolve/sweep_index.h"
 #include "nucleus/resolve/instance_name.h"
 #include "nucleus/resolve/resolve_types.h"
 #include "nucleus/resolve/strain_ledger.h"
@@ -20,6 +19,7 @@
 #include "nucleus/resolve/strain_scope_bounds.h"
 #include "nucleus/resolve/strain_unique_fields.h"
 #include "nucleus/resolve/template_inheritance.h"
+#include "nucleus/resolve/unselected_instances.h"
 
 #include "nucleus/expected.h"
 #include "nucleus/strain_scope.h"
@@ -67,6 +67,7 @@ public:
             , m_preview(building, prov, schema, marks, keyed, ledger, displaced, overrides, tree_tokenizer, budget, lists)
             , m_selection(schema)
             , m_layer_rules(prov, dispositions)
+            , m_unselected(ledger, keyed, displaced, m_layer_rules, m_composition, m_preview)
             , m_unique(building, schema, m_layer_rules, m_preview)
             , m_settled(building, prov, schema, keyed, lists, overrides)
             , m_name(building, schema, tree_tokenizer)
@@ -122,6 +123,7 @@ private:
     strain_preview            m_preview;
     strain_selection          m_selection;
     strain_layer_rules        m_layer_rules;
+    unselected_instances      m_unselected;
     strain_unique_fields      m_unique;
     settled_content           m_settled;
     instance_name             m_name;
@@ -144,11 +146,16 @@ private:
     {
         const key_path         container     = el.container();
         const std::string      identity_path = el.declared_path().str();
-        const stated_keys      stated(m_building, m_provenance, m_displaced, el.declared_path());
+        stated_keys            stated(m_building, m_provenance, m_displaced, el.declared_path());
         const sliced_container sliced{container, identity_path, m_ledger, stated, policy};
-        if(auto checked = check_merged(sliced); !checked)
+        const auto             selected = m_selection.select(container, m_ledger, selection);
+        if(selected && !selected.value().chosen.empty())
+        {
+            stated.select(selected.value().chosen, m_layer_rules.scope_of(sliced, selected.value().chosen, selected.value().defining_layer));
+            m_unselected.judge_kept_out(sliced, stated, selected.value().chosen);
+        }
+        if(auto checked = m_unselected.check_merged(sliced); !checked)
             return checked;
-        const auto selected = m_selection.select(container, m_ledger, selection);
         if(!selected)
             return unexpected(selected.error());
         if(selected.value().chosen.empty())
@@ -172,22 +179,6 @@ private:
             return settled;
         m_name.select(key_path::parse(sliced.identity_path).value(), chosen, m_settled.wrote_key(), sliced.stated.open_keys(chosen, scope));
         m_keyed_satisfied.push_back(container.str());
-        return {};
-    }
-
-    // An instance that is not selected is never composed, yet a collection of it that could not load is refused.
-    expected<void, resolve_fold_error> check_merged(const sliced_container &sliced) const
-    {
-        if(!m_keyed.any_in_an_instance())
-            return {};
-        sweep_index swept(m_displaced);
-        swept.open();
-        for(const auto &[key, introduced] : m_ledger.strains())
-        {
-            const strain_scope_bounds scope = m_layer_rules.scope_of(sliced, key, introduced.first_rank);
-            if(auto checked = m_composition.check_merged({own_prefix_of(sliced.container, key), key, &scope}, swept); !checked)
-                return checked;
-        }
         return {};
     }
 };

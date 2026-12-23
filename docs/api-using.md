@@ -381,9 +381,12 @@ A value that holds a tree reference is compared as it resolves. In a keyed insta
 reference reads what that instance would load if it were selected: two servers that both
 hold `${rel:host}` load when their hosts differ, and one that holds it beside the value it
 resolves to is refused. Only the selected instance has to resolve: a value of another one
-that does not is left out of the comparison. A tree tokenizer that you install is not called
-for the others either. Its token stays text, so two values that were written alike and
-differ in nothing else count as equal, and any other pair does not.
+that does not is left out of the comparison, and a document that the scope policy keeps out
+of the selected instance counts for no other one in which its key field does not resolve. A
+tree tokenizer that you install is not called for the others either. Its token stays text, so
+two values that were written alike and differ in nothing else count as equal, and any other
+pair does not. A document that the policy keeps out and whose key field holds such a token
+counts for no other instance, so a duplicate that it brings about there can load.
 
 The value compared is the one that loads. Where a later source's content that names no
 instance replaces an instance's own value, the replacing value is compared in its place,
@@ -396,8 +399,14 @@ default policy, `cluster/server/a/user=1` and `cluster/server/b/user=1` followed
 source's `cluster/server/b/user=2` refuse the load: the later value is written above the
 layer that introduced `b`, so both servers load `1`. An instance that states no value of its
 own, or whose own values the scope all keeps out, is not compared, even where it inherits
-one. When a layer gives the key field without naming an instance, `cluster/server/name=a`,
-what else it gives without one counts for `a` alone.
+one.
+
+When a layer gives the key field without naming an instance, `cluster/server/name=a`, what
+else it gives without one counts for `a` alone. So does what it gives beside a reference that
+resolves to `a`, `cluster/server/name=${abs:cluster/label}` with `cluster/label=a`. The same
+holds for a document that the scope policy keeps out of the selected instance. Its key field is
+read in each other instance: beside `cluster/server/name=${rel:port}` a value counts for `b`
+where the port of `b` is `b`.
 
 The primary key carries a value, so nothing can be declared beneath it, and an element
 that already has a child cannot become the primary key. Either registration returns

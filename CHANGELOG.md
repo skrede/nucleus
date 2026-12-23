@@ -340,10 +340,20 @@ additions. Entries describe behavior, not internals.
   `--cluster-server-name=a` over `cluster/server/a/name=a` loads, and the key keeps the origin
   of the instance. Under 0.4.2 it was refused with `errc::layering_violation`, so the flags
   that `argv::render_document` writes for a named instance did not replay over their base. This
-  turns a failure into a clean load. A layer that restates the key gives the other instances
-  nothing, so its values are not compared as theirs in a `unique` field. Where an XML document
-  names the instance by a reference, `name="${rel:host}"`, the restated key is compared with the
-  resolved name, which 0.4.2 refused as well.
+  turns a failure into a clean load. Where an XML document names the instance by a reference,
+  `name="${rel:host}"`, the restated key is compared with the resolved name, which 0.4.2 refused
+  as well. A layer that restates the key gives the other instances nothing, so its values are not
+  compared as theirs in a `unique` field, and a key that is a reference counts as the name that it
+  resolves to. With `cluster/label=a` and `a` selected, `cluster/server/name=${abs:cluster/label}`
+  and `cluster/server/node[0]/port=5` leave `b` the port `9` that it wrote. A
+  `cluster/server/b/user=${rel:node[0]/port}` beside `cluster/server/a/user=9` therefore fails the
+  load with `errc::layering_violation`, which turns a previously clean load into a failure. The
+  same holds for a document that `strain_scope_policy::file_level` keeps out of `a`. Take three
+  documents of a chain: `cluster/server/host=x` and `cluster/server/a/user=x`, then the same key
+  field with `cluster/server/host=y`, then `cluster/server/b/user=${rel:host}`. The second gives
+  `b` no host, so both servers have the user `x` and the load fails, where 0.4.2 loaded it
+  &mdash; again a previously clean load that becomes a failure. If only the second document gives
+  a host, and it is `x`, `b` has none and `a` loads, as under 0.4.2.
 - **A flat key field that names another instance than the selected one is now refused.** With
   `a` selected, `cluster/server/name=b` in a higher, the same or a lower layer fails the load
   with `errc::layering_violation`, whether or not the instance writes the field itself. Under
