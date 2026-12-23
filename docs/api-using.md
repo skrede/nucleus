@@ -880,7 +880,7 @@ indexed scalars in the internal map: `"config/tags[0]"="a"`,
 `"cluster/node[0]/port"="80"`, `"cluster/node[1]/port"="90"`.
 The ordinals of a repeated leaf that `load_config()` resolved run from `0` without a gap,
 whatever ordinals the layers wrote. Those of a repeated container may leave one, except
-inside a selected instance.
+[where a selected instance writes into it](keyed-composition.md#primary-keyed-containers-without-a-merge-mode).
 Every concrete instance of one canonical leaf agrees on which path segments
 are indexed. A plain leaf and indexed instances of that same leaf cannot
 coexist: `tags` conflicts with `tags[0]`, and a plain `route` leaf in one node
@@ -1202,8 +1202,9 @@ the complete validated subtree; flat argv and environment output preserve
 concrete repeated paths as replayable overlays over the same structural base,
 spelled and anchored only as
 [CLI Grammar and Multi-Space Addressing](cli-grammar.md#ordinal-segment-rule--repeated-containers)
-defines. The exception is a list that a higher layer made shorter than the base's:
-the overlay [brings its further elements back](cli-grammar.md#flat-replay-and-repeated-anchors).
+defines. An overlay cannot remove what the base holds, and some artifacts are
+refused over it: [Flat replay and repeated anchors](cli-grammar.md#flat-replay-and-repeated-anchors)
+lists where a replay differs from the emitted configuration.
 
 The `emit_*` conveniences deliver the finished artifact to the destination's
 stream buffer, and succeed only when that stream buffer accepted every byte of

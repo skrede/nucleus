@@ -234,9 +234,11 @@ additions. Entries describe behavior, not internals.
   without ordinals, for the other order (a lower source without the key, a higher one with it),
   and for a layer of an inheritance chain. Give every field of the instance in the higher
   layer, or override one field on the command line with a plain ordinal,
-  `--cluster-server-route-0-method=patch`, which keeps the others.
-- **A repeated instance or a leaf list of the named instance now replaces the inherited one
-  whole.** `<server><tag>x</tag><tag>y</tag></server>` beside
+  `--cluster-server-route-0-method=patch`, which keeps the others. The argv artifact of such a
+  load brings the replaced `port=80` back when it is replayed over the base, as it does outside
+  a selected instance; the environment artifact does not.
+- **A repeated instance of the named instance, or a leaf list it gives without ordinals, now
+  replaces the inherited one whole.** `<server><tag>x</tag><tag>y</tag></server>` beside
   `<server name="a"><tag>z</tag></server>` loads the one tag `z` for `a`; under 0.4.2 it loaded
   `z` and `y` &mdash; a silent value change. What the named instance does not address is
   inherited as before: a `route[1]` that only the anonymous instance holds, or a plain field.
@@ -260,13 +262,14 @@ additions. Entries describe behavior, not internals.
   refused the mix with `errc::schema_violation` &mdash; a changed error code.
 - **A resolved leaf list no longer has a gap.** Its elements close up in the order of their
   ordinals after the last layer, everywhere: at the root, in every instance and in an element
-  merged by key. A layer that replaces `cluster/node[0]` and gives only
-  `cluster/node[0]/tag[2]=z` loads `cluster/node[0]/tag[0]=z`, and over a lower
-  `cluster/node[0]/tag=a` the entry `cluster/node[0]/tag[2]=z` alone loads the tags `a` and
-  `z`, at `tag[0]` and `tag[1]`. Under 0.4.2 both loaded `z` at `tag[2]`, the second without
-  `a` &mdash; a silent value change. A reference reads the closed list, so `${rel:tag[2]}` in
-  that node now fails the load with `errc::unresolved_token`. Read the list with `get_all`, or
-  by its position. Repeated containers outside a selected instance keep their gaps.
+  merged by key. A layer that replaces `cluster/node[0]` and gives only `cluster/node[0]/tag[2]=z`
+  loads `cluster/node[0]/tag[0]=z`, and over a lower `cluster/node[0]/tag=a` the entry
+  `cluster/node[0]/tag[2]=z` alone loads the tags `a` and `z`, at `tag[0]` and `tag[1]`. Under
+  0.4.2 both loaded `z` at `tag[2]`, the second without `a` &mdash; a silent value change. A
+  reference reads the closed list, so `${rel:tag[2]}` in that node now fails the load with
+  `errc::unresolved_token`. Read the list with `get_all`, or by its position. Repeated containers
+  keep their gaps as before, outside a selected instance and where the instance only inherits
+  them.
 - **An ordinal on a list element now replaces that element alone.** Over a lower
   `cluster/node[0]/tag=a, cluster/node[0]/tag=b`, a layer's `cluster/node[0]/tag[0]=z` loads the
   tags `z` and `b`. Under 0.4.2 it replaced the whole list and loaded `z` alone &mdash; a silent
@@ -277,7 +280,10 @@ additions. Entries describe behavior, not internals.
   the same base: `cluster/tag=a, cluster/tag=b, cluster/tag=c` with a higher `cluster/tag=z`
   loads `z` alone, and the artifact's `cluster/tag[0]=z` over that base gives `z`, `b` and `c`.
   Under 0.4.2 it gave `z` alone &mdash; a silent value change. Give the shortened list without
-  ordinals in a layer above the base, `cluster/tag=z`, and replay the artifact over both.
+  ordinals in a layer above the base, `cluster/tag=z`, and replay the artifact over both. A
+  base list with a gap does not replay either: `cluster/tag[2]=z` alone loads `z` at `tag[0]`,
+  and the environment artifact over that base gives `z` twice, where 0.4.2 gave it once &mdash;
+  a silent value change. Write the ordinals of the base list from `0` without a gap.
 - **A plain ordinal overrides one field only when argv writes it.** From a runtime or
   environment source, or a source of your own, `cluster/node/0/port=9` now names the instance
   as `cluster/node[0]/port=9` does and replaces it whole: over `node[0]/{label=L, port=1}` it
@@ -322,8 +328,9 @@ additions. Entries describe behavior, not internals.
 - **A flat key field that names another instance than the selected one is now refused.** With
   `a` selected, `cluster/server/name=b` in a higher, the same or a lower layer fails the load
   with `errc::layering_violation`, whether or not the instance writes the field itself. A value
-  that holds a reference is compared once it resolves, and fails with `errc::schema_violation`;
-  beside an instance that writes the field, one in a lower layer is ignored as before. Under
+  that holds a reference is compared once it resolves, and fails with `errc::schema_violation`.
+  Beside an instance that writes the field it is not resolved: as before, one in a higher layer is
+  refused with `errc::layering_violation` and one in the same or a lower layer is ignored. Under
   0.4.2 `a` loaded with the name `b` when it did not write the field, and otherwise a `b` that
   did not rank higher was dropped without an error. This turns a previously clean load into a
   failure. Leave the entry out, or select the instance it names.
@@ -602,6 +609,8 @@ additions. Entries describe behavior, not internals.
   source's `cluster/server/route[0]/id=a, cluster/server/route[0]/port=90` loads route `a` with
   port `90` and no method under `merge_mode::replace_by_key`, whatever the scope policy, and a
   route with a new identifier is added under either keyed mode. Under 0.4.2 the later route was
+  matched by its position among the routes of its source: route `a` kept port `80` and its method,
+  a field that it lacked was taken from the later route whatever its identifier, and the rest was
   dropped without an error &mdash; a silent value change. Give every field of the element in the
   later source, override one field on the command line with a plain ordinal,
   `--cluster-server-route-0-port=90`, or remove an entry that must not apply.
@@ -621,9 +630,10 @@ additions. Entries describe behavior, not internals.
 - **`merge_mode::unite` now refuses an identifier of the selected instance that another source
   repeats without naming the instance.** `cluster/server/a/route[0]/id=x`, followed by a later
   source's `cluster/server/route[0]/id=x, cluster/server/route[0]/port=90`, fails the load with
-  `errc::layering_violation` naming the identifier and both sources. Under 0.4.2 the later route
-  was dropped without an error. This turns a previously clean load into a failure. Remove the
-  repeated element, or use `merge_mode::replace_by_key` where the later source has to replace it.
+  `errc::layering_violation` naming the identifier and both sources. Under 0.4.2 it loaded one
+  route `x` with port `90`, taking from the later route each field that the first one lacked. This
+  turns a previously clean load into a failure. Remove the repeated element, or use
+  `merge_mode::replace_by_key` where the later source has to replace it.
 - **A flat layer that gives one field of a keyed element both with and without the name of the
   instance is now refused.** `cluster/server/a/route[0]/id=x, cluster/server/a/route[0]/port=1`
   with `cluster/server/route[0]/id=x, cluster/server/route[0]/port=2` in one runtime, environment

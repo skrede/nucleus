@@ -36,8 +36,8 @@ builder.register_element(
   element: over the tags `a` and `b`, `cluster/tag[0]=z` gives `z` and `b`, and `cluster/tag[2]=z`
   over the tag `a` gives `a` and `z`. One layer uses one form for a list; a mix is refused with
   `errc::layering_violation`. After the last layer the list closes up, so its ordinals run from `0`
-  without a gap, everywhere and under every mode. A repeated container keeps its gaps, except inside
-  a selected instance.
+  without a gap, everywhere and under every mode. A repeated container keeps its gaps, except one
+  that [a selected instance writes into](#primary-keyed-containers-without-a-merge-mode).
 - **`unite`** unions the layers. It is strict-additive: re-introducing an existing identifier
   in a higher layer is a loud error (additions only, never an accidental override).
   So is an identifier that a named instance gives and also inherits, from content of the same
@@ -53,12 +53,16 @@ onto the declared resolved paths. Within a repeated container, a higher-rank ent
 admits replaces, whole, the innermost instance it addresses; sibling instances stay in place. A
 repeated leaf is replaced as a whole list or by its elements, as outside a selected instance.
 
-After the selected entries are re-laid, surviving instances are re-indexed to contiguous ordinals in
-their existing relative order. Layering does not reorder surviving instances, and an instance that
-resolves no value leaves no gap: a selected strain holding `<route/><route>…</route>` resolves the
-second element's content at `route[0]`. A repeated container outside any selected strain keeps the
-gap: `<node/><node>…</node>` resolves the second element's content at `node[1]`. Every moved value
-retains its recorded provenance at the new ordinal. See the
+After the selected entries are re-laid, the instances of a repeated container are re-indexed to
+contiguous ordinals in their existing relative order, but only a container that the selected instance
+writes into closes up. With `cluster/server/a/node[5]/port=1`, an inherited
+`cluster/server/node[3]/label=L` moves to `node[0]` and the instance's own node to `node[1]`; where
+`a` gives no node, the inherited one stays at `node[3]`. Layering does not reorder surviving
+instances, and an instance that resolves no value leaves no gap in a container that closes up: a
+selected strain holding `<route/><route>…</route>` resolves the second element's content at
+`route[0]`. A repeated container outside any selected strain keeps the gap: `<node/><node>…</node>`
+resolves the second element's content at `node[1]`. Every moved value retains its recorded
+provenance at the new ordinal. See the
 [constraint-group error channels](constraint-groups.md#error-channels) for the public codes used by
 duplicate-identifier and uniqueness failures.
 
@@ -91,7 +95,7 @@ Surviving instances are re-indexed to contiguous ordinals in a stable order
 Within an instance the shape is the one stored without a merge mode: a repeated leaf keeps
 every value, at `endpoints/output[0]/tag[0]` and `endpoints/output[0]/tag[1]`. Its ordinals close
 up, so `endpoints/output[0]/tag[2]` alone loads as `tag[0]`, and a nested repeated container keeps
-its gaps outside a selected instance.
+its gaps, in a selected instance too.
 A path must give the ordinal of each repeated element nested in the instance or enclosing the
 collection (`endpoints/output[0]/hop[0]/host`), or the load fails with `errc::malformed_source`.
 The merge runs after all layers are folded. In a load with a named instance it runs for the

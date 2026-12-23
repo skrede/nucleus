@@ -98,14 +98,8 @@ knowledge of the actual instance count at the time they are generated.
 
 Rendered argv and environment artifacts are overlays over the same structural
 base from which the configuration was loaded. They preserve concrete ordinals;
-they do not append collection members or create an out-of-base instance. An
-ordinal on a repeated leaf restates one element and cannot say that the list
-ends, so where a higher layer shortened a list of the base, replaying over the
-same base brings the further elements back: a base with the tags `a`, `b` and
-`c` and a higher `cluster/tag=z` load `z` alone, and the artifact's
-`cluster/tag[0]=z` over that base gives `z`, `b` and `c`. Give the shortened
-list without ordinals, `cluster/tag=z`, in a layer between the base and the
-artifact. With the default argv delimiter, the corresponding replay forms are:
+they do not append collection members. With the default argv delimiter, the
+corresponding replay forms are:
 
 ```text
 --cluster-node-0-port=8000  ⇄  cluster/node[0]/port = "8000"
@@ -122,14 +116,43 @@ concrete key paths such as `cluster/node[1]/port=8001`.
 
 The artifact of an instance selected by its primary key names no instance in its
 paths and restates the key: `--cluster-server-name=a --cluster-server-port=80`. It
-replays over the same base with the same selection. With another instance selected it
-is refused with `errc::layering_violation`, because the
+replays with the same selection, within the limits below. With another instance
+selected it is refused with `errc::layering_violation`, because the
 [key field](api-using.md#keying) has to name the selected one.
 
-Replay equality is semantic: except for the elements of such a shortened list, the
-exact concrete key set and stored strings are preserved, with numeric ordinal
-ordering. Schema converters rerun and load metadata such as provenance and
-degradations are recomputed rather than encoded in the artifact.
+Replay equality is semantic: the exact concrete key set and stored strings are
+preserved, with numeric ordinal ordering, except in the cases below. Schema
+converters rerun and load metadata such as provenance and degradations are
+recomputed rather than encoded in the artifact.
+
+An overlay cannot say that something in the base is gone. Where the loaded
+configuration holds less than the base, or holds it at other ordinals, the replay
+succeeds with more than was emitted:
+
+| Artifact | Base and result | Replay over the base |
+|----------|-----------------|----------------------|
+| environment | a higher layer shortened a list: tags `a`, `b`, `c` under `cluster/tag=z` load `z` | `z`, `b`, `c` |
+| environment | a list with a gap closed up: `cluster/tag[2]=z` alone loads `z` at `tag[0]` | `z`, `z` |
+| environment | a container of the selected instance [closed up](keyed-composition.md#primary-keyed-containers-without-a-merge-mode): `cluster/server/a/node[2]/label=L` loads `node[0]` | `node[0]` and `node[1]`, both `L` |
+| argv | a higher layer replaced an instance whole: `node[0]/{label=L, port=1}` under `node[0]/label=N` loads the label alone | `node[0]` with the label `N` and the port `1`, since a flag overrides one field |
+
+These replays are refused:
+
+- an argv artifact holding an instance that a layer above the base added, whose
+  ordinal is out of range in the base;
+- an argv artifact holding a repeated leaf: the recognizer does not know the flag
+  `--cluster-tag-0=x`;
+- an argv artifact of keyed instances named by ordinal, for the same reason:
+  `--cluster-server-0-host=h`. Their environment artifact replays;
+- an environment artifact holding a collection merged by `merge_mode::unite`, whose
+  identifiers the base already introduced;
+- either artifact of an instance that an XML document names by an unresolved
+  reference, because of the key it restates.
+
+An XML document emitted from the configuration needs no base: load it in place of
+the base, and select an instance by its resolved name. Keyed instances named by
+ordinal have no XML form. For a shortened list, a layer between the base and the
+artifact that gives the list without ordinals, `cluster/tag=z`, is enough.
 
 ## Multi-space CLI addressing
 
