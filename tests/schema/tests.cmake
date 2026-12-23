@@ -10,6 +10,7 @@ nucleus_add_test(unique_nesting_test LINK nucleus::runtime)
 nucleus_add_test(strain_unique_test LINK nucleus::runtime)
 nucleus_add_test(unique_reference_test LINK nucleus::runtime)
 nucleus_add_test(unique_scoped_value_test LINK nucleus::runtime)
+nucleus_add_test(unique_shared_collection_test LINK nucleus::runtime nucleus::argv)
 nucleus_add_test(unique_leaf_test LINK nucleus::runtime)
 nucleus_add_test(unique_reference_cost_test
     SOURCES unique_reference_cost_test.cpp ../known_failing/strain/counted_allocation.cpp ../known_failing/replaced_allocation.cpp
@@ -22,7 +23,7 @@ nucleus_add_test(keyed_merge_cost_test
     LINK nucleus::runtime)
 nucleus_add_test(keyed_preview_cost_test
     SOURCES keyed_preview_cost_test.cpp ../known_failing/strain/counted_allocation.cpp ../known_failing/replaced_allocation.cpp
-    LINK nucleus::runtime)
+    LINK nucleus::runtime nucleus::argv)
 nucleus_add_test(ordinal_instance_cost_test
     SOURCES ordinal_instance_cost_test.cpp ../known_failing/strain/counted_allocation.cpp ../known_failing/replaced_allocation.cpp
     LINK nucleus::runtime nucleus::argv)

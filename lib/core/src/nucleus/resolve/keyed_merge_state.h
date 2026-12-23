@@ -96,15 +96,6 @@ public:
         return at == in->second.end() ? nullptr : &at->second;
     }
 
-    // The container of `unnamed` whose element the path lies in, empty for any other path.
-    std::string unnamed_around(const std::string &path) const
-    {
-        for(std::size_t bracket = path.find('['); bracket != std::string::npos; bracket = path.find('[', bracket + 1))
-            if(m_unnamed.contains(path.substr(0, bracket)))
-                return path.substr(0, bracket);
-        return {};
-    }
-
     // The declared path of the merged collection that holds `declared`; null outside every such collection. A prefix sorts before
     // what it starts, so the first match is the shortest.
     const std::string *collection_of(const std::string &declared) const

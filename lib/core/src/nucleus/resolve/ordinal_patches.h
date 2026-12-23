@@ -34,6 +34,8 @@ struct ordinal_patch
     key_path    path;
     value       val;
     origin      prov;
+
+    std::string instance() const { return container + "[" + std::to_string(ordinal) + "]"; }
 };
 
 // Applies the overrides to what a load composed. The ordinals and the index of the replacements are those of the result. Beside

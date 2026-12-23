@@ -1,8 +1,8 @@
 #ifndef HPP_GUARD_NUCLEUS_RESOLVE_PREVIEW_CONTENT_H
 #define HPP_GUARD_NUCLEUS_RESOLVE_PREVIEW_CONTENT_H
 
-#include "nucleus/resolve/cli_ordinal.h"
 #include "nucleus/resolve/sweep_index.h"
+#include "nucleus/resolve/override_index.h"
 #include "nucleus/resolve/displaced_values.h"
 #include "nucleus/resolve/content_admission.h"
 #include "nucleus/resolve/keyed_merge_state.h"
@@ -50,12 +50,14 @@ class preview_content
     using positions = std::map<std::string, std::vector<std::size_t>>;
 
 public:
-    preview_content(const keyspace &building, const provenance &prov, const displaced_values &displaced, const keyed_merge_state &keyed)
+    preview_content(const keyspace &building, const provenance &prov, const displaced_values &displaced, const keyed_merge_state &keyed,
+                    const override_index &overrides)
             : m_building(building)
             , m_provenance(prov)
             , m_displaced(displaced)
             , m_sweeps(displaced)
             , m_keyed(keyed)
+            , m_overrides(overrides)
     {
     }
 
@@ -70,6 +72,8 @@ public:
         m_sweeps.open();
     }
 
+    bool displaced(const std::string &path) const { return m_displaced_at.contains(path); }
+
     void lay(preview_selection &chosen, const std::string &path) const
     {
         if(!chosen.paths.insert(path).second)
@@ -77,14 +81,6 @@ public:
         if(const auto at = m_displaced_at.find(path); at != m_displaced_at.end())
             chosen.displaced.insert(at->second.begin(), at->second.end());
         m_sweeps.around(path, chosen.swept);
-    }
-
-    // The whole list decides which element of it stands at an ordinal once it closes up.
-    void lay_read(preview_selection &chosen, const std::string &path, const std::set<std::string> &closing_up) const
-    {
-        lay(chosen, path);
-        if(const std::string list = path.substr(0, path.rfind('[')); path.ends_with(']') && closing_up.contains(list))
-            lay_below(chosen, list + "[");
     }
 
     std::vector<std::string> lay_below(preview_selection &chosen, const std::string &prefix) const
@@ -102,7 +98,7 @@ public:
 
     // Composing an instance weighs its own content against what names no instance, and closes up a collection that it writes into as
     // a whole. A keyed path stays out: the selected load has none left when references resolve.
-    preview_selection neighborhood(const schema_registry &schema, const cli_ordinal &overrides, const key_path &container, const std::string &key) const
+    preview_selection neighborhood(const schema_registry &schema, const key_path &container, const std::string &key) const
     {
         preview_selection chosen;
         const std::string own_prefix = own_prefix_of(container, key);
@@ -113,13 +109,15 @@ public:
             lay(chosen, own);
             lay_unified(chosen, container, schema.canonical(own).unified + "[");
         }
-        for(const std::string &instance : overrides.instances())
-            if(schema.canonical(instance).key.empty())
-            {
-                m_sweeps.around(instance, chosen.swept);
-                const std::string merged = m_keyed.unnamed_around(instance);
-                lay_below(chosen, merged.empty() ? instance : merged + "[");
-            }
+        choose_merged(chosen);
+        return chosen;
+    }
+
+    // Everything below the prefix, for a part that composes only as a whole.
+    preview_selection whole(const std::string &prefix) const
+    {
+        preview_selection chosen;
+        lay_below(chosen, prefix);
         choose_merged(chosen);
         return chosen;
     }
@@ -160,6 +158,7 @@ private:
     positions                m_displaced_at;
     sweep_index              m_sweeps;
     const keyed_merge_state &m_keyed;
+    const override_index    &m_overrides;
 
     void lay_unified(preview_selection &chosen, const key_path &container, const std::string &unified) const
     {
@@ -180,6 +179,9 @@ private:
         }
         for(const std::string &container : chosen.merged)
             lay(chosen, container);
+        for(const std::string &prefix : chosen.ranges)
+            for(const std::string &instance : m_overrides.addressed_below(prefix))
+                m_sweeps.around(instance, chosen.swept);
     }
 };
 

@@ -61,6 +61,7 @@ public:
             if(compared_in(el, sliced.container))
                 if(auto compared = check_field(sliced, el.declared_path(), opened); !compared)
                     return compared;
+        m_preview.close();
         return {};
     }
 

@@ -99,9 +99,13 @@ knowledge of the actual instance count at the time they are generated.
 Rendered argv and environment artifacts are overlays over the same structural
 base from which the configuration was loaded. They preserve concrete ordinals;
 they do not append collection members or create an out-of-base instance. An
-ordinal on a repeated leaf restates one element, so over a base whose list is
-longer the further elements stay. With the default argv delimiter, the
-corresponding replay forms are:
+ordinal on a repeated leaf restates one element and cannot say that the list
+ends, so where a higher layer shortened a list of the base, replaying over the
+same base brings the further elements back: a base with the tags `a`, `b` and
+`c` and a higher `cluster/tag=z` load `z` alone, and the artifact's
+`cluster/tag[0]=z` over that base gives `z`, `b` and `c`. Give the shortened
+list without ordinals, `cluster/tag=z`, in a layer between the base and the
+artifact. With the default argv delimiter, the corresponding replay forms are:
 
 ```text
 --cluster-node-0-port=8000  ⇄  cluster/node[0]/port = "8000"
@@ -122,10 +126,10 @@ replays over the same base with the same selection. With another instance select
 is refused with `errc::layering_violation`, because the
 [key field](api-using.md#keying) has to name the selected one.
 
-Replay equality is semantic: the exact concrete key set and stored strings are
-preserved, with numeric ordinal ordering. Schema converters rerun and load
-metadata such as provenance and degradations are recomputed rather than encoded
-in the artifact.
+Replay equality is semantic: except for the elements of such a shortened list, the
+exact concrete key set and stored strings are preserved, with numeric ordinal
+ordering. Schema converters rerun and load metadata such as provenance and
+degradations are recomputed rather than encoded in the artifact.
 
 ## Multi-space CLI addressing
 

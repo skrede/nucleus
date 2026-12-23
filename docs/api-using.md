@@ -1202,7 +1202,8 @@ the complete validated subtree; flat argv and environment output preserve
 concrete repeated paths as replayable overlays over the same structural base,
 spelled and anchored only as
 [CLI Grammar and Multi-Space Addressing](cli-grammar.md#ordinal-segment-rule--repeated-containers)
-defines.
+defines. The exception is a list that a higher layer made shorter than the base's:
+the overlay [brings its further elements back](cli-grammar.md#flat-replay-and-repeated-anchors).
 
 The `emit_*` conveniences deliver the finished artifact to the destination's
 stream buffer, and succeed only when that stream buffer accepted every byte of

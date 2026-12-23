@@ -95,15 +95,7 @@ public:
         return ordinal_patches(m_parked, replaced, primary_keyed_container(m_schema.elements())).apply(building, prov);
     }
 
-    // The instances that apply() looks for and writes into.
-    std::vector<std::string> instances() const
-    {
-        std::vector<std::string> named;
-        named.reserve(m_parked.size());
-        for(const ordinal_patch &patch : m_parked)
-            named.push_back(nucleus::format("{}[{}]", patch.container, patch.ordinal));
-        return named;
-    }
+    const std::vector<ordinal_patch> &parked() const { return m_parked; }
 
 private:
     const schema_registry     &m_schema;

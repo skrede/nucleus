@@ -10,6 +10,12 @@
 #include "nucleus/schema/schema.h"
 #include "nucleus/schema/identity_group.h"
 
+#include "nucleus/argv/argv_source.h"
+
+#include "nucleus/runtime/runtime_source.h"
+
+#include "nucleus/config_source/source_stack.h"
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <array>
@@ -30,20 +36,24 @@ using values = std::vector<std::pair<std::string, std::string>>;
 constexpr double linear_growth_limit = 2.5;
 
 constexpr std::array<std::size_t, 3> counts{250, 500, 1000};
+constexpr std::array<std::size_t, 4> shared_counts{50, 100, 200, 400};
 
-// cluster / server (keyed by name) / {user (unique), route[] merged by id / {port}, link[] merged by id / {port}}
+// cluster / {tag[], peer[] merged by id / {port}, node[] / tag[],
+//            server (keyed by name) / {user (unique), tag[], route[] merged by id / {port}, link[] merged by id / {port}}}
 config_space server_space(merge_mode mode)
 {
-    const anchor         server = anchor::keyspace("cluster/server");
+    const anchor         cluster = anchor::keyspace("cluster");
+    const anchor         server  = anchor::keyspace("cluster/server");
     config_space_builder builder;
-    for(const schema_element &each : {element("cluster", anchor::root()), element("server", anchor::keyspace("cluster")), primary_key_element("name", server), unique_element("user", server),
-                                      merging(repeated_element("route", server), mode), merging(repeated_element("link", server), mode)})
+    for(const schema_element &each : {element("cluster", anchor::root()), repeated_element("tag", cluster), merging(repeated_element("peer", cluster), mode), repeated_element("node", cluster),
+                                      repeated_element("tag", anchor::keyspace("cluster/node")), element("server", cluster), primary_key_element("name", server), unique_element("user", server),
+                                      repeated_element("tag", server), merging(repeated_element("route", server), mode), merging(repeated_element("link", server), mode)})
         REQUIRE(builder.register_element(each));
-    for(const std::string collection : {"route", "link"})
+    for(const auto &[holder, collection] : values{{"cluster", "peer"}, {"cluster/server", "route"}, {"cluster/server", "link"}})
     {
         for(const std::string field : {"id", "port"})
-            REQUIRE(builder.register_element(element(field, anchor::keyspace("cluster/server/" + collection))));
-        REQUIRE(builder.register_identity_group(identity_group(collection + "s", server).members({collection}).field("id")));
+            REQUIRE(builder.register_element(element(field, anchor::keyspace(holder + "/" + collection))));
+        REQUIRE(builder.register_identity_group(identity_group(collection + "s", anchor::keyspace(holder)).members({collection}).field("id")));
     }
     return builder_result_test::built(builder);
 }
@@ -83,6 +93,38 @@ void check_linear(const std::vector<std::uint64_t> &spent)
         CHECK(static_cast<double>(spent[i]) / static_cast<double>(spent[i - 1]) < linear_growth_limit);
 }
 
+// n elements that name no server, and n servers of which each refers to one of them. `flag` overrides what the first refers to.
+std::uint64_t allocations_to_share(std::size_t count, const std::string &collection, const std::string &field, const std::string &flag)
+{
+    values content;
+    for(std::size_t i = 0; i != count; ++i)
+    {
+        const std::string element = collection + "[" + std::to_string(i) + "]";
+        content.emplace_back("cluster/server/s" + std::to_string(i) + "/user", "${abs:" + element + field + "}");
+        content.emplace_back(element + field, "v" + std::to_string(i));
+        if(!field.empty())
+            content.emplace_back(element + "/id", std::to_string(i));
+    }
+    const config_space  space = server_space(merge_mode::unite);
+    source_stack        stack{runtime_source(std::move(content)), argv_source(flag.empty() ? std::vector<std::string>{} : std::vector<std::string>{flag + "=w"})};
+    const std::uint64_t before = allocation_calls();
+    const load_result   loaded = load_config(space, stack, {.selection = "s0"});
+    const std::uint64_t spent  = allocation_calls() - before;
+    INFO(outcome_with_reason(loaded).substr(0, 200));
+    REQUIRE(loaded);
+    CHECK(loaded->get("cluster/server/user") == (flag.empty() ? "v0" : "w"));
+    return spent;
+}
+
+void check_shared(const std::string &collection, const std::string &field, const std::string &flag = {})
+{
+    CAPTURE(collection, flag);
+    std::vector<std::uint64_t> spent;
+    for(const std::size_t count : shared_counts)
+        spent.push_back(allocations_to_share(count, collection, field, flag));
+    check_linear(spent);
+}
+
 std::string compared(merge_mode mode, values content)
 {
     for(auto &[path, text] : content)
@@ -103,6 +145,25 @@ TEST_CASE("comparing references into the keyed collections of n instances costs 
     }
     check_linear(alone);
     check_linear(beside);
+}
+
+TEST_CASE("comparing n references into one keyed collection that names no instance costs linear work", "[schema][unique][keyed][cost]")
+{
+    check_shared("cluster/peer", "/port");
+    check_shared("cluster/server/route", "/port");
+}
+
+TEST_CASE("comparing n references into one leaf list written with ordinals costs linear work", "[schema][unique][leaf_list][cost]")
+{
+    for(const std::string list : {"cluster/tag", "cluster/server/tag", "cluster/node[0]/tag"})
+        check_shared(list, {});
+}
+
+TEST_CASE("an override in what n references read leaves the cost of comparing them linear", "[schema][unique][argv][cost]")
+{
+    check_shared("cluster/peer", "/port", "--cluster-peer-0-port");
+    check_shared("cluster/server/route", "/port", "--cluster-server-route-0-port");
+    check_shared("cluster/node[0]/tag", {}, "--cluster-node-0-tag[0]");
 }
 
 // A reference is compared as it would load (docs/constraint-groups.md), and an instance loads what it merges with.

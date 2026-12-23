@@ -272,8 +272,12 @@ additions. Entries describe behavior, not internals.
   tags `z` and `b`. Under 0.4.2 it replaced the whole list and loaded `z` alone &mdash; a silent
   value change. The same holds in a selected instance and for the list that an instance
   inherits. To replace the whole list, write it without ordinals: `cluster/node[0]/tag=z`. An
-  environment or argv artifact writes the ordinals, so over a base with a longer list than the
-  one it was made from, the further elements stay.
+  environment or argv artifact writes the ordinals, so it cannot say that a list ends. When a
+  higher layer shortened a list of the base, the artifact does not restore the result even over
+  the same base: `cluster/tag=a, cluster/tag=b, cluster/tag=c` with a higher `cluster/tag=z`
+  loads `z` alone, and the artifact's `cluster/tag[0]=z` over that base gives `z`, `b` and `c`.
+  Under 0.4.2 it gave `z` alone &mdash; a silent value change. Give the shortened list without
+  ordinals in a layer above the base, `cluster/tag=z`, and replay the artifact over both.
 - **A plain ordinal overrides one field only when argv writes it.** From a runtime or
   environment source, or a source of your own, `cluster/node/0/port=9` now names the instance
   as `cluster/node[0]/port=9` does and replaces it whole: over `node[0]/{label=L, port=1}` it
