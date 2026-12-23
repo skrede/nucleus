@@ -16,6 +16,7 @@
 #include "nucleus/keyspace/provenance.h"
 
 #include "nucleus/schema/schema_registry.h"
+#include "nucleus/schema/schema_containers.h"
 
 #include <set>
 #include <string>
@@ -88,7 +89,7 @@ public:
 
     expected<void, resolve_fold_error> apply(keyspace &building, provenance &prov, const replacement_index &replaced) const
     {
-        return ordinal_patches(m_parked, replaced).apply(building, prov);
+        return ordinal_patches(m_parked, replaced, primary_keyed_container(m_schema.elements())).apply(building, prov);
     }
 
     // The instances that apply() looks for and writes into.

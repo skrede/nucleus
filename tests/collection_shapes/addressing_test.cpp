@@ -127,11 +127,26 @@ TEST_CASE("an empty source stack reaches resolution with no entries and produces
     REQUIRE(nested.error().code == nucleus::errc::unmet_capability);
 }
 
-TEST_CASE("mixed canonical storage is rejected before schema-specific conversion",
+TEST_CASE("mixed canonical storage is rejected in a space that declares nothing",
           "[collection_shapes][addressing]")
 {
-    // The container that holds the primary key may be written with an ordinal or without one,
-    // so the schema-independent storage gate owns this conflict.
+    nucleus::config_space_builder builder;
+    const nucleus::config_space   space  = nucleus::builder_result_test::built(builder);
+    const nucleus::load_result    loaded = nucleus::load_config(space,
+                                                                nucleus::source_stack{nucleus::shapes::runtime_layer(
+                                                                     {{"cluster/x/port", "1"}, {"cluster/x[0]/port", "2"}})},
+                                                                {});
+    REQUIRE_FALSE(loaded);
+    INFO("message: " << loaded.error().message);
+    REQUIRE(loaded.error().code == nucleus::errc::schema_violation);
+    REQUIRE(loaded.error().message.find("canonical path 'cluster/x/port'") != std::string::npos);
+    REQUIRE(loaded.error().message.find(
+                    "concrete paths 'cluster/x/port' and 'cluster/x[0]/port'") != std::string::npos);
+}
+
+TEST_CASE("the container of the primary key takes a plain path beside an indexed one",
+          "[collection_shapes][addressing]")
+{
     nucleus::config_space_builder builder;
     REQUIRE(builder.register_element(nucleus::element("cluster", nucleus::anchor::root())));
     REQUIRE(builder.register_element(
@@ -147,12 +162,10 @@ TEST_CASE("mixed canonical storage is rejected before schema-specific conversion
                                                              nucleus::source_stack{nucleus::shapes::runtime_layer(
                                                                      {{"cluster/x/port", "1"}, {"cluster/x[0]/port", "2"}})},
                                                              {});
-    REQUIRE_FALSE(loaded);
-    INFO("message: " << loaded.error().message);
-    REQUIRE(loaded.error().code == nucleus::errc::schema_violation);
-    REQUIRE(loaded.error().message.find("canonical path 'cluster/x/port'") != std::string::npos);
-    REQUIRE(loaded.error().message.find(
-                    "concrete paths 'cluster/x/port' and 'cluster/x[0]/port'") != std::string::npos);
+    INFO("message: " << (loaded ? std::string() : loaded.error().message));
+    REQUIRE(loaded);
+    REQUIRE(loaded->keys() == std::vector<std::string>{"cluster/x[0]/port"});
+    REQUIRE(loaded->get_as<std::int32_t>("cluster/x[0]/port") == 2);
 }
 
 TEST_CASE("a malformed ordinal under a single-segment repeated container prefix still "

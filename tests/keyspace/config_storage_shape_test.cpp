@@ -54,21 +54,31 @@ void require_malformed_path(const std::string &path)
     CHECK(mentions(made.error(), "'" + path + "'"));
 }
 
-nucleus::runtime_source mixed_source()
+nucleus::runtime_source mixed_source(const std::string &unnamed, const std::string &own)
 {
     nucleus::runtime_source source;
-    source.set("server/tags", "plain").set("server[0]/tags", "zero");
+    source.set("server/tags", unnamed).set("server[0]/tags", own);
     return source;
 }
 
 void require_mixed_rejection(const nucleus::config_space &space)
 {
     auto loaded = nucleus::load_config(
-            space, nucleus::source_stack{mixed_source()}, {});
+            space, nucleus::source_stack{mixed_source("plain", "zero")}, {});
     REQUIRE_FALSE(loaded);
     CHECK(loaded.error().code == nucleus::errc::schema_violation);
     CHECK(mentions(loaded.error(), "canonical path 'server/tags'"));
     CHECK(mentions(loaded.error(), "concrete paths 'server/tags' and 'server[0]/tags'"));
+}
+
+void require_own_value(const nucleus::config_space &space)
+{
+    auto loaded = nucleus::load_config(
+            space, nucleus::source_stack{mixed_source("7", "8")}, {});
+    INFO((loaded ? std::string{} : loaded.error().message));
+    REQUIRE(loaded);
+    CHECK(loaded->get("server[0]/tags") == "8");
+    CHECK(loaded->keys().size() == 1);
 }
 
 nucleus::config_space empty_space()
@@ -171,10 +181,16 @@ TEST_CASE("checked config construction rejects every malformed path form",
         require_malformed_path(path);
 }
 
-TEST_CASE("resolved storage shape is independent of schema and typing",
+TEST_CASE("a space without a primary key refuses one path in two storage shapes",
           "[config][storage_shape][load]")
 {
     require_mixed_rejection(empty_space());
-    require_mixed_rejection(untyped_space());
-    require_mixed_rejection(typed_space());
+}
+
+// The plain path is what the instance inherits, so its own value wins (docs/api-using.md, the ordinal instances).
+TEST_CASE("the container of the primary key holds one storage shape after inheritance",
+          "[config][storage_shape][load]")
+{
+    require_own_value(untyped_space());
+    require_own_value(typed_space());
 }

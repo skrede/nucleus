@@ -98,3 +98,40 @@ TEST_CASE("comparing a unique field applies the overrides that a load would appl
     CHECK(loaded(ordinal_space(), {.selection = "a"}, runtime_layer(applied), argv_layer({"--cluster-node-0-hop-1-via=x", patch}), runtime_layer({{"node[0]/label", "N"}}))
                   .starts_with("layering_violation: unique field 'user'"));
 }
+
+// Content that names no instance reaches every instance named by ordinal, and so does an override of it (docs/api-using.md, the
+// ordinal instances).
+TEST_CASE("an override that names no server applies in every server that holds the slot", "[argv][ordinal][inheritance]")
+{
+    const values base{{"server/route[0]/port", "1"}, {"server[0]/user", "h"}, {"server[1]/route[0]/port", "2"}, {"server[1]/route[2]/port", "3"}};
+    CHECK(patched(ordinal_space(), base, {"--cluster-server-route-0-port=5"}, {}) == "loaded server[0]/route[0]/port=5 server[0]/user=h server[1]/route[0]/port=5 server[1]/route[2]/port=3");
+    CHECK(patched(ordinal_space(), base, {"--cluster-server-route-2-port=5"}, {}) == "loaded server[0]/route[0]/port=1 server[0]/user=h server[1]/route[0]/port=2 server[1]/route[2]/port=5");
+    CHECK(patched(ordinal_space(), base, {"--cluster-server-route-3-port=5"}, {}).starts_with("schema_violation: argv ordinal 3 for 'cluster/server/route' is out of range: 2 instance(s) exist"));
+    CHECK(patched(ordinal_space(), {{"server[0]/route[0]/port", "1"}}, {"--cluster-server-route-0-port=5"}, {}) == "loaded server[0]/route[0]/port=5");
+}
+
+TEST_CASE("an override that names no server spares the server whose slot a higher layer gives", "[argv][ordinal][inheritance]")
+{
+    const values base{{"server/route[0]/port", "1"}, {"server/route[0]/hop[1]/via", "v"}, {"server[0]/user", "h"}, {"server[1]/user", "i"}};
+    CHECK(patched(ordinal_space(), base, {"--cluster-server-route-0-port=5"}, {{"server[0]/route[0]/method", "m"}}) ==
+          "loaded server[0]/route[0]/method=m server[0]/user=h server[1]/route[0]/hop[1]/via=v server[1]/route[0]/port=5 server[1]/user=i");
+    CHECK(patched(ordinal_space(), base, {"--cluster-server-route-0-hop-1-via=x"}, {{"server/route[0]/method", "m"}}) ==
+          "loaded server[0]/route[0]/method=m server[0]/user=h server[1]/route[0]/method=m server[1]/user=i");
+}
+
+TEST_CASE("an override of one server wins over one of the same layer that names none", "[argv][ordinal][inheritance]")
+{
+    const values      base{{"server/route[0]/port", "1"}, {"server[0]/user", "h"}, {"server[1]/user", "i"}};
+    const std::string own     = "--cluster-server[0]-route-0-port=6";
+    const std::string unnamed = "--cluster-server-route-0-port=5";
+    for(const std::vector<std::string> &flags : {std::vector{own, unnamed}, std::vector{unnamed, own}})
+        CHECK(patched(ordinal_space(), base, flags, {}) == "loaded server[0]/route[0]/port=6 server[0]/user=h server[1]/route[0]/port=5 server[1]/user=i");
+    CHECK(loaded(ordinal_space(), {}, runtime_layer(base), argv_layer({own}), argv_layer({unnamed})) == "loaded server[0]/route[0]/port=5 server[0]/user=h server[1]/route[0]/port=5 server[1]/user=i");
+}
+
+TEST_CASE("an override that names no server patches the routes that each server merged by key", "[argv][ordinal][inheritance]")
+{
+    const values base{{"server/route[0]/id", "x"}, {"server[0]/route[0]/id", "y"}, {"server[1]/user", "i"}};
+    CHECK(patched(ordinal_space(merge_mode::replace_by_key), base, {"--cluster-server-route-1-port=5"}, {}) ==
+          "loaded server[0]/route[0]/id=x server[0]/route[1]/id=y server[0]/route[1]/port=5 server[1]/route[0]/id=x server[1]/user=i");
+}

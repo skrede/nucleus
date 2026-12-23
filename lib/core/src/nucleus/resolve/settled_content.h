@@ -8,9 +8,11 @@
 #include "nucleus/resolve/replacement_index.h"
 #include "nucleus/resolve/ordinal_compaction.h"
 #include "nucleus/resolve/content_composition.h"
+#include "nucleus/resolve/template_inheritance.h"
 
 #include "nucleus/expected.h"
 
+#include "nucleus/keyspace/key_path.h"
 #include "nucleus/keyspace/keyspace.h"
 #include "nucleus/keyspace/provenance.h"
 
@@ -57,13 +59,31 @@ public:
     }
 
     // Without a named instance the stored values stay where the fold put them.
-    expected<void, resolve_fold_error> settle_merged(const content_composition &composition)
+    expected<void, resolve_fold_error> settle_merged(const content_composition &composition, const std::set<std::string> &collections)
     {
         const std::set<std::string> repeated = m_schema.repeated_container_paths();
-        auto                        content  = composition.compose_merged({{}, {}, nullptr}, {repeated, m_keyed.unnamed()});
+        auto                        content  = composition.compose_merged({{}, {}, nullptr}, {repeated, collections});
         if(!content)
             return unexpected(content.error());
         lay(std::move(content).value());
+        return {};
+    }
+
+    // The content that names no instance is consumed. What lies outside the container of the instances is settled as without them.
+    expected<void, resolve_fold_error> settle_inherited(const content_composition &composition, template_inheritance &inheritance)
+    {
+        auto content = inheritance.compose();
+        if(!content)
+            return unexpected(content.error());
+        std::set<std::string> outside = m_keyed.unnamed();
+        std::erase_if(outside, [&inheritance](const std::string &collection)
+                      { return inheritance.covers(collection); });
+        if(auto merged = settle_merged(composition, outside); !merged)
+            return merged;
+        withdraw(inheritance);
+        for(const auto &[unit, precedence] : content.value().replaced.all())
+            m_replaced.replace(unit, precedence);
+        lay_content(std::move(content).value(), m_building, m_provenance);
         return {};
     }
 
@@ -74,6 +94,16 @@ private:
     const keyed_merge_state &m_keyed;
     std::string              m_key;
     replacement_index        m_replaced;
+
+    void withdraw(const template_inheritance &inheritance)
+    {
+        for(const key_path &path : m_building.paths())
+            if(const std::string text = path.str(); inheritance.covers(text))
+            {
+                m_building.remove(path);
+                m_provenance.forget(text);
+            }
+    }
 
     void lay(composed_content &&content)
     {

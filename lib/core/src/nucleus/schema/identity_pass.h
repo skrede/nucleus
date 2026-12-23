@@ -40,20 +40,11 @@ public:
         identity_pool     pool;
         for(const std::string &m : g.members)
             collect_member(schema, resolved, g, parent, scope, m, pool, out);
-        share_unnamed(pool, scope);
         for(const auto &[key, hits] : pool)
             report_duplicate(g, key.second, hits, out);
     }
 
 private:
-    // Identifiers of the content that names no instance compete with those of each instance named by ordinal.
-    static void share_unnamed(identity_pool &pool, const std::string &scope)
-    {
-        for(auto &[key, hits] : pool)
-            if(const auto unnamed = pool.find({scope, key.second}); key.first != scope && unnamed != pool.end())
-                hits.insert(hits.begin(), unnamed->second.begin(), unnamed->second.end());
-    }
-
     static std::vector<std::string>
     instances_of(const schema_registry &schema, const config &resolved,
                  const key_path &declared)

@@ -17,6 +17,7 @@
 #include "nucleus/resolve/content_composition.h"
 #include "nucleus/resolve/strain_scope_bounds.h"
 #include "nucleus/resolve/strain_unique_fields.h"
+#include "nucleus/resolve/template_inheritance.h"
 
 #include "nucleus/expected.h"
 #include "nucleus/strain_scope.h"
@@ -78,9 +79,8 @@ public:
     expected<void, resolve_fold_error>
     slice(const std::optional<std::string> &selection, strain_scope_policy policy)
     {
-        // Only an override asks what replaced the stored values.
-        if(m_ledger.strains().empty() && (!m_keyed.unnamed().empty() || m_overrides.any_parked()))
-            if(auto settled = m_settled.settle_merged(m_composition); !settled)
+        if(m_ledger.strains().empty())
+            if(auto settled = settle_unselected(); !settled)
                 return settled;
         if(auto declared = m_selection.require_declared_key(selection); !declared)
             return unexpected(declared.error());
@@ -113,6 +113,17 @@ private:
     strain_layer_rules        m_layer_rules;
     strain_unique_fields      m_unique;
     settled_content           m_settled;
+
+    // Without inheritance only a collection merged by key moves, and only an override asks what replaced the stored values.
+    expected<void, resolve_fold_error> settle_unselected()
+    {
+        template_inheritance inheritance(m_building, m_provenance, m_schema, m_keyed, m_displaced, m_ledger);
+        if(inheritance.applies())
+            return m_settled.settle_inherited(m_composition, inheritance);
+        if(m_keyed.unnamed().empty() && !m_overrides.any_parked())
+            return {};
+        return m_settled.settle_merged(m_composition, m_keyed.unnamed());
+    }
 
     expected<void, resolve_fold_error>
     slice_container(const schema_element             &el,

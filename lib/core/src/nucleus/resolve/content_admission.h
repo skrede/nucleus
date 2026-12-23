@@ -22,13 +22,15 @@
 
 namespace nucleus {
 
-// The instance that content is composed for. `own_prefix` ends in a separator and is empty where there is no instance; `scope` is
-// null where no scope applies.
+// The instance that content is composed for. `own_prefix` ends in a separator and is empty where there is no instance; `key` is empty
+// for one named by ordinal; `scope` is null where no scope applies.
 struct composed_instance
 {
     std::string                own_prefix;
     std::string                key;
     const strain_scope_bounds *scope;
+
+    bool named_by_ordinal() const { return key.empty() && !own_prefix.empty(); }
 };
 
 inline std::string own_prefix_of(const key_path &container, const std::string &key) { return extended_path(container.str(), key) + key_path::separator; }
@@ -58,8 +60,10 @@ public:
     // Nothing for the content of another instance.
     std::optional<content_site> site(const composed_instance &instance, const std::string &path) const
     {
-        canonical_path at    = m_schema.canonical(path);
-        const bool     named = !at.key.empty();
+        canonical_path at = m_schema.canonical(path);
+        if(instance.named_by_ordinal())
+            return ordinal_site(instance, path, std::move(at));
+        const bool named = !at.key.empty();
         if(named && (instance.own_prefix.empty() || !path.starts_with(instance.own_prefix)))
             return std::nullopt;
         return content_site{std::move(at.unified), std::move(at.declared), named};
@@ -76,10 +80,11 @@ public:
     }
 
     // Within one document, what names no instance ranks below what the instance holds itself, which makes it inherited content.
-    // A flat layer has no such order: both forms supply the one instance.
+    // A flat layer has no such order for an instance named by its key, since both forms supply the one instance. Beside instances
+    // named by ordinal such content supplies them all, so there it is inherited whatever gives it.
     std::size_t precedence(const composed_instance &instance, bool own, std::size_t rank) const
     {
-        const bool inherited = !own && !instance.own_prefix.empty() && m_ledger.document(rank);
+        const bool inherited = !own && !instance.own_prefix.empty() && (instance.named_by_ordinal() || m_ledger.document(rank));
         return 2 * rank + (inherited ? 0 : 1);
     }
 
@@ -96,6 +101,13 @@ public:
 private:
     const strain_ledger   &m_ledger;
     const schema_registry &m_schema;
+
+    // An instance named by ordinal stays under its ordinal, so the content that names none is the one that moves.
+    static content_site ordinal_site(const composed_instance &instance, const std::string &path, canonical_path &&at)
+    {
+        const bool own = path.starts_with(instance.own_prefix);
+        return {own ? std::move(at.unified) : instance.own_prefix + path.substr(instance.own_prefix.find('[') + 1), std::move(at.declared), own};
+    }
 };
 
 }

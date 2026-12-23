@@ -121,8 +121,7 @@ additions. Entries describe behavior, not internals.
   `--cluster-server-name=a` cannot stand beside `cluster/server[0]/host`. Under 0.4.2 the
   indexed instance stayed in the result beside the selected one. This turns a previously
   clean load into a failure. Name all of them one way. Content that names no instance,
-  such as `cluster/server/host`, still loads beside instances named by key, and beside
-  instances named by ordinal as long as none of them holds the same field.
+  such as `cluster/server/host`, still loads beside either, and every instance inherits it.
 - **An empty XML element on a declared container now stores nothing.** `<tls/>`, or one
   that holds only whitespace or comments, used to store `cluster/server/auth/tls` as the
   empty string; the key is now absent from the result, so the query API and the emitters
@@ -353,10 +352,9 @@ additions. Entries describe behavior, not internals.
   `server/auth` that no source mentions now fails the load with
   `errc::schema_violation`; under 0.4.2 nothing was checked. This turns a previously
   clean load into a failure. Supply a member, or anchor the group at or below a
-  repeated or keyed container, where a missing instance is not checked. Beside instances
-  named by ordinal, content that names no instance is not checked as one that lacks the
-  container, and an instance that lacks it is not refused when that content holds it:
-  `cluster/server/host=h` beside `cluster/server[0]/auth/cert=c` loads, as under 0.4.2.
+  repeated or keyed container, where a missing instance is not checked. An instance named by
+  ordinal is checked with what it inherits, and content that names no instance is not checked
+  beside it: `cluster/server/host=h` beside `cluster/server[0]/auth/cert=c` loads.
   `at_most` and `validate_group` still look at a present container only.
 - **An `exactly` or `at_least` group at a root that holds the primary key now accepts an
   empty load.** With no key present there is no instance to check; under 0.4.2 the load
@@ -376,8 +374,9 @@ additions. Entries describe behavior, not internals.
   into a clean load. One with `host=1` and `user=${rel:host}` beside one with `user=1` now
   fails the load with `errc::layering_violation`, whichever is selected, which turns a
   previously clean load into a failure. A reference reads what its own instance would load
-  if it were selected. Instances named by key and by ordinal now get one verdict, with two
-  exceptions. A reference that does not resolve in an instance that is not selected is left
+  if it were selected. Instances named by key and by ordinal now get one verdict, with three
+  exceptions. Two instances named by ordinal that inherit one value are refused, while one
+  named by key is compared only when it states a value of its own. A reference that does not resolve in an instance that is not selected is left
   out of the comparison, so it fails only the load that selects the instance; named by
   ordinal it fails every load. A tree tokenizer of your own is called for the selected
   instance alone and never for the comparison, so its token is compared as written: two
@@ -405,12 +404,59 @@ additions. Entries describe behavior, not internals.
   The value that the scope admits in its place is compared, literal or reference. An
   instance whose own values the scope all keeps out is not compared, even where it inherits
   one.
+- **An instance named by ordinal now inherits the content that names no instance.** With
+  `cluster/server/host=h` beside `cluster/server[0]/port=1` and `cluster/server[1]/port=2`,
+  both servers load `host=h`, and `cluster/server/host` is no longer in the result. Under
+  0.4.2 the content loaded as written and no server had a `host` &mdash; a silent value change.
+  The provenance of an inherited value names the source that gave it. Of a repeated container
+  an instance inherits whole instances, of a repeated leaf the whole list, and a collection
+  merged by key merges by its mode. Read the value from an instance, or, to keep it out of
+  them, give it in the instances that should hold it. Instances named by key inherit as
+  before, and content beside which nothing names an instance stays as written.
+- **A reference to that content now has to name an instance.** `${rel:server/host}` in
+  `cluster/label` found `cluster/server/host` beside `cluster/server[0]/port` under 0.4.2, and
+  now fails the load with `errc::unresolved_token`, which turns a previously clean load into a
+  failure. Write `${rel:server[0]/host}`. A reference inside the content, such as
+  `cluster/server/url=${rel:host}`, reads the instance that inherits it.
+- **An instance named by ordinal may now hold a field that such content holds too.**
+  `cluster/server/host=h` beside `cluster/server[0]/host=i` loads `i` when both stand in one
+  layer or the content in a lower one, and `h` when the content stands in a higher layer, under
+  every scope policy. Under 0.4.2 the load failed with `errc::schema_violation`, one path in
+  two storage shapes. This turns a failure into a clean load. A space that declares nothing
+  still refuses it.
+- **Constraints now judge an instance named by ordinal with what it inherits.** With
+  `exactly(1)` of `token` and `cert`, `cluster/server/auth/token=t` beside
+  `cluster/server[0]/auth/cert=c` fails the load with `errc::schema_violation`, since
+  `server[0]` holds both. So does one `unique` value that two servers inherit,
+  `cluster/server/user=u` beside `cluster/server[0]/host` and `cluster/server[1]/host`. Under
+  0.4.2 each side was counted apart. This turns a previously clean load into a failure. Give
+  the member, or the value, in the instances. An inherited identifier of an identity group
+  competes with those of the instance, as before, and the message now names the path in the
+  instance.
+- **A nested repeated instance of such content is now judged where it is inherited.** With
+  `exactly(1)` of `cert` at `cluster/server/node/tls`, `cluster/server/node[0]/tls/cert=c`
+  beside `cluster/server[0]/node[0]/host=h` fails the load with `errc::schema_violation`: the
+  server's own `node[0]` replaces the inherited one whole and has no `cert`. So does
+  `cluster/server/node[0]/host=h` beside `cluster/server[0]/host=i`, whose inherited `node[0]`
+  has none. Under 0.4.2 both loaded. This turns a previously clean load into a failure. Give
+  `cert` in the node that the server loads. The other way round,
+  `cluster/server/node[0]/host=h` beside `cluster/server[0]/node[0]/port=1` with `port`
+  required in `node` now loads, since the node without a `port` is replaced; so does content
+  that holds only a non-member of an `exactly` group, `cluster/server/auth/mode=m`, beside
+  `cluster/server[0]/auth/cert=c`. Under 0.4.2 that content was judged on its own and refused,
+  so this turns a failure into a clean load.
+- **A command-line override that names no server now reaches the servers named by ordinal.**
+  `--cluster-server-node-0-port=5` applies in every `cluster/server[i]` that holds `node[0]`,
+  its own or an inherited one. Under 0.4.2 it changed only `cluster/server/node[0]`, which the
+  servers did not load &mdash; a silent value change &mdash; and was refused with
+  `errc::schema_violation` when only the servers held such a node, which turns a failure into a
+  clean load. To override one server, name it: `--cluster-server[0]-node-0-port=5`.
 - **A `required` field is now checked on every instance named by ordinal.**
   `cluster/server[0]/port=1` beside `cluster/server[1]/host=h` fails the load with
   `errc::schema_violation` naming `cluster/server[1]/port`. Under 0.4.2 one instance that
   held the field satisfied all of them, so this turns a previously clean load into a
-  failure. Supply the field in every instance. A value that names no instance,
-  `cluster/server/port=1`, still satisfies all of them.
+  failure. Supply the field in every instance, or once without naming one: every instance
+  inherits `cluster/server/port=1`.
 - **Two instances named by ordinal can no longer share a primary-key value.**
   `cluster/server[0]/name=a` beside `cluster/server[1]/name=a` fails the load with
   `errc::schema_violation` naming both paths; two empty values count as equal. Under 0.4.2

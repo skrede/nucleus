@@ -84,6 +84,11 @@ An override ranks like its argv layer. When a higher layer supplies the instance
 one around it, the override is dropped, even if the slot it names no longer exists.
 Every other ordinal out of range is refused.
 
+Beside instances [named by ordinal](api-using.md#ordinal-instances), an override that names
+none, `--cluster-server-node-0-port=v`, applies in every instance that holds the slot, and is
+refused when none does. In one layer an override that names an instance,
+`--cluster-server[0]-node-0-port=v`, wins there.
+
 **Completion.** The completion script treats the index position as a digit
 wildcard: after the user types `--cluster-node-2`, the sub-path completions
 (`-port`, etc.) are offered for any digit value. Completion scripts have no

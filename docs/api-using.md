@@ -438,7 +438,8 @@ inherited port `443`. An empty element of the anonymous `route[0]` goes with it.
 collection merged by key the two sides are
 [merged by their keys](keyed-composition.md#interactions) instead of by ordinal.
 
-A flat layer (argv, environment, runtime) has no templates. When it names the selected
+A flat layer (argv, environment, runtime) has no templates for an instance named by its key
+([by ordinal](#ordinal-instances) it does). When it names the selected
 instance in one entry and leaves the key out in another, both entries describe that one
 instance: `cluster/server/a/route[0]/port=1` with `cluster/server/route[0]/method=x` is
 one route with both fields, and it replaces the route of a lower layer whole. The same
@@ -467,24 +468,30 @@ ordinal, and a selection is refused with `errc::invalid_selection`. On the comma
 bracket is written out, `--cluster-server[0]-port`, because `--cluster-server-0-port` reads
 `0` as a key; a source that refuses unknown flags takes neither.
 
-Constraints judge an instance named by ordinal as they judge one named by key, with two
-exceptions for a `unique` value that holds a tree reference. Since nothing is selected, every
-reference has to resolve, so one that does not fails the load. And a tree tokenizer that you
-install is called for every instance, so two values that it resolves alike are refused even
-when they were written differently.
+Content that names no instance, such as `cluster/server/host`, is a template here too, whatever
+source gives it. Every instance named by ordinal inherits it, and it is not in the result beside
+them:
 
-An instance named by ordinal does not inherit content that names no instance, such as
-`cluster/server/host`. That content stays in the result as it is written, and it loads only
-while no indexed instance holds the same field. It is not refused for lacking a required
-field outside a nested repeated container, or for lacking the container of a
-[minimum group](constraint-groups.md#absent-containers), and an indexed instance that lacks
-one of these is not refused when this content holds it. What the content does hold is judged
-where it stands. These are refused whatever the indexed instances hold:
+- `cluster/server/host=h` with `cluster/server[0]/port=1` and `cluster/server[1]/port=2` loads
+  `host=h` in both instances. The provenance of an inherited value names the source of the
+  template. A `${rel:}` reference in the template reads the instance that inherits it, and a
+  reference from elsewhere has to name an instance, as `cluster/server[0]/host` does.
+- The own value of an instance wins within a layer and over lower layers, and a template in a
+  higher layer wins over it. Nothing is selected, so no scope policy keeps either out.
+- Of a repeated container an instance inherits whole instances, never fields within one, and of
+  a repeated leaf the whole list. Its nodes keep their ordinals. A collection merged by key is
+  [merged by its keys](keyed-composition.md#interactions).
+- A command-line override of a slot, `--cluster-server-node-0-port=5`, applies in every
+  instance that holds `node[0]` once it has inherited. It is refused when none does.
 
-- a repeated `node` in it that lacks a required field of `node`;
-- a container in it that lacks the members an `exactly` or `at_least` group on that
-  container asks for, the keyed container itself included;
-- a member of an identity group in it that lacks its identifier.
+When nothing names an instance, the template is the content of the load and stays as written.
+
+Constraints judge an instance named by ordinal, with what it inherits, as they judge one named
+by key, with three exceptions for a `unique` value. Every instance is in the result, so two
+that inherit one value are refused, where a named instance is compared only if it states a
+value of its own. Since nothing is selected, every reference has to resolve, so one that does
+not fails the load. And a tree tokenizer that you install is called for every instance, so two
+values that it resolves alike are refused even when they were written differently.
 
 Selection is a per-load parameter (`load_options::selection`, below). Rules:
 

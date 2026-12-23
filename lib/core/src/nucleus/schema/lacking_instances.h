@@ -25,13 +25,6 @@ inline key_path ordinal_named_container(const schema_registry &schema, std::span
     return {};
 }
 
-// `instance` as it reads in the content that names no instance of `container`.
-inline std::string unnamed_twin(const std::string &instance, const std::string &container)
-{
-    const std::string rest = instance.substr(container.size());
-    return container + rest.substr(rest.starts_with('[') ? rest.find(']') + 1 : 0);
-}
-
 inline std::set<std::string> holding_instances(const schema_registry &schema, std::span<const std::string> keys,
                                                const key_path &scope, const key_path &at)
 {
@@ -41,20 +34,13 @@ inline std::set<std::string> holding_instances(const schema_registry &schema, st
     return holding;
 }
 
-// The instances of `scope` that lack `at`. Beside instances named by ordinal, the content that names none lacks nothing, and an
-// instance does not lack what that content holds.
 inline std::vector<std::string> lacking_instances(const schema_registry &schema, std::span<const std::string> keys,
                                                   const key_path &scope, const key_path &at)
 {
     const std::set<std::string> holding = holding_instances(schema, keys, scope, at);
-    const key_path              named   = ordinal_named_container(schema, keys);
     std::vector<std::string>    lacking = instances_of(schema, keys, scope);
-    std::erase_if(lacking, [&](const std::string &instance)
-                  {
-        if(holding.contains(instance) || named.empty() || !scope.starts_with(named))
-            return holding.contains(instance);
-        const std::string twin = unnamed_twin(instance, named.str());
-        return twin == instance || holding.contains(twin); });
+    std::erase_if(lacking, [&holding](const std::string &instance)
+                  { return holding.contains(instance); });
     return lacking;
 }
 

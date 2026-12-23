@@ -25,6 +25,13 @@ inline bool has_primary_key(std::span<const schema_element> declared,
                                { return el.identity && el.container().str() == container; });
 }
 
+// Empty without a primary key, and for one at the root.
+inline key_path primary_keyed_container(std::span<const schema_element> declared)
+{
+    const auto key = std::ranges::find_if(declared, &schema_element::identity);
+    return key == declared.end() ? key_path{} : key->container();
+}
+
 // Whether a container can occur more than once: declared repeated, or holding the primary key.
 inline bool holds_instances(std::span<const schema_element> declared, const std::string &container)
 {

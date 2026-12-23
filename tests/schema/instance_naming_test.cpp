@@ -150,7 +150,7 @@ TEST_CASE("instances named by ordinal load as written and again from the env doc
     REQUIRE(document);
     CHECK(outcome(load_config(space, source_stack{runtime_source(), env_source(lines_of(*document))})) == expected);
     CHECK(outcome(load_layers(space, {{"cluster/server[0]/port", "1"}}, {{"cluster/server[0]/port", "2"}})) == "loaded cluster/server[0]/port=2");
-    CHECK(outcome(load_values(space, {{"cluster/server/host", "h"}, {"cluster/server[0]/port", "9"}})) == "loaded cluster/server/host=h cluster/server[0]/port=9");
+    CHECK(outcome(load_values(space, {{"cluster/server/host", "h"}, {"cluster/server[0]/port", "9"}})) == "loaded cluster/server[0]/host=h cluster/server[0]/port=9");
 }
 
 TEST_CASE("instances named by ordinal are held to the key rule and to unique", "[schema][ordinal]")

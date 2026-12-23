@@ -111,7 +111,7 @@ next identifier, so an instance may leave an optional field out. Within one laye
 - A collection under two instances of a repeated parent is grouped per parent.
 - The same identifier twice opens two instances, refused as a duplicate within the layer.
 
-A flat layer may address the selected instance with and without its name. The entries of both
+A flat layer may address the instance selected by its key with and without its name. The entries of both
 forms at one ordinal make one element: `cluster/server/a/route[0]/id=x` with
 `cluster/server/route[0]/method=get` is the route `x` with that method. A leaf, or a list of
 repeated leaves, that the layer gives in both forms is refused with `errc::layering_violation`,
@@ -140,7 +140,8 @@ deterministic, schema-free, and lossless.
   `<server><route id="x" port="80"/></server>` beside
   `<server name="a"><route id="y"/></server>` gives `a` two routes, `x` with port `80` and `y`
   without a port. With one identifier on both sides, `replace_by_key` keeps the element of the
-  named instance, and `unite` refuses the load.
+  named instance, and `unite` refuses the load. An instance
+  [named by ordinal](api-using.md#ordinal-instances) inherits in the same way, from any source.
 - Identity-group uniqueness is enforced on the **merged** tree.
 - A layer that writes a plain field of the instance enclosing a keyed collection replaces that
   instance whole, so only the elements that layer supplies remain; a layer that writes only into

@@ -23,6 +23,9 @@ nucleus_add_test(keyed_merge_cost_test
 nucleus_add_test(keyed_preview_cost_test
     SOURCES keyed_preview_cost_test.cpp ../known_failing/strain/counted_allocation.cpp ../known_failing/replaced_allocation.cpp
     LINK nucleus::runtime)
+nucleus_add_test(ordinal_instance_cost_test
+    SOURCES ordinal_instance_cost_test.cpp ../known_failing/strain/counted_allocation.cpp ../known_failing/replaced_allocation.cpp
+    LINK nucleus::runtime nucleus::argv)
 nucleus_add_test(absent_anchor_test LINK nucleus::runtime)
 nucleus_add_test(key_value_load_test
     SOURCES key_value_load_test.cpp key_reference_load_test.cpp
@@ -34,6 +37,8 @@ nucleus_add_test(ordinal_rule_test
 nucleus_add_test(indexed_instance_test
     SOURCES indexed_instance_test.cpp unnamed_content_test.cpp
     LINK nucleus::runtime)
+nucleus_add_test(ordinal_instance_inheritance_test LINK nucleus::runtime nucleus::argv)
+nucleus_add_test(ordinal_instance_keyed_test LINK nucleus::runtime)
 nucleus_add_test(structural_value_test LINK nucleus::runtime nucleus::env nucleus::argv)
 nucleus_add_test(projection_test)
 nucleus_add_test(cli_bijection_test LINK nucleus::argv)
