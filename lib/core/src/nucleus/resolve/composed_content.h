@@ -25,19 +25,23 @@ struct held_value
 };
 
 // What one instance loads, by the path without the key segment. `collections` names the declared collections whose ordinals must
-// close up: those that hold content of the instance's own.
+// close up: those that hold content of the instance's own, and the leaf lists written with ordinals. `list_forms` tells for each
+// leaf list and precedence whether the elements are the instance's own.
 struct composed_content
 {
-    std::map<std::string, held_value> values;
-    replacement_index                 replaced;
-    std::set<std::string>             collections;
+    std::map<std::string, held_value>                   values;
+    replacement_index                                   replaced;
+    std::set<std::string>                               collections;
+    std::map<std::pair<std::string, std::size_t>, bool> list_forms;
 };
 
-// The declared containers that repeat, and which of the collections merged by key that name no instance are composed.
+// The declared containers that repeat, which of the collections merged by key that name no instance are composed, and the declared
+// leaf lists that close up.
 struct content_reach
 {
     const std::set<std::string> &repeated;
     const std::set<std::string> &unnamed;
+    const std::set<std::string> &lists;
 };
 
 inline void note_collections(composed_content &content, const std::set<std::string> &repeated, const std::string &declared)

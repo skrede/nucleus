@@ -73,7 +73,7 @@ public:
                      { return group_snapshot(marked); })
             , m_divert(m_keyed, m_schema, m_layers, m_sweep)
             , m_slicing(m_building, m_provenance, m_schema, m_keyed, m_dispositions, m_keyed_satisfied, m_displaced, m_cli_ordinal,
-                        m_tree_tokenizer, m_budget, m_marks, m_ledger)
+                        m_tree_tokenizer, m_budget, m_marks, m_ledger, m_layers.lists())
             , m_entry(m_layers, m_sweep, m_cli_ordinal, m_divert, m_building,
                       m_provenance, m_schema, m_tokenizer, m_tree_tokenizer, m_budget, m_displaced, m_marks, m_ledger, m_keyed)
     {

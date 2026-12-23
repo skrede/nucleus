@@ -98,8 +98,10 @@ knowledge of the actual instance count at the time they are generated.
 
 Rendered argv and environment artifacts are overlays over the same structural
 base from which the configuration was loaded. They preserve concrete ordinals;
-they do not append collection members or create an out-of-base instance. With
-the default argv delimiter, the corresponding replay forms are:
+they do not append collection members or create an out-of-base instance. An
+ordinal on a repeated leaf restates one element, so over a base whose list is
+longer the further elements stay. With the default argv delimiter, the
+corresponding replay forms are:
 
 ```text
 --cluster-node-0-port=8000  ⇄  cluster/node[0]/port = "8000"

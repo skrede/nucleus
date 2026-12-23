@@ -74,6 +74,9 @@ public:
         return true;
     }
 
+    // The path of the last write that was parked, every ordinal in brackets.
+    const key_path &latest() const { return m_parked.back().path; }
+
     // The path with each plain ordinal in brackets: node/0/port becomes node[0]/port.
     expected<key_path, resolve_fold_error> addressed(
             const key_path &path, const std::set<std::string> &repeated,

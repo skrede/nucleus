@@ -4,6 +4,7 @@
 #include "nucleus/resolve/cli_ordinal.h"
 #include "nucleus/resolve/strain_ledger.h"
 #include "nucleus/resolve/container_marks.h"
+#include "nucleus/resolve/leaf_list_forms.h"
 #include "nucleus/resolve/preview_content.h"
 #include "nucleus/resolve/composed_content.h"
 #include "nucleus/resolve/keyed_merge_state.h"
@@ -58,12 +59,13 @@ class strain_preview
 public:
     strain_preview(const keyspace &building, const provenance &prov, const schema_registry &schema, const container_marks &marks,
                    const keyed_merge_state &keyed, const strain_ledger &ledger, const displaced_values &displaced, const cli_ordinal &overrides,
-                   const tree_tokenizer_registry &tokenizers, const substitution_budget &load_budget)
+                   const tree_tokenizer_registry &tokenizers, const substitution_budget &load_budget, const leaf_list_forms &lists)
             : m_content(building, prov, displaced, keyed)
             , m_schema(schema)
             , m_marks(marks)
             , m_keyed(keyed)
             , m_ledger(ledger)
+            , m_lists(lists)
             , m_overrides(overrides)
             , m_installed(tokenizers)
             , m_load_budget(load_budget)
@@ -93,7 +95,7 @@ public:
         const auto                own         = composition.own_value(composed, container.child(key).join(field));
         if(!own)
             return {true, {}, unexpected(resolve_error(resolve_errc::missing_field, "no own value"))};
-        auto content = composition.compose(composed, {m_repeated, m_chosen.merged});
+        auto content = composition.compose(composed, {m_repeated, m_chosen.merged, m_lists.indexed_leaves()});
         if(!content)
             return {false, {}, unexpected(resolve_error(resolve_errc::missing_field, content.error().message))};
         ordinal_compaction(content.value().collections).compact(content.value());
@@ -115,6 +117,7 @@ private:
     const container_marks         &m_marks;
     const keyed_merge_state       &m_keyed;
     const strain_ledger           &m_ledger;
+    const leaf_list_forms         &m_lists;
     const cli_ordinal             &m_overrides;
     const tree_tokenizer_registry &m_installed;
     const substitution_budget     &m_load_budget;
@@ -155,14 +158,15 @@ private:
         if(m_view.building.contains(target) || preview_content::covers(m_chosen, path) || !m_schema.canonical(path).key.empty())
             return;
         preview_selection alone;
-        m_content.lay(alone, path);
+        m_content.lay_read(alone, path, m_lists.indexed_lists());
         if(const std::string merged = m_keyed.unnamed_around(path); !merged.empty())
             alone.merged.insert(merged);
         m_chosen.paths.insert(path);
         preview_part part    = m_content.laid(alone);
-        auto         content = composing(part).compose({{}, {}, &scope}, {m_repeated, alone.merged});
+        auto         content = composing(part).compose({{}, {}, &scope}, {m_repeated, alone.merged, m_lists.indexed_leaves()});
         if(!content)
             return;
+        ordinal_compaction(content.value().collections).compact(content.value());
         lay(part, std::move(content).value());
         m_marks.withdrawn_from(part.building, part.origins);
         if(const value *held = part.building.find(target))

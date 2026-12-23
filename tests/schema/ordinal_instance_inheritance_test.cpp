@@ -119,8 +119,10 @@ TEST_CASE("a repeated instance is inherited whole or not at all", "[schema][ordi
     CHECK(shown({nodes, {{"server[0]/node[0]/label", "x"}}}) == "loaded server[0]/node[0]/label=x server[0]/node[1]/port=443");
     CHECK(shown({{{"server/node[0]/port", "80"}, {"server/node[1]/port", "443"}, {"server[0]/node[0]/label", "x"}}}) == "loaded server[0]/node[0]/label=x server[0]/node[1]/port=443");
     CHECK(shown({{{"server[0]/node[0]/label", "x"}}, nodes}) == "loaded server[0]/node[0]/port=80 server[0]/node[1]/port=443");
-    CHECK(shown({{{"server/tag[0]", "a"}, {"server/tag[1]", "b"}, {"server[0]/tag[0]", "c"}, {"server[1]/host", "h"}}}) ==
+    CHECK(shown({{{"server/tag", "a"}, {"server/tag", "b"}, {"server[0]/tag", "c"}, {"server[1]/host", "h"}}}) ==
           "loaded server[0]/tag[0]=c server[1]/host=h server[1]/tag[0]=a server[1]/tag[1]=b");
+    CHECK(shown({{{"server/tag[0]", "a"}, {"server/tag[1]", "b"}, {"server[0]/tag[0]", "c"}, {"server[1]/host", "h"}}}) ==
+          "loaded server[0]/tag[0]=c server[0]/tag[1]=b server[1]/host=h server[1]/tag[0]=a server[1]/tag[1]=b");
 }
 
 TEST_CASE("the nodes of an instance named by ordinal keep their ordinals", "[schema][ordinal][inheritance]")

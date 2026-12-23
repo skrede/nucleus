@@ -33,10 +33,11 @@ namespace nucleus {
 class keyed_divert
 {
 public:
-    keyed_divert(keyed_merge_state &keyed, const schema_registry &schema, const layer_fold &layers, const repeated_sweep &sweep)
+    keyed_divert(keyed_merge_state &keyed, const schema_registry &schema, layer_fold &layers, const repeated_sweep &sweep)
             : m_keyed(keyed)
             , m_layers(layers)
             , m_sweep(sweep)
+            , m_grouping(layers.lists())
             , m_schema(schema)
     {
     }
@@ -75,7 +76,7 @@ private:
     {
         if(auto empty = identifier_fault(site, value))
             return unexpected(error{errc::schema_violation, nucleus::format("source '{}': entry '{}': {}", layer.label, entry.path, *empty)});
-        auto slot = m_grouping.slot(site, m_keyed.field_of(site.canonical), entry, layer.label, repeated_leaf(path));
+        auto slot = m_grouping.slot(site, m_keyed.field_of(site.canonical), entry, layer.label, m_schema.canonical_text(path));
         if(!slot)
             return unexpected(slot.error());
         if(auto addressed = require_addressed(site, slot.value().ordinal, entry, layer); !addressed)
@@ -85,14 +86,6 @@ private:
                                layer.rank, slot.value().ordinal, std::move(slot.value().suffix), std::move(value),
                                origin{layer.rank, layer.label, layer.owner, layer.inheritance_layer}});
         return {};
-    }
-
-    // Must agree with repeated_placement: a declared repeated leaf written without its own ordinal is minted the next one.
-    bool repeated_leaf(const key_path &path) const
-    {
-        const std::string declared = m_schema.canonical(path.str()).declared;
-        return m_layers.repeated_declared().contains(declared) && !m_layers.repeated_containers().contains(declared) &&
-                !key_path::is_indexed_segment(path.leaf());
     }
 
     // The keyed segment is indexed in the readdressed path, so only the repeated containers above and below the site are

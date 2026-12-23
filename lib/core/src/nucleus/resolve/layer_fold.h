@@ -2,6 +2,7 @@
 #define HPP_GUARD_NUCLEUS_RESOLVE_LAYER_FOLD_H
 
 #include "nucleus/resolve/resolve_types.h"
+#include "nucleus/resolve/leaf_list_forms.h"
 
 #include "nucleus/error.h"
 #include "nucleus/format.h"
@@ -53,9 +54,10 @@ public:
 
     std::vector<layered_handle *> begin_fold(std::span<layered_handle> layers)
     {
-        m_projection = m_schema.projection();
-        m_repeated_declared = repeated_declared_paths(m_schema);
+        m_projection          = m_schema.projection();
+        m_repeated_declared   = repeated_declared_paths(m_schema);
         m_repeated_containers = m_schema.repeated_container_paths();
+        m_lists.declare(m_repeated_declared, m_repeated_containers);
         return rank_order(layers);
     }
 
@@ -67,14 +69,14 @@ public:
         layer.handle->apply_projection(m_projection);
         m_pulled = layer.handle->pull();
         if(!m_pulled)
-            return unexpected(error{m_pulled.error().code, nucleus::format(
-                "source '{}': {}", layer.label, m_pulled.error().message)});
+            return unexpected(error{m_pulled.error().code, nucleus::format("source '{}': {}", layer.label, m_pulled.error().message)});
         return std::ref(m_pulled.value());
     }
 
     expected<void, resolve_fold_error> begin_layer(const config_source_batch &batch)
     {
         m_state = {};
+        m_lists.open_layer();
         return reject_extend_on_repeated(batch);
     }
 
@@ -100,16 +102,19 @@ public:
 
     layer_state &state() { return m_state; }
 
+    leaf_list_forms &lists() { return m_lists; }
+
 private:
     const schema_registry           &m_schema;
     std::vector<retained_buffer>    &m_buffers;
     std::vector<ranked_disposition> &m_dispositions;
-    layer_state             m_state;
-    schema_projection       m_projection;
+    layer_state                      m_state;
+    leaf_list_forms                  m_lists;
+    schema_projection                m_projection;
     // Held here so the pulled batch outlives the entry loop reading it.
-    config_source_result    m_pulled;
-    std::set<std::string>   m_repeated_declared;
-    std::set<std::string>   m_repeated_containers;
+    config_source_result  m_pulled;
+    std::set<std::string> m_repeated_declared;
+    std::set<std::string> m_repeated_containers;
 
     static std::vector<layered_handle *> rank_order(std::span<layered_handle> layers)
     {
@@ -119,7 +124,8 @@ private:
             ordered.push_back(&lh);
         // NOLINTNEXTLINE(bugprone-nondeterministic-pointer-iteration-order): ordered by the stable rank key, not by pointer address, so the result is deterministic.
         std::stable_sort(ordered.begin(), ordered.end(),
-                         [](const layered_handle *a, const layered_handle *b) {
+                         [](const layered_handle *a, const layered_handle *b)
+                         {
                              return a->rank < b->rank;
                          });
         return ordered;
@@ -131,11 +137,11 @@ private:
         for(const extend_disposition &d : batch.dispositions)
             if(m_repeated_containers.contains(d.container_path))
                 return unexpected(error{errc::layering_violation,
-                    nucleus::format(
-                        "extend= targeting repeated container '{}' is not "
-                        "supported: a repeated container composes across layers "
-                        "by ordinal instance, not by extension",
-                        d.container_path)});
+                                        nucleus::format(
+                                                "extend= targeting repeated container '{}' is not "
+                                                "supported: a repeated container composes across layers "
+                                                "by ordinal instance, not by extension",
+                                                d.container_path)});
         return {};
     }
 };

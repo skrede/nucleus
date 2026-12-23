@@ -3,6 +3,7 @@
 
 #include "nucleus/resolve/resolve_types.h"
 #include "nucleus/resolve/replacement_index.h"
+#include "nucleus/resolve/ordinal_compaction.h"
 
 #include "nucleus/error.h"
 #include "nucleus/format.h"
@@ -67,6 +68,8 @@ public:
                                                                                 "{} instance(s) exist; out of range",
                                                                                 patch.ordinal, patch.container, existing.size())});
         }
+        for(const std::string &list : m_lists)
+            close_leaf_list(building, prov, list);
         return {};
     }
 
@@ -76,6 +79,7 @@ private:
     slot_holders                                              m_holders;
     const replacement_index                                  &m_replaced;
     replacement_index                                         m_shared_replaced;
+    std::set<std::string>                                     m_lists;
     const std::vector<ordinal_patch>                         &m_parked;
     std::map<std::string, std::set<std::size_t>, std::less<>> m_ordinals;
 
@@ -145,7 +149,7 @@ private:
             write(building, prov, patch, key_path::parse(holder + inside).value());
     }
 
-    // A flag may name an inner instance by a bracket, which adds that instance.
+    // A flag may name an inner instance or the element of a list by a bracket, which adds it. No other value stands at an ordinal.
     void write(keyspace &building, provenance &prov, const ordinal_patch &patch, const key_path &target)
     {
         const std::string path  = target.str();
@@ -155,6 +159,8 @@ private:
         building.set(target, patch.val);
         prov.record(path, patch.prov);
         note(path);
+        if(path.ends_with(']'))
+            m_lists.insert(path.substr(0, path.rfind('[')));
     }
 };
 

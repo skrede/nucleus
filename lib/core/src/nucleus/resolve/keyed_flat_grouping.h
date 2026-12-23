@@ -3,6 +3,7 @@
 
 #include "nucleus/resolve/resolve_types.h"
 #include "nucleus/resolve/repeated_sweep.h"
+#include "nucleus/resolve/leaf_list_forms.h"
 
 #include "nucleus/error.h"
 #include "nucleus/format.h"
@@ -58,6 +59,11 @@ class keyed_flat_grouping
     };
 
 public:
+    explicit keyed_flat_grouping(leaf_list_forms &lists)
+            : m_lists(lists)
+    {
+    }
+
     void reset()
     {
         m_containers.clear();
@@ -65,7 +71,7 @@ public:
     }
 
     expected<keyed_slot, resolve_fold_error>
-    slot(const keyed_site &site, const std::string &field, const keyspace_entry &entry, const std::string &label, bool repeated_leaf)
+    slot(const keyed_site &site, const std::string &field, const keyspace_entry &entry, const std::string &label, const std::string &declared)
     {
         container_state &state   = m_containers[site.container];
         const bool       indexed = key_path::is_indexed_segment(site.segment);
@@ -76,20 +82,29 @@ public:
         const std::uint64_t written = indexed ? key_path::ordinal_of(site.segment) : 0;
         keyed_slot          placed{indexed ? static_cast<std::size_t>(written) : (state.identifiers == 0 ? 0 : state.identifiers - 1), site.suffix};
         // Minted before the repeated-field check, so each value of a repeated leaf is a field of its own.
-        auto minted = repeated_leaf ? mint(site, std::move(placed), entry, label) : expected<keyed_slot, resolve_fold_error>(std::move(placed));
-        if(!minted || indexed)
-            return minted;
-        return join(state, site, std::move(minted).value(), field, entry, label);
+        auto element = list_element(site, std::move(placed), declared, entry, label);
+        if(!element || indexed)
+            return element;
+        return join(state, site, std::move(element).value(), field, entry, label);
     }
 
 private:
+    leaf_list_forms                       &m_lists;
     std::map<std::string, std::size_t>     m_leaf_ordinals;
     std::map<std::string, container_state> m_containers;
 
-    expected<keyed_slot, resolve_fold_error> mint(const keyed_site &site, keyed_slot placed, const keyspace_entry &entry, const std::string &label)
+    // Must agree with repeated_placement: a repeated leaf written without its own ordinal is minted the next one.
+    expected<keyed_slot, resolve_fold_error> list_element(const keyed_site &site, keyed_slot placed, const std::string &declared, const keyspace_entry &entry, const std::string &label)
     {
+        if(!m_lists.declares(declared))
+            return placed;
         const std::string instance = site.container + "[" + std::to_string(placed.ordinal) + "]" + key_path::separator;
-        auto              minted   = repeated_sweep::mint_leaf_ordinal(entry, instance + placed.suffix, label, m_leaf_ordinals);
+        const std::string path     = instance + placed.suffix;
+        if(auto noted = m_lists.note(path, declared, entry, label); !noted)
+            return unexpected(noted.error());
+        if(path.ends_with(']'))
+            return placed;
+        auto minted = repeated_sweep::mint_leaf_ordinal(entry, path, label, m_leaf_ordinals);
         if(!minted)
             return unexpected(minted.error());
         placed.suffix = minted.value().str().substr(instance.size());

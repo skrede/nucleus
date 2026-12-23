@@ -87,7 +87,7 @@ public:
         const auto deferred = m_cli.defer(parsed.value(), m_layers.repeated_containers(), entry, expanded.value(), layer);
         if(!deferred)
             return unexpected(deferred.error());
-        return deferred.value() ? expected<void, resolve_fold_error>{} : store(parsed.value(), entry, expanded.value(), layer);
+        return deferred.value() ? note_override(entry, layer) : store(parsed.value(), entry, expanded.value(), layer);
     }
 
     expected<void, resolve_fold_error> verdict(expected<void, resolve_fold_error> folded) const { return m_admission.verdict(std::move(folded)); }
@@ -135,6 +135,13 @@ private:
         return std::move(parsed).value();
     }
 
+    // An override gives a list one of its forms as any other entry of the layer does.
+    expected<void, resolve_fold_error> note_override(const keyspace_entry &entry, const layered_handle &layer)
+    {
+        const key_path &path = m_cli.latest();
+        return m_layers.lists().note(path.str(), m_schema.canonical_text(path), entry, layer.label);
+    }
+
     // What is not parked as an override names its instances, so a plain ordinal stands for the bracketed one from here on.
     expected<void, resolve_fold_error>
     store(const key_path &written, const keyspace_entry &entry, std::string &text, const layered_handle &layer)
@@ -170,7 +177,7 @@ private:
         const std::string written = path.str();
         if(const std::string *collection = m_keyed.collection_of(declared))
             return m_keyed.introduced_instance(*collection, declared, written, text);
-        if(key_path::is_indexed_segment(path.leaf()) || !m_layers.repeated_declared().contains(declared) || m_layers.repeated_containers().contains(declared))
+        if(key_path::is_indexed_segment(path.leaf()) || !m_layers.lists().declares(declared))
             return written;
         const auto &minted = m_layers.state().leaf_ordinals;
         const auto  next   = minted.find(written);

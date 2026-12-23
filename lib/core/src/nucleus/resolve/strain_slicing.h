@@ -8,6 +8,7 @@
 #include "nucleus/resolve/strain_ledger.h"
 #include "nucleus/resolve/strain_preview.h"
 #include "nucleus/resolve/container_marks.h"
+#include "nucleus/resolve/leaf_list_forms.h"
 #include "nucleus/resolve/settled_content.h"
 #include "nucleus/resolve/displaced_values.h"
 #include "nucleus/resolve/strain_selection.h"
@@ -51,21 +52,22 @@ public:
     strain_slicing(keyspace &building, provenance &prov, const schema_registry &schema, const keyed_merge_state &keyed,
                    const std::vector<ranked_disposition> &dispositions, std::vector<std::string> &keyed_satisfied,
                    const displaced_values &displaced, const cli_ordinal &overrides, const tree_tokenizer_registry &tree_tokenizer,
-                   const substitution_budget &budget, const container_marks &marks, const strain_ledger &ledger)
+                   const substitution_budget &budget, const container_marks &marks, const strain_ledger &ledger, const leaf_list_forms &lists)
             : m_building(building)
             , m_provenance(prov)
             , m_ledger(ledger)
+            , m_lists(lists)
             , m_schema(schema)
             , m_keyed(keyed)
             , m_overrides(overrides)
             , m_displaced(displaced)
             , m_keyed_satisfied(keyed_satisfied)
             , m_composition(building, prov, schema, keyed, displaced, ledger)
-            , m_preview(building, prov, schema, marks, keyed, ledger, displaced, overrides, tree_tokenizer, budget)
+            , m_preview(building, prov, schema, marks, keyed, ledger, displaced, overrides, tree_tokenizer, budget, lists)
             , m_selection(schema)
             , m_layer_rules(prov, dispositions)
             , m_unique(building, schema, m_layer_rules, m_preview)
-            , m_settled(building, prov, schema, keyed)
+            , m_settled(building, prov, schema, keyed, lists)
     {
     }
 
@@ -80,8 +82,11 @@ public:
     slice(const std::optional<std::string> &selection, strain_scope_policy policy)
     {
         if(m_ledger.strains().empty())
+        {
             if(auto settled = settle_unselected(); !settled)
                 return settled;
+            m_settled.close_lists();
+        }
         if(auto declared = m_selection.require_declared_key(selection); !declared)
             return unexpected(declared.error());
 
@@ -102,6 +107,7 @@ private:
     const keyspace           &m_building;
     const provenance         &m_provenance;
     const strain_ledger      &m_ledger;
+    const leaf_list_forms    &m_lists;
     const schema_registry    &m_schema;
     const keyed_merge_state  &m_keyed;
     const cli_ordinal        &m_overrides;
@@ -117,7 +123,7 @@ private:
     // Without inheritance only a collection merged by key moves, and only an override asks what replaced the stored values.
     expected<void, resolve_fold_error> settle_unselected()
     {
-        template_inheritance inheritance(m_building, m_provenance, m_schema, m_keyed, m_displaced, m_ledger);
+        template_inheritance inheritance(m_building, m_provenance, m_schema, m_keyed, m_displaced, m_ledger, m_lists);
         if(inheritance.applies())
             return m_settled.settle_inherited(m_composition, inheritance);
         if(m_keyed.unnamed().empty() && !m_overrides.any_parked())

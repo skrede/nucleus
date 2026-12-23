@@ -23,15 +23,21 @@ builder.register_element(
 
 | Mode | Identifier only in lower | only in higher | same identifier in both layers |
 |------|--------------------------|----------------|--------------------------------|
-| `replace_by_ordinal` (default) | repeated container: kept unless the higher layer addresses its ordinal; repeated leaf: kept only when the higher layer omits the leaf | repeated container: kept; repeated leaf: the higher layer's whole list | repeated container: higher whole instance wins; repeated leaf: higher whole list wins |
+| `replace_by_ordinal` (default) | repeated container: kept unless the higher layer addresses its ordinal; repeated leaf: kept unless the higher layer gives the list without ordinals | kept | repeated container: higher whole instance wins; repeated leaf: the higher element wins at an ordinal, the higher whole list without ordinals |
 | `unite` | kept | kept | **loud error** (duplicate across layers; strict-additive, no override) |
 | `replace_by_key` | kept | kept | higher layer's **whole element** replaces the lower's |
 
 - **`replace_by_ordinal`** is the default. A repeated container composes by ordinal position:
   each instance the higher layer supplies replaces, whole, the lower layer's instance at that
-  ordinal, and an instance the higher layer does not address stays in place. For a repeated leaf,
-  the unit is the whole value list under one enclosing instance: a higher layer that supplies the
-  leaf replaces the lower list entirely, even when the higher list contains one value.
+  ordinal, and an instance the higher layer does not address stays in place. A repeated leaf is a
+  list of values under one enclosing instance, and the form of the entry decides what it replaces.
+  Entries without an ordinal, `cluster/tag=z`, are the whole list: they replace the lower one
+  entirely, even with one value. A document always writes a list this way. An ordinal addresses one
+  element: over the tags `a` and `b`, `cluster/tag[0]=z` gives `z` and `b`, and `cluster/tag[2]=z`
+  over the tag `a` gives `a` and `z`. One layer uses one form for a list; a mix is refused with
+  `errc::layering_violation`. After the last layer the list closes up, so its ordinals run from `0`
+  without a gap, everywhere and under every mode. A repeated container keeps its gaps, except inside
+  a selected instance.
 - **`unite`** unions the layers. It is strict-additive: re-introducing an existing identifier
   in a higher layer is a loud error (additions only, never an accidental override).
   So is an identifier that a named instance gives and also inherits, from content of the same
@@ -45,7 +51,7 @@ A container with a primary key and no explicit keyed merge mode follows selected
 composition. The chosen strain's transient key segment is consumed while its entries are re-laid
 onto the declared resolved paths. Within a repeated container, a higher-rank entry the scope policy
 admits replaces, whole, the innermost instance it addresses; sibling instances stay in place. A
-repeated leaf remains a whole-list unit under one enclosing instance.
+repeated leaf is replaced as a whole list or by its elements, as outside a selected instance.
 
 After the selected entries are re-laid, surviving instances are re-indexed to contiguous ordinals in
 their existing relative order. Layering does not reorder surviving instances, and an instance that
@@ -83,7 +89,9 @@ The namespace may sit at `anchor::root()` when the repeated element is a top-lev
 Surviving instances are re-indexed to contiguous ordinals in a stable order
 (defining-layer rank, then original ordinal), and provenance travels with every instance.
 Within an instance the shape is the one stored without a merge mode: a repeated leaf keeps
-every value, at `endpoints/output[0]/tag[0]` and `endpoints/output[0]/tag[1]`.
+every value, at `endpoints/output[0]/tag[0]` and `endpoints/output[0]/tag[1]`. Its ordinals close
+up, so `endpoints/output[0]/tag[2]` alone loads as `tag[0]`, and a nested repeated container keeps
+its gaps outside a selected instance.
 A path must give the ordinal of each repeated element nested in the instance or enclosing the
 collection (`endpoints/output[0]/hop[0]/host`), or the load fails with `errc::malformed_source`.
 The merge runs after all layers are folded. In a load with a named instance it runs for the
@@ -104,9 +112,10 @@ next identifier, so an instance may leave an optional field out. Within one laye
   identifier for the collection; with more, the load fails with `errc::layering_violation`.
 - A field given twice within one instance is refused with `errc::layering_violation`, which
   catches a source that lists every name first and every address after.
-- One layer uses one form for a collection, explicit ordinals or plain entries; a mix is
-  refused. Different layers may use different forms, and an argv ordinal override
-  (`--endpoints-output-0-addr`) patches the merged instance.
+- One layer uses one form for a collection, explicit ordinals or plain entries; a mix is refused.
+  The same holds for each list of repeated leaves inside an instance. Different layers may use
+  different forms, and an argv ordinal override (`--endpoints-output-0-addr`) patches the merged
+  instance.
 - An empty container element (`endpoints/output/tls` written empty) is a field like any other.
 - A collection under two instances of a repeated parent is grouped per parent.
 - The same identifier twice opens two instances, refused as a duplicate within the layer.

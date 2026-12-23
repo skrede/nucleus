@@ -3,10 +3,12 @@
 
 #include "nucleus/resolve/resolve_types.h"
 #include "nucleus/resolve/strain_ledger.h"
+#include "nucleus/resolve/leaf_list_forms.h"
 #include "nucleus/resolve/composed_content.h"
 #include "nucleus/resolve/displaced_values.h"
 #include "nucleus/resolve/keyed_merge_state.h"
 #include "nucleus/resolve/replacement_index.h"
+#include "nucleus/resolve/ordinal_compaction.h"
 #include "nucleus/resolve/content_composition.h"
 
 #include "nucleus/expected.h"
@@ -40,13 +42,14 @@ class template_inheritance
 
 public:
     template_inheritance(const keyspace &building, const provenance &prov, const schema_registry &schema, const keyed_merge_state &keyed,
-                         const displaced_values &displaced, const strain_ledger &ledger)
+                         const displaced_values &displaced, const strain_ledger &ledger, const leaf_list_forms &lists)
             : m_building(building)
             , m_provenance(prov)
             , m_schema(schema)
             , m_keyed(keyed)
             , m_displaced(displaced)
             , m_ledger(ledger)
+            , m_lists(lists)
             , m_container(primary_keyed_container(schema.elements()).str())
     {
     }
@@ -66,15 +69,16 @@ public:
         split(m_container + key_path::separator);
         split(m_container + "[");
         split_sweeps();
-        const std::set<std::string> closing_up;
+        const std::set<std::string> containers;
         composed_content            content;
         for(auto &[instance, held] : m_instances)
         {
             inherit(held);
             const content_composition composition(held.building, held.origins, m_schema, m_keyed, held.displaced, m_ledger);
-            auto                      composed = composition.compose({instance + key_path::separator, {}, nullptr}, {closing_up, m_merged});
+            auto                      composed = composition.compose({instance + key_path::separator, {}, nullptr}, {containers, m_merged, m_lists.indexed_leaves()});
             if(!composed)
                 return composed;
+            ordinal_compaction(composed.value().collections).compact(composed.value());
             content.values.merge(composed.value().values);
             for(const auto &[unit, precedence] : composed.value().replaced.all())
                 content.replaced.replace(unit, precedence);
@@ -89,6 +93,7 @@ private:
     const keyed_merge_state    &m_keyed;
     const displaced_values     &m_displaced;
     const strain_ledger        &m_ledger;
+    const leaf_list_forms      &m_lists;
     std::string                 m_container;
     part                        m_template;
     std::set<std::string>       m_merged;

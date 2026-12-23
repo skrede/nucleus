@@ -79,6 +79,14 @@ public:
         m_sweeps.around(path, chosen.swept);
     }
 
+    // The whole list decides which element of it stands at an ordinal once it closes up.
+    void lay_read(preview_selection &chosen, const std::string &path, const std::set<std::string> &closing_up) const
+    {
+        lay(chosen, path);
+        if(const std::string list = path.substr(0, path.rfind('[')); path.ends_with(']') && closing_up.contains(list))
+            lay_below(chosen, list + "[");
+    }
+
     std::vector<std::string> lay_below(preview_selection &chosen, const std::string &prefix) const
     {
         chosen.ranges.push_back(prefix);

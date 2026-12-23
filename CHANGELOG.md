@@ -230,11 +230,11 @@ additions. Entries describe behavior, not internals.
   `cluster/server/a/route[0]/{port=80, method=get}` under a later source's
   `cluster/server/route[0]/method=patch` loads `route[0]` with the method `patch` alone, as it
   does in a container without a primary key. Under 0.4.2 it loaded `port=80` beside
-  `method=patch` &mdash; a silent value change. The same holds for a repeated leaf, for the
-  other order (a lower source without the key, a higher one with it), and for a layer of an
-  inheritance chain. Give every field of the instance in the higher layer, or override one
-  field on the command line with a plain ordinal, `--cluster-server-route-0-method=patch`,
-  which keeps the others.
+  `method=patch` &mdash; a silent value change. The same holds for a repeated leaf given
+  without ordinals, for the other order (a lower source without the key, a higher one with it),
+  and for a layer of an inheritance chain. Give every field of the instance in the higher
+  layer, or override one field on the command line with a plain ordinal,
+  `--cluster-server-route-0-method=patch`, which keeps the others.
 - **A repeated instance or a leaf list of the named instance now replaces the inherited one
   whole.** `<server><tag>x</tag><tag>y</tag></server>` beside
   `<server name="a"><tag>z</tag></server>` loads the one tag `z` for `a`; under 0.4.2 it loaded
@@ -249,6 +249,31 @@ additions. Entries describe behavior, not internals.
   and the second mixed the two lists. This turns a previously clean load into a failure. Use
   one form for the value. Different fields of the instance may still use different forms, and a
   field outside any repeated instance still loads the value that names the instance.
+- **A layer that gives one leaf list both with ordinals and without is now refused.**
+  `cluster/node[0]/tag[0]=a` with `cluster/node[0]/tag=b` in one layer fails the load with
+  `errc::layering_violation` quoting both entries, in either order and at any ordinals, and so
+  does a flag `--cluster-node[0]-tag=b` beside the override `--cluster-node-0-tag[0]=a`. Under
+  0.4.2 the later of the two took `tag[0]` and the other was lost without an error; at another
+  ordinal both loaded. This turns a previously clean load into a failure. Use one form for a
+  list within a layer: explicit ordinals or plain entries. Different layers, and the lists of
+  two instances, may differ. The rule holds inside an element merged by key too, where 0.4.2
+  refused the mix with `errc::schema_violation` &mdash; a changed error code.
+- **A resolved leaf list no longer has a gap.** Its elements close up in the order of their
+  ordinals after the last layer, everywhere: at the root, in every instance and in an element
+  merged by key. A layer that replaces `cluster/node[0]` and gives only
+  `cluster/node[0]/tag[2]=z` loads `cluster/node[0]/tag[0]=z`, and over a lower
+  `cluster/node[0]/tag=a` the entry `cluster/node[0]/tag[2]=z` alone loads the tags `a` and
+  `z`, at `tag[0]` and `tag[1]`. Under 0.4.2 both loaded `z` at `tag[2]`, the second without
+  `a` &mdash; a silent value change. A reference reads the closed list, so `${rel:tag[2]}` in
+  that node now fails the load with `errc::unresolved_token`. Read the list with `get_all`, or
+  by its position. Repeated containers outside a selected instance keep their gaps.
+- **An ordinal on a list element now replaces that element alone.** Over a lower
+  `cluster/node[0]/tag=a, cluster/node[0]/tag=b`, a layer's `cluster/node[0]/tag[0]=z` loads the
+  tags `z` and `b`. Under 0.4.2 it replaced the whole list and loaded `z` alone &mdash; a silent
+  value change. The same holds in a selected instance and for the list that an instance
+  inherits. To replace the whole list, write it without ordinals: `cluster/node[0]/tag=z`. An
+  environment or argv artifact writes the ordinals, so over a base with a longer list than the
+  one it was made from, the further elements stay.
 - **A plain ordinal overrides one field only when argv writes it.** From a runtime or
   environment source, or a source of your own, `cluster/node/0/port=9` now names the instance
   as `cluster/node[0]/port=9` does and replaces it whole: over `node[0]/{label=L, port=1}` it
@@ -406,13 +431,14 @@ additions. Entries describe behavior, not internals.
   one.
 - **An instance named by ordinal now inherits the content that names no instance.** With
   `cluster/server/host=h` beside `cluster/server[0]/port=1` and `cluster/server[1]/port=2`,
-  both servers load `host=h`, and `cluster/server/host` is no longer in the result. Under
-  0.4.2 the content loaded as written and no server had a `host` &mdash; a silent value change.
-  The provenance of an inherited value names the source that gave it. Of a repeated container
-  an instance inherits whole instances, of a repeated leaf the whole list, and a collection
-  merged by key merges by its mode. Read the value from an instance, or, to keep it out of
-  them, give it in the instances that should hold it. Instances named by key inherit as
-  before, and content beside which nothing names an instance stays as written.
+  both servers load `host=h`, and `cluster/server/host` is no longer in the result. Under 0.4.2
+  the content loaded as written and no server had a `host` &mdash; a silent value change. The
+  provenance of an inherited value names the source that gave it. Of a repeated container an
+  instance inherits whole instances, of a repeated leaf the whole list or, beside elements that
+  the instance gives with ordinals, the other elements, and a collection merged by key merges
+  by its mode. Read the value from an instance, or, to keep it out of them, give it in the
+  instances that should hold it. Instances named by key inherit as before, and content beside
+  which nothing names an instance stays as written.
 - **A reference to that content now has to name an instance.** `${rel:server/host}` in
   `cluster/label` found `cluster/server/host` beside `cluster/server[0]/port` under 0.4.2, and
   now fails the load with `errc::unresolved_token`, which turns a previously clean load into a

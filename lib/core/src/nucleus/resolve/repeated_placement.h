@@ -79,9 +79,9 @@ private:
         auto target = sweep_target(site);
         if(!target)
             return unexpected(std::move(target).error());
-        // An instance that holds only empty container elements replaces no earlier one, so an empty element records only
-        // the version it overwrites; any other entry of it sweeps as usual.
-        if(!site.empty_container)
+        // An instance that holds only empty container elements replaces no earlier one, and an ordinal on a repeated leaf addresses one
+        // element of the list. Such an entry records only the version it overwrites.
+        if(!site.empty_container && !(site.scope_is_leaf && key_path::is_indexed_segment(site.path.leaf())))
             sweep_once(site);
         else
             m_sweep.record_overwritten(target.value());
@@ -102,7 +102,11 @@ private:
 
     expected<key_path, resolve_fold_error> sweep_target(const entry_site &site)
     {
-        if(!site.scope_is_leaf || key_path::is_indexed_segment(site.path.leaf()))
+        if(!site.scope_is_leaf)
+            return site.path;
+        if(auto noted = m_layers.lists().note(site.path.str(), site.scope, site.entry, site.layer.label); !noted)
+            return unexpected(noted.error());
+        if(key_path::is_indexed_segment(site.path.leaf()))
             return site.path;
         return repeated_sweep::mint_leaf_ordinal(site.entry, site.sweep_unit.str(),
                                                  site.layer.label,

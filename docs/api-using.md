@@ -232,6 +232,12 @@ The rule holds when the routes are merged by key: a layer setting only
 rest of `node[1]`, whereas a layer setting `cluster/node[1]/port` replaces
 `node[1]` with its routes and keeps only the routes it supplies itself.
 
+A repeated leaf written without ordinals is replaced as a whole list, and an ordinal
+addresses one element of it: over `config/tags=a, config/tags=b`, a higher layer's
+`config/tags=z` leaves the one tag `z`, and `config/tags[0]=z` gives `z` and `b`. A layer
+that writes one list in both forms is refused with `errc::layering_violation`. See
+[the merge modes](keyed-composition.md).
+
 The rule holds inside a selected instance too. With `a` selected, a higher layer that
 gives `cluster/server/route[0]/method=patch` over
 `cluster/server/a/route[0]/{port=80, method=get}` leaves `route[0]` with the method
@@ -426,7 +432,8 @@ this way gives the others nothing.
 Anonymous instances (no primary-key value) are templates: they compose in
 document order and are inherited by all named instances. A plain field of the named
 instance wins over the inherited one. Of a repeated container, inheritance fills in
-whole instances, never fields within one, and of a repeated leaf the whole list:
+whole instances, never fields within one, and of a repeated leaf the whole list, or the
+other elements when the instance gives its own with ordinals:
 
 ```xml
 <server><route><port>80</port></route><route><port>443</port></route></server>
@@ -479,7 +486,8 @@ them:
 - The own value of an instance wins within a layer and over lower layers, and a template in a
   higher layer wins over it. Nothing is selected, so no scope policy keeps either out.
 - Of a repeated container an instance inherits whole instances, never fields within one, and of
-  a repeated leaf the whole list. Its nodes keep their ordinals. A collection merged by key is
+  a repeated leaf the whole list, or the other elements when it gives its own with ordinals.
+  Its nodes keep their ordinals. A collection merged by key is
   [merged by its keys](keyed-composition.md#interactions).
 - A command-line override of a slot, `--cluster-server-node-0-port=5`, applies in every
   instance that holds `node[0]` once it has inherited. It is refused when none does.
@@ -870,6 +878,9 @@ invalid `config`; the unchecked map constructors are internal to resolution.
 Repeated paths (both repeated containers and repeated leaves) are stored as
 indexed scalars in the internal map: `"config/tags[0]"="a"`,
 `"cluster/node[0]/port"="80"`, `"cluster/node[1]/port"="90"`.
+The ordinals of a repeated leaf that `load_config()` resolved run from `0` without a gap,
+whatever ordinals the layers wrote. Those of a repeated container may leave one, except
+inside a selected instance.
 Every concrete instance of one canonical leaf agrees on which path segments
 are indexed. A plain leaf and indexed instances of that same leaf cannot
 coexist: `tags` conflicts with `tags[0]`, and a plain `route` leaf in one node

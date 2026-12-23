@@ -51,7 +51,8 @@ public:
     expected<composed_content, resolve_fold_error> compose(const composed_instance &instance, const content_reach &reach) const
     {
         composed_content content;
-        content.replaced = m_admission.replacements(instance, m_displaced);
+        content.replaced    = m_admission.replacements(instance, m_displaced);
+        content.collections = reach.lists;
         for(const key_path &path : m_building.paths())
             if(auto offered = offer(instance, reach.repeated, path.str(), *m_building.find(path), *m_provenance.of(path.str()), content); !offered)
                 return unexpected(offered.error());
@@ -66,7 +67,8 @@ public:
     expected<composed_content, resolve_fold_error> compose_merged(const composed_instance &instance, const content_reach &reach) const
     {
         composed_content content;
-        content.replaced = m_admission.replacements(instance, m_displaced);
+        content.replaced    = m_admission.replacements(instance, m_displaced);
+        content.collections = reach.lists;
         if(auto merged = m_merge.compose(instance, reach, content); !merged)
             return unexpected(merged.error());
         return content;
@@ -124,21 +126,20 @@ private:
         return keep(instance, std::move(at).value(), {val, prov, ranked, own}, content);
     }
 
-    // Equal precedence on both sides means one flat layer that names the instance in one entry and not in the other. What is left of
-    // a leaf list comes from one layer, so its first element shows the form of the whole list. Empty for a container's mark.
-    std::string given_twice(const content_site &at, const held_value &held, const composed_content &content) const
+    // Equal precedence on both sides means one flat layer that names the instance in one entry and not in the other. A leaf list is one
+    // value there, whichever elements each form gives. Empty for a container's mark.
+    std::string given_twice(const content_site &at, const held_value &held, composed_content &content) const
     {
         const std::size_t bracket = at.unified.rfind('[');
         if(bracket == std::string::npos)
             return {};
-        const bool        list  = at.unified.back() == ']';
-        const std::string first = list ? at.unified.substr(0, bracket + 1) : at.unified;
-        const auto        there = content.values.lower_bound(first);
-        if(there == content.values.end() || !(list ? there->first.starts_with(first) : there->first == first))
-            return {};
-        if(there->second.own == held.own || there->second.precedence != held.precedence || m_schema.is_container(at.declared))
-            return {};
-        return at.unified.substr(0, list ? bracket : std::string::npos);
+        std::string unit  = at.unified.substr(0, at.unified.back() == ']' ? bracket : std::string::npos);
+        bool        twice = false;
+        if(unit.size() == bracket)
+            twice = content.list_forms.try_emplace({unit, held.precedence}, held.own).first->second != held.own;
+        else if(const auto there = content.values.find(unit); there != content.values.end())
+            twice = there->second.own != held.own && there->second.precedence == held.precedence;
+        return twice && !m_schema.is_container(at.declared) ? unit : std::string{};
     }
 
     // The identity leaf is read-only: content that names no instance may restate the key, and the instance's own value stays.

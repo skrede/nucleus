@@ -4,6 +4,8 @@
 #include "nucleus/resolve/composed_content.h"
 
 #include "nucleus/keyspace/key_path.h"
+#include "nucleus/keyspace/keyspace.h"
+#include "nucleus/keyspace/provenance.h"
 #include "nucleus/keyspace/canonical_path.h"
 
 #include <map>
@@ -20,8 +22,8 @@
 
 namespace nucleus {
 
-// Renumbers the instances of the named declared collections from zero, in their order. Every ordinal is read as it was written,
-// so moving an outer instance never invalidates an inner one.
+// Renumbers the instances of the named declared collections, or the elements of the named leaf lists, from zero, in their order.
+// Every ordinal is read as it was written, so moving an outer instance never invalidates an inner one.
 class ordinal_compaction
 {
     // The positions of the two brackets around an ordinal.
@@ -39,6 +41,8 @@ public:
 
     void compact(composed_content &content)
     {
+        if(m_collections.empty())
+            return;
         assign(content);
         std::map<std::string, held_value> values;
         for(auto &[path, held] : content.values)
@@ -108,6 +112,27 @@ private:
         return target.append(path, copied);
     }
 };
+
+// Renumbers the elements of one stored leaf list. No element moves up, so in ascending order the target is always free.
+inline void close_leaf_list(keyspace &building, provenance &prov, const std::string &list)
+{
+    const std::string               prefix = list + "[";
+    std::map<std::uint64_t, origin> elements;
+    for(auto at = prov.all().lower_bound(prefix); at != prov.all().end() && at->first.starts_with(prefix); ++at)
+        elements.emplace(key_path::ordinal_in_domain(std::string_view(at->first).substr(prefix.size(), at->first.size() - prefix.size() - 1)).value_or(0), at->second);
+    for(std::uint64_t next = 0; const auto &[ordinal, recorded] : elements)
+    {
+        const std::uint64_t target = next++;
+        if(target == ordinal)
+            continue;
+        const key_path from = key_path::parse(prefix + std::to_string(ordinal) + "]").value();
+        const key_path to   = key_path::parse(prefix + std::to_string(target) + "]").value();
+        building.set(to, *building.find(from));
+        building.remove(from);
+        prov.forget(from.str());
+        prov.record(to.str(), recorded);
+    }
+}
 
 }
 

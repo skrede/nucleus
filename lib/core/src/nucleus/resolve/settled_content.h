@@ -2,6 +2,7 @@
 #define HPP_GUARD_NUCLEUS_RESOLVE_SETTLED_CONTENT_H
 
 #include "nucleus/resolve/resolve_types.h"
+#include "nucleus/resolve/leaf_list_forms.h"
 #include "nucleus/resolve/composed_content.h"
 #include "nucleus/resolve/content_admission.h"
 #include "nucleus/resolve/keyed_merge_state.h"
@@ -28,11 +29,12 @@ namespace nucleus {
 class settled_content
 {
 public:
-    settled_content(keyspace &building, provenance &prov, const schema_registry &schema, const keyed_merge_state &keyed)
+    settled_content(keyspace &building, provenance &prov, const schema_registry &schema, const keyed_merge_state &keyed, const leaf_list_forms &lists)
             : m_building(building)
             , m_provenance(prov)
             , m_schema(schema)
             , m_keyed(keyed)
+            , m_lists(lists)
             , m_key()
             , m_replaced()
     {
@@ -47,7 +49,7 @@ public:
     expected<void, resolve_fold_error> settle(const content_composition &composition, const composed_instance &instance)
     {
         const std::set<std::string> repeated = m_schema.repeated_container_paths();
-        auto                        content  = composition.compose(instance, {repeated, m_keyed.unnamed()});
+        auto                        content  = composition.compose(instance, {repeated, m_keyed.unnamed(), m_lists.indexed_leaves()});
         if(!content)
             return unexpected(content.error());
         ordinal_compaction(content.value().collections).compact(content.value());
@@ -62,9 +64,10 @@ public:
     expected<void, resolve_fold_error> settle_merged(const content_composition &composition, const std::set<std::string> &collections)
     {
         const std::set<std::string> repeated = m_schema.repeated_container_paths();
-        auto                        content  = composition.compose_merged({{}, {}, nullptr}, {repeated, collections});
+        auto                        content  = composition.compose_merged({{}, {}, nullptr}, {repeated, collections, m_lists.indexed_leaves()});
         if(!content)
             return unexpected(content.error());
+        ordinal_compaction(content.value().collections).compact(content.value());
         lay(std::move(content).value());
         return {};
     }
@@ -87,11 +90,19 @@ public:
         return {};
     }
 
+    // The lists that stay where the fold put them. One that was composed has no gap left.
+    void close_lists()
+    {
+        for(const std::string &list : m_lists.indexed_lists())
+            close_leaf_list(m_building, m_provenance, list);
+    }
+
 private:
     keyspace                &m_building;
     provenance              &m_provenance;
     const schema_registry   &m_schema;
     const keyed_merge_state &m_keyed;
+    const leaf_list_forms   &m_lists;
     std::string              m_key;
     replacement_index        m_replaced;
 
