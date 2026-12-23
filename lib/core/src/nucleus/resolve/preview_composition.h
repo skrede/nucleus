@@ -51,7 +51,9 @@ public:
         auto content = over(part).compose(instance, {m_repeated, chosen.merged, m_lists.indexed_leaves()});
         if(!content)
             return unexpected(content.error());
-        ordinal_compaction(content.value().collections).compact(content.value());
+        // An element laid without the rest of its list would move to the front, and such a list has no gap to close.
+        if(!chosen.ranges.empty())
+            ordinal_compaction(content.value().collections).compact(content.value());
         preview_part laid;
         laid.replaced = std::move(content.value().replaced);
         lay_content(std::move(content).value(), laid.building, laid.origins);
