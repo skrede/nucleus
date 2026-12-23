@@ -1222,8 +1222,9 @@ the complete validated subtree; flat argv and environment output preserve
 concrete repeated paths as replayable overlays over the same structural base,
 spelled and anchored only as
 [CLI Grammar and Multi-Space Addressing](cli-grammar.md#ordinal-segment-rule--repeated-containers)
-defines. An overlay cannot remove what the base holds, and some artifacts are
-refused over it: [Flat replay and repeated anchors](cli-grammar.md#flat-replay-and-repeated-anchors)
+defines. An overlay cannot remove what the base holds, some artifacts are refused
+over it, and the argv artifact of a selected instance adds the key field where no
+source wrote it: [Flat replay and repeated anchors](cli-grammar.md#flat-replay-and-repeated-anchors)
 lists where a replay differs from the emitted configuration.
 
 The `emit_*` conveniences deliver the finished artifact to the destination's

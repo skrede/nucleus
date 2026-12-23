@@ -109,6 +109,8 @@ public:
 
     instance_name &name() { return m_name; }
 
+    const instance_name &name() const { return m_name; }
+
 private:
     const keyspace           &m_building;
     const provenance         &m_provenance;

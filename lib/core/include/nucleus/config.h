@@ -6,6 +6,8 @@
 #include "nucleus/expected.h"
 #include "nucleus/config_node.h"
 
+#include "nucleus/detail/unwritten_key.h"
+
 #include "nucleus/config_source/degradation.h"
 
 #include "nucleus/keyspace/key_path.h"
@@ -48,7 +50,7 @@ public:
 
     static expected<config, error> from_values(
             std::map<std::string, std::string> values,
-            provenance origins = {});
+            provenance                         origins = {});
 
     // Entry point for the walk API. Returns a root-anchored cursor backed by
     // this immutable config. The cursor holds a const pointer to *this; the config
@@ -92,21 +94,20 @@ public:
         {
             if(contains(key))
                 return unexpected(error{errc::missing_converter,
-                            "path '" + std::string(key) + "' declares no type converter"});
+                                        "path '" + std::string(key) + "' declares no type converter"});
             if(auto crossing = crossing_repeated_container(key); crossing)
                 return unexpected(error{errc::index_required,
-                    nucleus::format(
-                        "path '{}' crosses repeated container '{}' "
-                        "-- index required, {} instance(s)",
-                        key, crossing->path, crossing->count)});
+                                        nucleus::format(
+                                                "path '{}' crosses repeated container '{}' "
+                                                "-- index required, {} instance(s)",
+                                                key, crossing->path, crossing->count)});
             return unexpected(error{errc::absent_key,
-                        "path '" + std::string(key) + "' is absent"});
+                                    "path '" + std::string(key) + "' is absent"});
         }
         const T *typed = std::any_cast<T>(&it->second);
         if(typed == nullptr)
             return unexpected(error{errc::mismatched_type,
-                        "type mismatch for path '" + std::string(key)
-                        + "': stored type does not match requested type"});
+                                    "type mismatch for path '" + std::string(key) + "': stored type does not match requested type"});
         return *typed;
     }
 
@@ -122,8 +123,7 @@ public:
             const T *typed = std::any_cast<T>(&v);
             if(typed == nullptr)
                 return unexpected(error{errc::mismatched_type,
-                            std::string("type mismatch for path '") + k
-                            + "': stored element type does not match requested type"});
+                                        std::string("type mismatch for path '") + k + "': stored element type does not match requested type"});
             gathered.emplace_back(ordinal_sort_key(k), *typed);
         }
 
@@ -133,9 +133,9 @@ public:
         for(const auto &[candidate, ignored] : m_values)
             if(gather_path_matches(candidate, key))
                 return unexpected(error{errc::missing_converter,
-                            std::string("path '") + key + "' declares no type converter"});
+                                        std::string("path '") + key + "' declares no type converter"});
         return unexpected(error{errc::absent_key,
-                    std::string("path '") + key + "' is absent"});
+                                std::string("path '") + key + "' is absent"});
     }
 
     std::size_t size() const;
@@ -152,13 +152,15 @@ public:
 private:
     friend class config_node;
     friend class resolution_context;
+    friend const detail::unwritten_key *detail::unwritten_key_of(const config &loaded);
 
     config(std::map<std::string, std::string> values, provenance origins);
 
-    config(std::map<std::string, std::string> values,
-           std::map<std::string, std::any> typed,
-           provenance origins,
-           std::vector<degradation> degraded);
+    config(std::map<std::string, std::string>   values,
+           std::map<std::string, std::any>      typed,
+           provenance                           origins,
+           std::vector<degradation>             degraded,
+           std::optional<detail::unwritten_key> unwritten);
 
     struct repeated_container_crossing
     {
@@ -172,19 +174,16 @@ private:
                                     std::string_view query)
     {
         auto candidate_path = key_path::parse(candidate);
-        auto query_path = key_path::parse(query);
-        if(!candidate_path || !query_path
-           || candidate_path.value().size() != query_path.value().size())
+        auto query_path     = key_path::parse(query);
+        if(!candidate_path || !query_path || candidate_path.value().size() != query_path.value().size())
             return false;
         for(std::size_t i = 0; i < query_path.value().size(); ++i)
         {
-            const auto &left = candidate_path.value().segments()[i];
+            const auto &left  = candidate_path.value().segments()[i];
             const auto &right = query_path.value().segments()[i];
             if(key_path::base_name(left) != key_path::base_name(right))
                 return false;
-            if(key_path::is_indexed_segment(right)
-               && (!key_path::is_indexed_segment(left)
-                   || key_path::ordinal_of(left) != key_path::ordinal_of(right)))
+            if(key_path::is_indexed_segment(right) && (!key_path::is_indexed_segment(left) || key_path::ordinal_of(left) != key_path::ordinal_of(right)))
                 return false;
         }
         return true;
@@ -192,12 +191,13 @@ private:
 
     template<typename T>
     static std::vector<T> ordered_gather(
-        std::vector<std::pair<ordinal_key, T>> gathered)
+            std::vector<std::pair<ordinal_key, T>> gathered)
     {
         std::stable_sort(gathered.begin(), gathered.end(),
-            [](const auto &left, const auto &right) {
-                return left.first < right.first;
-            });
+                         [](const auto &left, const auto &right)
+                         {
+                             return left.first < right.first;
+                         });
         std::vector<T> result;
         result.reserve(gathered.size());
         for(auto &[order, value] : gathered)
@@ -215,24 +215,22 @@ private:
     }
 
     static std::optional<std::size_t> first_omitted_ordinal(
-        const key_path &candidate, const key_path &query)
+            const key_path &candidate, const key_path &query)
     {
         for(std::size_t i = 0; i < query.size(); ++i)
-            if(key_path::is_indexed_segment(candidate.segments()[i])
-               && !key_path::is_indexed_segment(query.segments()[i]))
+            if(key_path::is_indexed_segment(candidate.segments()[i]) && !key_path::is_indexed_segment(query.segments()[i]))
                 return i;
         return std::nullopt;
     }
 
     static std::optional<key_path> matching_prefix(
-        std::string_view candidate, const key_path &query)
+            std::string_view candidate, const key_path &query)
     {
         auto parsed = key_path::parse(candidate);
         if(!parsed || parsed->size() < query.size())
             return std::nullopt;
         std::vector<std::string> segments(
-                parsed->segments().begin(), parsed->segments().begin()
-                    + static_cast<std::ptrdiff_t>(query.size()));
+                parsed->segments().begin(), parsed->segments().begin() + static_cast<std::ptrdiff_t>(query.size()));
         key_path prefix(std::move(segments));
         if(!gather_path_matches(prefix.str(), query.str()))
             return std::nullopt;
@@ -255,13 +253,13 @@ private:
     }
 
     std::optional<repeated_container_crossing> crossing_repeated_container(
-        std::string_view key) const
+            std::string_view key) const
     {
         auto query = key_path::parse(key);
         if(!query)
             return std::nullopt;
         std::optional<std::size_t> first;
-        std::set<std::size_t> ordinals;
+        std::set<std::size_t>      ordinals;
         for(const auto &[candidate_text, ignored] : m_values)
         {
             auto candidate = matching_prefix(candidate_text, query.value());
@@ -272,8 +270,7 @@ private:
         if(!first)
             return std::nullopt;
         std::vector<std::string> segments(
-                query->segments().begin(), query->segments().begin()
-                    + static_cast<std::ptrdiff_t>(first.value() + 1));
+                query->segments().begin(), query->segments().begin() + static_cast<std::ptrdiff_t>(first.value() + 1));
         return repeated_container_crossing{
                 key_path(std::move(segments)).str(), ordinals.size()};
     }
@@ -282,18 +279,13 @@ private:
     // Typed values produced by the convert() pass. Indexed paths are keyed by
     // their full indexed path string (e.g. "cluster/node[0]/port").
     std::map<std::string, std::any, std::less<>> m_typed;
-    provenance m_provenance;
-    std::vector<degradation> m_degradations;
+    provenance                                   m_provenance;
+    std::vector<degradation>                     m_degradations;
+    std::optional<detail::unwritten_key>         m_unwritten_key;
 };
 
-}
-
-// ---------------------------------------------------------------------------
 // config_node method bodies -- defined here so they have access to the full
 // config class definition. config_node.h only forward-declares config.
-// ---------------------------------------------------------------------------
-
-namespace nucleus {
 
 inline config_node config_node::operator[](std::size_t index) const
 {
@@ -319,11 +311,11 @@ inline bool config_node::exists() const
     // begins with its bracket or child prefix. Prefixed keys are contiguous and
     // are the smallest keys >= the prefix, so one lower_bound probe suffices.
     const std::string indexed_prefix = m_path + "[";
-    auto it = values.lower_bound(indexed_prefix);
+    auto              it             = values.lower_bound(indexed_prefix);
     if(it != values.end() && it->first.starts_with(indexed_prefix))
         return true;
     const std::string child_prefix = m_path + key_path::separator;
-    it = values.lower_bound(child_prefix);
+    it                             = values.lower_bound(child_prefix);
     return it != values.end() && it->first.starts_with(child_prefix);
 }
 
@@ -334,13 +326,13 @@ inline node_kind config_node::kind() const
     // Root (empty path) is always a container -- it has no index.
     if(m_path.empty())
         return node_kind::container;
-    const auto &values = m_config->ordered_values();
+    const auto       &values         = m_config->ordered_values();
     const std::string indexed_prefix = m_path + "[";
-    auto it = values.lower_bound(indexed_prefix);
+    auto              it             = values.lower_bound(indexed_prefix);
     if(it != values.end() && it->first.starts_with(indexed_prefix))
         return node_kind::repeated;
     const std::string child_prefix = m_path + key_path::separator;
-    it = values.lower_bound(child_prefix);
+    it                             = values.lower_bound(child_prefix);
     if(it != values.end() && it->first.starts_with(child_prefix))
         return node_kind::container;
     return node_kind::scalar;
@@ -365,11 +357,11 @@ inline std::vector<config_node> config_node::children() const
     if(k == node_kind::repeated)
     {
         std::vector<std::size_t> const ordinals = distinct_ordinals();
-        std::vector<config_node> result;
+        std::vector<config_node>       result;
         result.reserve(ordinals.size());
         for(std::size_t const ord : ordinals)
             result.emplace_back(m_config,
-                m_path + "[" + std::to_string(ord) + "]");
+                                m_path + "[" + std::to_string(ord) + "]");
         return result;
     }
 
@@ -377,22 +369,22 @@ inline std::vector<config_node> config_node::children() const
     {
         // For the root node (empty path), every key is a direct child.
         // Otherwise, walk only the contiguous m_path + '/' prefix range.
-        const auto &values = m_config->ordered_values();
-        const bool is_root = m_path.empty();
-        const std::string child_prefix = is_root ? std::string{} : (m_path + key_path::separator);
+        const auto           &values       = m_config->ordered_values();
+        const bool            is_root      = m_path.empty();
+        const std::string     child_prefix = is_root ? std::string{} : (m_path + key_path::separator);
         std::set<std::string> seen_names;
         for(auto it = values.lower_bound(child_prefix);
             it != values.end() && it->first.starts_with(child_prefix); ++it)
         {
-            const std::string &key = it->first;
+            const std::string     &key = it->first;
             std::string_view const remainder(key.data() + child_prefix.size(),
-                                       key.size() - child_prefix.size());
+                                             key.size() - child_prefix.size());
             // Take only the first segment (stop at separator or '[').
-            const auto sep_pos = remainder.find(key_path::separator);
-            const auto idx_pos = remainder.find('[');
-            const std::size_t end = std::min(
-                sep_pos == std::string_view::npos ? remainder.size() : sep_pos,
-                idx_pos == std::string_view::npos ? remainder.size() : idx_pos);
+            const auto        sep_pos = remainder.find(key_path::separator);
+            const auto        idx_pos = remainder.find('[');
+            const std::size_t end     = std::min(
+                    sep_pos == std::string_view::npos ? remainder.size() : sep_pos,
+                    idx_pos == std::string_view::npos ? remainder.size() : idx_pos);
             seen_names.emplace(remainder.substr(0, end));
         }
         std::vector<config_node> result;
@@ -420,7 +412,7 @@ inline expected<T, error> config_node::as() const
 {
     if(!m_config)
         return unexpected(error{errc::absent_key,
-            "path '" + m_path + "' is absent"});
+                                "path '" + m_path + "' is absent"});
     // For std::string, return the raw scalar value directly so callers do not
     // need to register a string converter just to read a plain text field.
     if constexpr(std::is_same_v<T, std::string>)
@@ -436,8 +428,8 @@ inline expected<T, error> config_node::as() const
 
 inline std::vector<std::size_t> config_node::distinct_ordinals() const
 {
-    const auto &values = m_config->ordered_values();
-    const std::string indexed_prefix = m_path + "[";
+    const auto           &values         = m_config->ordered_values();
+    const std::string     indexed_prefix = m_path + "[";
     std::set<std::size_t> ordinal_set;
     for(auto it = values.lower_bound(indexed_prefix);
         it != values.end() && it->first.starts_with(indexed_prefix); ++it)
@@ -445,7 +437,7 @@ inline std::vector<std::size_t> config_node::distinct_ordinals() const
         const std::string &k = it->first;
         // Remainder after m_path: "[N]" or "[N]/...".
         std::string_view const remainder(k.data() + m_path.size(),
-                                   k.size() - m_path.size());
+                                         k.size() - m_path.size());
         if(remainder.size() < 3 || remainder[0] != '[')
             continue;
         const auto close = remainder.find(']');

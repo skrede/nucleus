@@ -50,16 +50,18 @@ config::config(std::map<std::string, std::string> values, provenance origins)
 {
 }
 
-config::config(std::map<std::string, std::string> values,
-               std::map<std::string, std::any>    typed,
-               provenance                         origins,
-               std::vector<degradation>           degraded)
+config::config(std::map<std::string, std::string>   values,
+               std::map<std::string, std::any>      typed,
+               provenance                           origins,
+               std::vector<degradation>             degraded,
+               std::optional<detail::unwritten_key> unwritten)
         : m_values(std::make_move_iterator(values.begin()),
                    std::make_move_iterator(values.end()))
         , m_typed(std::make_move_iterator(typed.begin()),
                   std::make_move_iterator(typed.end()))
         , m_provenance(std::move(origins))
         , m_degradations(std::move(degraded))
+        , m_unwritten_key(std::move(unwritten))
 {
 }
 
@@ -72,6 +74,11 @@ expected<config, error> config::from_values(
     if(auto shape = validate_storage_shape(paths.value()); !shape)
         return unexpected(std::move(shape).error());
     return config(std::move(values), std::move(origins));
+}
+
+const detail::unwritten_key *detail::unwritten_key_of(const config &loaded)
+{
+    return loaded.m_unwritten_key ? &*loaded.m_unwritten_key : nullptr;
 }
 
 config_node config::root() const

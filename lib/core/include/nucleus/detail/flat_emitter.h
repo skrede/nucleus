@@ -4,6 +4,7 @@
 #include "nucleus/detail/expected.h"
 #include "nucleus/detail/flat_anchor.h"
 #include "nucleus/detail/flat_record.h"
+#include "nucleus/detail/unwritten_key.h"
 
 #include "nucleus/error.h"
 #include "nucleus/config.h"
@@ -49,9 +50,11 @@ inline expected<key_path, error> parse_flat_key(std::string_view key)
 }
 
 inline expected<std::vector<selected_flat_key>, error>
-select_flat_keys(const config &config, const key_path &anchor)
+select_flat_keys(const config &config, const key_path &anchor, const unwritten_key *unwritten)
 {
     std::vector<std::string> keys = config.keys();
+    if(unwritten != nullptr)
+        keys.push_back(unwritten->path);
     std::stable_sort(keys.begin(), keys.end(), [](const std::string &left, const std::string &right)
                      { return ordinal_sort_key(left) < ordinal_sort_key(right); });
     std::vector<selected_flat_key> selected;
@@ -72,7 +75,7 @@ select_flat_keys(const config &config, const key_path &anchor)
 
 template<typename RenderKey>
 expected<flat_record, error> preflight_flat_record(
-        const config &config, const selected_flat_key &key, RenderKey render_key)
+        const config &config, const selected_flat_key &key, RenderKey render_key, const unwritten_key *unwritten)
 {
     if(auto valid = validate_flat_key(key.concrete); !valid)
         return unexpected(valid.error());
@@ -81,7 +84,7 @@ expected<flat_record, error> preflight_flat_record(
         return unexpected(rendered.error());
     if(auto valid = validate_flat_key(rendered.value()); !valid)
         return unexpected(valid.error());
-    std::vector<std::string> values = config.get_all(key.concrete);
+    std::vector<std::string> values = unwritten != nullptr && unwritten->path == key.concrete ? std::vector{unwritten->name} : config.get_all(key.concrete);
     for(const std::string &value : values)
         if(auto valid = validate_flat_value(key.concrete, value); !valid)
             return unexpected(valid.error());
@@ -91,18 +94,18 @@ expected<flat_record, error> preflight_flat_record(
 template<typename RenderKey>
 expected<std::vector<flat_record>, error> preflight_flat_document(
         const config    &config,
-        std::string_view prefix, const key_path &anchor, RenderKey render_key)
+        std::string_view prefix, const key_path &anchor, RenderKey render_key, const unwritten_key *unwritten)
 {
     if(auto valid = validate_flat_prefix(prefix); !valid)
         return unexpected(valid.error());
-    auto selected = select_flat_keys(config, anchor);
+    auto selected = select_flat_keys(config, anchor, unwritten);
     if(!selected)
         return unexpected(selected.error());
     std::vector<flat_record> records;
     records.reserve(selected.value().size());
     for(const selected_flat_key &key : selected.value())
     {
-        auto record = preflight_flat_record(config, key, render_key);
+        auto record = preflight_flat_record(config, key, render_key, unwritten);
         if(!record)
             return unexpected(record.error());
         records.push_back(std::move(record).value());
@@ -114,9 +117,10 @@ expected<std::vector<flat_record>, error> preflight_flat_document(
 // rejected selection can never leave a partially spelled artifact behind.
 template<typename RenderKey>
 expected<std::string, error> render_flat_document(const config    &config,
-                                                  std::string_view prefix, const key_path &anchor, RenderKey render_key)
+                                                  std::string_view prefix, const key_path &anchor, RenderKey render_key,
+                                                  const unwritten_key *unwritten = nullptr)
 {
-    auto records = preflight_flat_document(config, prefix, anchor, render_key);
+    auto records = preflight_flat_document(config, prefix, anchor, render_key, unwritten);
     if(!records)
         return unexpected(records.error());
     std::string output;

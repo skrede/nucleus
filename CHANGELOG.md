@@ -354,6 +354,20 @@ additions. Entries describe behavior, not internals.
   `b` no host, so both servers have the user `x` and the load fails, where 0.4.2 loaded it
   &mdash; again a previously clean load that becomes a failure. If only the second document gives
   a host, and it is `x`, `b` has none and `a` loads, as under 0.4.2.
+
+  `argv::render_document` now names the selected instance even if no source wrote its key field.
+  With `a` selected, `cluster/server/a/port=80` renders `--cluster-server-name=a` beside
+  `--cluster-server-port=80`, where 0.4.2 rendered the port alone &mdash; changed emitted text
+  without a diagnostic. The configuration replayed from the flags holds `cluster/server/name`,
+  which the original lacks. Without the flag, a replay over a base in which another server states
+  the same `unique` field would now be refused as a duplicate, as that of the environment artifact
+  is: `cluster/server/user=ua` over `cluster/server/a/user=ua` and `cluster/server/b/user=ub` fails
+  the load with `errc::layering_violation`, where 0.4.2 loaded it, which turns a previously clean
+  load into a failure. Add `cluster/server/name=a` to that artifact. Two flag artifacts that
+  0.4.2 gave and replayed now fail: a name with a line break fails the rendering with
+  `errc::malformed_source`, and a name outside the allowed values of the key field fails the
+  replay with `errc::schema_violation`, or with `errc::failed_conversion` where the converter of
+  the field refuses it. Rename the instance.
 - **A flat key field that names another instance than the selected one is now refused.** With
   `a` selected, `cluster/server/name=b` in a higher, the same or a lower layer fails the load
   with `errc::layering_violation`, whether or not the instance writes the field itself. Under

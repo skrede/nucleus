@@ -128,14 +128,23 @@ only that instance and removes the fixed ordinal from the relative flag:
 `--port=8001`. Environment emission has no anchor setting; it emits exact
 concrete key paths such as `cluster/node[1]/port=8001`.
 
-The artifact of an instance selected by its primary key names no instance in its
-paths and restates the key: `--cluster-server-name=a --cluster-server-port=80`. It
-replays with the same selection, within the limits below. With another instance
+The argv artifact of an instance selected by its primary key names no instance in
+its paths and gives the key instead: `--cluster-server-name=a --cluster-server-port=80`.
+It replays with the same selection, within the limits below. With another instance
 selected it is refused with `errc::layering_violation`, because the
 [key field](api-using.md#keying) has to name the selected one.
 
+The key flag is there even if no source wrote the key field: `cluster/server/a/port=80`
+renders both flags above. A name that a path gives by a reference is rendered as it
+resolves; one that does not resolve gets no flag. An anchor that leaves the key field
+out, such as `cluster/server/node`, leaves the flag out too, so its artifact cannot
+name the instance. The environment artifact holds only what the configuration holds,
+so it gives no key that no source wrote.
+
 Replay equality is semantic: the exact concrete key set and stored strings are
-preserved, with numeric ordinal ordering, except in the cases below. Schema
+preserved, with numeric ordinal ordering, except in the cases below and for one key.
+Where no source wrote the key field, the configuration has no `cluster/server/name`,
+and the one replayed from its argv artifact does. Schema
 converters rerun and load metadata such as provenance and degradations are
 recomputed rather than encoded in the artifact.
 
@@ -159,10 +168,21 @@ These replays are refused:
 - an argv artifact of keyed instances named by ordinal, for the same reason:
   `--cluster-server-0-host=h`. Their environment artifact replays;
 - an environment artifact holding a collection merged by `merge_mode::unite`, whose
-  identifiers the base already introduced.
+  identifiers the base already introduced;
+- an environment artifact of a selected instance whose key no source wrote, if it holds
+  a `unique` field that another instance of the base states too: it names no instance,
+  so its value counts for both. `cluster/server/user=ua` over `cluster/server/a/user=ua`
+  and `cluster/server/b/user=ub` is such a duplicate. Add the entry
+  `cluster/server/name=a` to the artifact, or write the key field in the base before
+  you render it. An argv artifact without the key flag is refused in the same way;
+- an argv artifact of an instance whose name its key field does not accept, because it is
+  not an allowed value or does not convert. A name that only a path gives is not
+  checked, and the flag is.
 
 An XML document emitted from the configuration needs no base: load it in place of
-the base, and select an instance by its resolved name. Keyed instances named by
+the base, and select an instance by its resolved name. If no source wrote the key
+field, the document holds no name: load it without a selection, since one is refused
+with `errc::invalid_selection`. Keyed instances named by
 ordinal have no XML form. For a shortened list, a layer between the base and the
 artifact that gives the list without ordinals, `cluster/tag=z`, is enough.
 

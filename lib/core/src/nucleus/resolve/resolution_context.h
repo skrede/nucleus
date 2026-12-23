@@ -144,7 +144,7 @@ public:
 
     config freeze(std::vector<degradation> degraded = {}) const
     {
-        return {owned_values(m_building), m_typed, m_provenance, std::move(degraded)};
+        return {owned_values(m_building), m_typed, m_provenance, std::move(degraded), m_slicing.name().unwritten()};
     }
 
     // 0 keeps the engine default. Must be set before fold(), the first of the two passes that

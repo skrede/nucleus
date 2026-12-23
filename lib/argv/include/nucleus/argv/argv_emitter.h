@@ -9,6 +9,7 @@
 #include "nucleus/config_space.h"
 
 #include "nucleus/detail/flat_emitter.h"
+#include "nucleus/detail/unwritten_key.h"
 #include "nucleus/detail/emitter_delivery.h"
 
 #include "nucleus/schema/cli_flag.h"
@@ -54,7 +55,8 @@ inline expected<std::string, error> render_document(
             [&delimiter](const key_path &path)
             {
                 return detail::render_argv_key(path, delimiter);
-            });
+            },
+            nucleus::detail::unwritten_key_of(config));
 }
 
 inline expected<void, error> emit_template(

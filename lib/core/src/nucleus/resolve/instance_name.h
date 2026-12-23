@@ -8,6 +8,8 @@
 #include "nucleus/format.h"
 #include "nucleus/expected.h"
 
+#include "nucleus/detail/unwritten_key.h"
+
 #include "nucleus/keyspace/value.h"
 #include "nucleus/keyspace/key_path.h"
 #include "nucleus/keyspace/keyspace.h"
@@ -28,6 +30,7 @@
 #include <string>
 #include <vector>
 #include <utility>
+#include <optional>
 
 namespace nucleus {
 
@@ -75,22 +78,22 @@ public:
                 return unexpected(m_own ? read_only_identity(m_identity.str(), each.rank) : disagreement(stated.value(), name.value()));
         }
         if(held == nullptr && name)
-            m_unwritten = name.value();
+            m_unwritten = detail::unwritten_key{m_identity.str(), name.value()};
         return {};
     }
 
     // Empty when a layer wrote the key field or the key does not resolve.
-    const std::string &unwritten() const { return m_unwritten; }
+    const std::optional<detail::unwritten_key> &unwritten() const { return m_unwritten; }
 
 private:
-    bool                           m_own;
-    const keyspace                &m_building;
-    const schema_registry         &m_schema;
-    const tree_tokenizer_registry &m_tree_tokenizer;
-    std::string                    m_key;
-    std::string                    m_unwritten;
-    key_path                       m_identity;
-    std::vector<stated_key>        m_open;
+    bool                                 m_own;
+    const keyspace                      &m_building;
+    const schema_registry               &m_schema;
+    const tree_tokenizer_registry       &m_tree_tokenizer;
+    std::string                          m_key;
+    std::optional<detail::unwritten_key> m_unwritten;
+    key_path                             m_identity;
+    std::vector<stated_key>              m_open;
 
     token_result resolved(const std::string &text, substitution_budget &budget) const
     {
