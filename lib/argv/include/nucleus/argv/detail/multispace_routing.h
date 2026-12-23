@@ -49,6 +49,16 @@ unaddressed_flag(const multispace_state &state, std::string_view token, std::str
                                                token, first, registered_space_list(state))};
 }
 
+inline config_source_error undeclared_flag(std::string_view token, const key_path &path)
+{
+    return config_source_error{errc::schema_violation, nucleus::format("unknown CLI flag '{}' maps to undeclared key '{}'", token, path.str())};
+}
+
+inline std::string stored_undeclared_flag(std::string_view token, const key_path &path)
+{
+    return nucleus::format("unknown CLI flag '{}'; lenient mode -- stored as string at '{}'", token, path.str());
+}
+
 inline expected<void, config_source_error>
 route_bare_flag(const multispace_state &state, std::string_view token, const key_path &path)
 {

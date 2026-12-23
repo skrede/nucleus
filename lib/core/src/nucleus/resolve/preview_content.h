@@ -6,6 +6,7 @@
 #include "nucleus/resolve/displaced_values.h"
 #include "nucleus/resolve/content_admission.h"
 #include "nucleus/resolve/keyed_merge_state.h"
+#include "nucleus/resolve/replacement_index.h"
 
 #include "nucleus/keyspace/value.h"
 #include "nucleus/keyspace/key_path.h"
@@ -37,9 +38,10 @@ struct preview_selection
 
 struct preview_part
 {
-    keyspace         building;
-    provenance       origins;
-    displaced_values displaced;
+    keyspace          building;
+    provenance        origins;
+    displaced_values  displaced;
+    replacement_index replaced;
 };
 
 // The folded content, indexed once per container, so that a preview lays what one instance reaches and nothing else.
@@ -106,6 +108,7 @@ public:
         for(const std::string &instance : overrides.instances())
             if(schema.canonical(instance).key.empty())
             {
+                m_sweeps.around(instance, chosen.swept);
                 const std::string merged = m_keyed.unnamed_around(instance);
                 lay_below(chosen, merged.empty() ? instance : merged + "[");
             }

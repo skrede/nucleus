@@ -46,6 +46,7 @@ class entry_admission
         std::string container;
         // Empty when the path names no instance, or names it by the value's own raw text.
         std::string instance;
+        bool        named;
     };
 
 public:
@@ -100,7 +101,7 @@ public:
         canonical_path    at      = m_schema.canonical(written);
         if(at.declared != key->declared_path().str())
             return true;
-        written_key entry{written, std::move(at.unified), key->container().str(), at.key == raw ? std::string{} : std::move(at.key)};
+        written_key entry{written, std::move(at.unified), key->container().str(), at.key == raw ? std::string{} : at.key, !at.key.empty()};
         // What expansion leaves behind is a tree reference, which resolves only after the slice.
         if(text.find("${") == std::string::npos)
             return judge(entry, text);
@@ -115,9 +116,10 @@ public:
         return unexpected(error{errc::schema_violation, violation_report(m_schema, m_refused, {})});
     }
 
-    // Judges the key values that held a reference. One whose leaf is gone belonged to an instance that was not selected.
+    // Judges the key values that held a reference. One whose leaf is gone belonged to an instance that was not selected. A `chosen` key
+    // that is the unresolved text of a document's name compares with nothing.
     expected<void, resolve_fold_error>
-    settle_keys(expected<void, resolve_fold_error> resolved, const keyspace &building, const std::optional<std::string> &selection)
+    settle_keys(expected<void, resolve_fold_error> resolved, const keyspace &building, const std::string &chosen)
     {
         if(!resolved)
             return resolved;
@@ -128,7 +130,9 @@ public:
             const value *held = leaf ? building.find(leaf.value()) : nullptr;
             if(held == nullptr || refused.contains(entry.unified))
                 continue;
-            if(selection && *selection != entry.instance)
+            if(!entry.named && chosen.find("${") == std::string::npos)
+                entry.instance = chosen;
+            else if(entry.instance != chosen)
                 entry.instance.clear();
             if(!judge(entry, std::string(held->text())))
                 refused.insert(entry.unified);

@@ -2,17 +2,17 @@
 #define HPP_GUARD_NUCLEUS_RESOLVE_STRAIN_SLICING_H
 
 #include "nucleus/resolve/cli_ordinal.h"
+#include "nucleus/resolve/stated_keys.h"
 #include "nucleus/resolve/sweep_index.h"
 #include "nucleus/resolve/resolve_types.h"
 #include "nucleus/resolve/strain_ledger.h"
 #include "nucleus/resolve/strain_preview.h"
 #include "nucleus/resolve/container_marks.h"
-#include "nucleus/resolve/composed_content.h"
+#include "nucleus/resolve/settled_content.h"
 #include "nucleus/resolve/displaced_values.h"
 #include "nucleus/resolve/strain_selection.h"
 #include "nucleus/resolve/keyed_merge_state.h"
 #include "nucleus/resolve/content_admission.h"
-#include "nucleus/resolve/ordinal_compaction.h"
 #include "nucleus/resolve/strain_layer_rules.h"
 #include "nucleus/resolve/content_composition.h"
 #include "nucleus/resolve/strain_scope_bounds.h"
@@ -47,22 +47,16 @@ namespace nucleus {
 class strain_slicing
 {
 public:
-    strain_slicing(keyspace &building, provenance &prov,
-                   const schema_registry                 &schema,
-                   const keyed_merge_state               &keyed,
-                   const std::vector<ranked_disposition> &dispositions,
-                   std::vector<std::string>              &keyed_satisfied,
-                   const displaced_values                &displaced,
-                   const cli_ordinal                     &overrides,
-                   const tree_tokenizer_registry         &tree_tokenizer,
-                   const substitution_budget             &budget,
-                   const container_marks                 &marks,
-                   const strain_ledger                   &ledger)
+    strain_slicing(keyspace &building, provenance &prov, const schema_registry &schema, const keyed_merge_state &keyed,
+                   const std::vector<ranked_disposition> &dispositions, std::vector<std::string> &keyed_satisfied,
+                   const displaced_values &displaced, const cli_ordinal &overrides, const tree_tokenizer_registry &tree_tokenizer,
+                   const substitution_budget &budget, const container_marks &marks, const strain_ledger &ledger)
             : m_building(building)
             , m_provenance(prov)
             , m_ledger(ledger)
             , m_schema(schema)
             , m_keyed(keyed)
+            , m_overrides(overrides)
             , m_displaced(displaced)
             , m_keyed_satisfied(keyed_satisfied)
             , m_composition(building, prov, schema, keyed, displaced, ledger)
@@ -70,6 +64,7 @@ public:
             , m_selection(schema)
             , m_layer_rules(prov, dispositions)
             , m_unique(building, schema, m_layer_rules, m_preview)
+            , m_settled(building, prov, schema, keyed)
     {
     }
 
@@ -83,9 +78,10 @@ public:
     expected<void, resolve_fold_error>
     slice(const std::optional<std::string> &selection, strain_scope_policy policy)
     {
-        if(m_ledger.strains().empty())
-            if(auto laid = lay_merged(); !laid)
-                return laid;
+        // Only an override asks what replaced the stored values.
+        if(m_ledger.strains().empty() && (!m_keyed.unnamed().empty() || m_overrides.any_parked()))
+            if(auto settled = m_settled.settle_merged(m_composition); !settled)
+                return settled;
         if(auto declared = m_selection.require_declared_key(selection); !declared)
             return unexpected(declared.error());
 
@@ -100,12 +96,15 @@ public:
         return {};
     }
 
+    const settled_content &settled() const { return m_settled; }
+
 private:
-    keyspace                 &m_building;
-    provenance               &m_provenance;
+    const keyspace           &m_building;
+    const provenance         &m_provenance;
     const strain_ledger      &m_ledger;
     const schema_registry    &m_schema;
     const keyed_merge_state  &m_keyed;
+    const cli_ordinal        &m_overrides;
     const displaced_values   &m_displaced;
     std::vector<std::string> &m_keyed_satisfied;
     content_composition       m_composition;
@@ -113,6 +112,7 @@ private:
     strain_selection          m_selection;
     strain_layer_rules        m_layer_rules;
     strain_unique_fields      m_unique;
+    settled_content           m_settled;
 
     expected<void, resolve_fold_error>
     slice_container(const schema_element             &el,
@@ -121,7 +121,8 @@ private:
     {
         const key_path         container     = el.container();
         const std::string      identity_path = el.declared_path().str();
-        const sliced_container sliced{container, identity_path, m_ledger, policy};
+        const stated_keys      stated(m_building, m_provenance, m_displaced, el.declared_path());
+        const sliced_container sliced{container, identity_path, m_ledger, stated, policy};
         if(auto checked = check_merged(sliced); !checked)
             return checked;
         const auto selected = m_selection.select(container, m_ledger, selection);
@@ -139,38 +140,14 @@ private:
         const std::string &chosen    = selected.chosen;
         if(auto reopened = m_layer_rules.check_reopen(container, m_ledger); !reopened)
             return reopened;
+        const strain_scope_bounds scope = m_layer_rules.scope_of(sliced, chosen, selected.defining_layer);
+        if(auto named = sliced.stated.require_selected(chosen, scope); !named)
+            return named;
         if(auto unique = m_unique.check(sliced); !unique)
             return unique;
-        const strain_scope_bounds scope = m_layer_rules.scope_of(sliced, chosen, selected.defining_layer);
-        if(auto settled = settle({own_prefix_of(container, chosen), chosen, &scope}); !settled)
+        if(auto settled = m_settled.settle(m_composition, {own_prefix_of(container, chosen), chosen, &scope}); !settled)
             return settled;
         m_keyed_satisfied.push_back(container.str());
-        return {};
-    }
-
-    expected<void, resolve_fold_error> settle(const composed_instance &instance)
-    {
-        const std::set<std::string> repeated = m_schema.repeated_container_paths();
-        auto                        content  = m_composition.compose(instance, {repeated, m_keyed.unnamed()});
-        if(!content)
-            return unexpected(content.error());
-        ordinal_compaction(content.value().collections).compact(content.value());
-        m_building   = keyspace{};
-        m_provenance = provenance{};
-        lay_content(std::move(content).value(), m_building, m_provenance);
-        return {};
-    }
-
-    // Without a named instance the stored values stay where the fold put them.
-    expected<void, resolve_fold_error> lay_merged()
-    {
-        if(m_keyed.unnamed().empty())
-            return {};
-        const std::set<std::string> repeated = m_schema.repeated_container_paths();
-        auto                        content  = m_composition.compose_merged({{}, {}, nullptr}, {repeated, m_keyed.unnamed()});
-        if(!content)
-            return unexpected(content.error());
-        lay_content(std::move(content).value(), m_building, m_provenance);
         return {};
     }
 

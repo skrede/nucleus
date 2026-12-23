@@ -54,7 +54,7 @@ std::string replayed(server_shape shape, const std::string &name)
 
 }
 
-TEST_CASE("the argv artifact of a keyed configuration replays over its base", "[known_failing][strain][!shouldfail]")
+TEST_CASE("the argv artifact of a keyed configuration replays over its base", "[strain]")
 {
     REQUIRE(replayed(server_shape::strain, "primary") == "loaded cluster/server/name=primary cluster/server/port=80");
 }

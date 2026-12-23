@@ -153,3 +153,19 @@ TEST_CASE("an instance whose every own write the scope keeps out is not compared
         check_loads({below, inherited}, "b", scope, "cluster/server/user=1");
     }
 }
+
+// A layer that names one instance by its key field gives the others nothing, so it neither hides nor causes a shared value.
+TEST_CASE("a layer that gives the key of one instance is not compared in another", "[schema][unique]")
+{
+    const values named = at("", {{"name", "a"}, {"host", "1"}});
+    const auto   base  = [](const std::string &host)
+    { return both(at("a", {{"user", "1"}}), at("b", {{"user", "${rel:host}"}, {"host", host}})); };
+    const values literals = both(at("a", {{"user", "1"}}), at("b", {{"user", "2"}}));
+    for(const strain_scope_policy scope : policies)
+    {
+        check_duplicate({base("1"), named}, {"a"}, scope, "1", "a", "b");
+        check_loads({base("2"), named}, "a", scope, "cluster/server/host=1 cluster/server/name=a cluster/server/user=1");
+        check_duplicate({literals, at("", {{"name", "a"}, {"user", "2"}})}, {"a"}, scope, "2", "a", "b");
+        check_loads({literals, at("", {{"name", "a"}, {"user", "3"}})}, "a", scope, "cluster/server/name=a cluster/server/user=3");
+    }
+}

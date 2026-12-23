@@ -1,6 +1,7 @@
 #ifndef HPP_GUARD_NUCLEUS_RESOLVE_CONTENT_COMPOSITION_H
 #define HPP_GUARD_NUCLEUS_RESOLVE_CONTENT_COMPOSITION_H
 
+#include "nucleus/resolve/stated_keys.h"
 #include "nucleus/resolve/sweep_index.h"
 #include "nucleus/resolve/resolve_types.h"
 #include "nucleus/resolve/strain_ledger.h"
@@ -12,7 +13,6 @@
 #include "nucleus/resolve/replacement_index.h"
 
 #include "nucleus/error.h"
-#include "nucleus/format.h"
 #include "nucleus/expected.h"
 
 #include "nucleus/keyspace/value.h"
@@ -141,7 +141,7 @@ private:
         return at.unified.substr(0, list ? bracket : std::string::npos);
     }
 
-    // The identity leaf is read-only: content that names no instance never replaces it.
+    // The identity leaf is read-only: content that names no instance may restate the key, and the instance's own value stays.
     expected<void, resolve_fold_error> keep(const composed_instance &instance, content_site at, held_value held, composed_content &content) const
     {
         const bool identity = identity_leaf(instance, at);
@@ -153,8 +153,14 @@ private:
         held_value       &kept    = there->second;
         const held_value &own     = held.own ? held : kept;
         const held_value &unnamed = held.own ? kept : held;
-        if(identity && held.own != kept.own && unnamed.precedence > own.precedence)
-            return unexpected(error{errc::layering_violation, nucleus::format("identity field '{}' is read-only; source at rank {} cannot override it", there->first, unnamed.prov.rank)});
+        if(identity && held.own != kept.own)
+        {
+            if(unnamed.precedence > own.precedence && unnamed.val.text() != instance.key)
+                return unexpected(read_only_identity(there->first, unnamed.prov.rank));
+            if(held.own)
+                kept = std::move(held);
+            return {};
+        }
         if(held.precedence > kept.precedence || (held.precedence == kept.precedence && held.own && !kept.own))
             kept = std::move(held);
         return {};

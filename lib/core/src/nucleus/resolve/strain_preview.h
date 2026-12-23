@@ -99,7 +99,7 @@ public:
         ordinal_compaction(content.value().collections).compact(content.value());
         lay(m_view, std::move(content).value());
         // An override of an ordinal that this instance lacks is refused only for the selected one.
-        static_cast<void>(m_overrides.apply(m_view.building, m_view.origins));
+        static_cast<void>(m_overrides.apply(m_view.building, m_view.origins, m_view.replaced));
         m_marks.withdrawn_from(m_view.building, m_view.origins);
         const value *loading = m_view.building.find(leaf);
         std::string  written = loading != nullptr ? std::string(loading->text()) : std::string{};
@@ -128,6 +128,7 @@ private:
     {
         part.building = keyspace{};
         part.origins  = provenance{};
+        part.replaced = std::move(content.replaced);
         lay_content(std::move(content), part.building, part.origins);
     }
 

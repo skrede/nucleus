@@ -10,6 +10,7 @@
 #include "nucleus/capability.h"
 
 #include "nucleus/config_source/config_source.h"
+#include "nucleus/config_source/source_concept.h"
 
 #include "nucleus/keyspace/entry.h"
 #include "nucleus/keyspace/value.h"
@@ -63,7 +64,7 @@ public:
     argv_source() = default;
 
     explicit argv_source(std::vector<std::string> args)
-        : m_args(std::move(args))
+            : m_args(std::move(args))
     {
     }
 
@@ -128,7 +129,7 @@ public:
             auto mapped = normalize_arg(token, m_delimiter);
             if(!mapped)
                 return unexpected(config_source_error{
-                    errc::malformed_source, std::move(mapped).error()});
+                        errc::malformed_source, std::move(mapped).error()});
 
             key_path path = std::move(mapped.value().key);
             if(!m_anchor.empty())
@@ -140,22 +141,18 @@ public:
                 if(m_policy == unknown_key_policy::strict)
                 {
                     return unexpected(config_source_error{
-                        errc::schema_violation, nucleus::format(
-                            "unknown CLI flag '{}' maps to undeclared key '{}'",
-                            token, path.str())});
+                            errc::schema_violation, nucleus::format("unknown CLI flag '{}' maps to undeclared key '{}'", token, path.str())});
                 }
                 if(m_log)
                 {
-                    m_log->log(log_level::warn, nucleus::format(
-                        "unknown CLI flag '{}'; lenient mode -- stored as string at '{}'",
-                        token, path.str()));
+                    m_log->log(log_level::warn, nucleus::format("unknown CLI flag '{}'; lenient mode -- stored as string at '{}'", token, path.str()));
                 }
             }
 
             // Owned values: the argv strings are copied, so the batch pins no
             // buffer.
             batch.entries.push_back(make_entry(
-                path.str(), value::owned(mapped.value().value), descriptor()));
+                    path.str(), value::owned(mapped.value().value), descriptor()));
         }
 
         return batch;
@@ -163,12 +160,15 @@ public:
 
 private:
     std::vector<std::string> m_args;
-    cli_delimiter m_delimiter;
-    key_path m_anchor;
-    key_recognizer m_recognizer;
-    unknown_key_policy m_policy = unknown_key_policy::strict;
-    log_sink *m_log = nullptr;
+    cli_delimiter            m_delimiter;
+    key_path                 m_anchor;
+    key_recognizer           m_recognizer;
+    unknown_key_policy       m_policy = unknown_key_policy::strict;
+    log_sink                *m_log    = nullptr;
 };
+
+template<>
+inline constexpr bool detail::patches_by_plain_ordinal<argv_source> = true;
 
 }
 

@@ -40,14 +40,21 @@ inline verdict same_content(const config &original, const config &reloaded)
     return holds();
 }
 
-// The flags replay over the layers they restate, so a key without a flag still reloads, only from another layer. Which
-// layer owns a restated strain name is undecided, so that flag is only counted.
+// An instance keeps its own origin for a restated name, which the documents alone give it.
+inline bool comes_from(const cell &at, const std::string &key, const origin &written, const std::string &flags)
+{
+    if(strained(at) && key == "cluster/server/name")
+        return written.inheritance_layer.has_value();
+    return written.layer == flags;
+}
+
+// The flags replay over the layers they restate, so a key without a flag still reloads, only from another layer.
 inline verdict restated_by_flags(const cell &at, const std::string &artifact, const config &reloaded)
 {
     const std::string flags = at.overlay == overlay_kind::no_overlay ? "stack[0]" : "stack[1]";
     for(const std::string &key : reloaded.keys())
-        if(key != "cluster/server/name" && reloaded.provenance_of(key)->layer != flags)
-            return violated("no flag restates " + key);
+        if(!comes_from(at, key, *reloaded.provenance_of(key), flags))
+            return violated(key + " comes from " + reloaded.provenance_of(key)->layer);
     const std::size_t written = lines_of(artifact).size();
     const std::size_t wanted  = reloaded.keys().size();
     return written == wanted ? holds() : violated(std::to_string(written) + " flags for " + std::to_string(wanted) + " keys");

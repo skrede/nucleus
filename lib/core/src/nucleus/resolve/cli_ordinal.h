@@ -2,6 +2,8 @@
 #define HPP_GUARD_NUCLEUS_RESOLVE_CLI_ORDINAL_H
 
 #include "nucleus/resolve/resolve_types.h"
+#include "nucleus/resolve/ordinal_patches.h"
+#include "nucleus/resolve/replacement_index.h"
 
 #include "nucleus/error.h"
 #include "nucleus/format.h"
@@ -26,8 +28,8 @@
 
 namespace nucleus {
 
-// A bare decimal segment under a repeated container cannot be range-checked during the fold,
-// because its instances exist only after the keyed merge and the slice, so apply() runs after slice().
+// A bare decimal segment under a repeated container names one of its instances. From argv it overrides a field of an instance that
+// exists, which only the slice settles, so such a write is parked until then.
 class cli_ordinal
 {
     struct cli_rebracket_state
@@ -40,37 +42,31 @@ class cli_ordinal
         std::string                  prefix;
     };
 
-    struct pending_cli_ordinal
-    {
-        std::size_t ordinal;
-        std::string container_prefix;
-        key_path    rebracketed;
-        value       val;
-        origin      prov;
-    };
-
 public:
     explicit cli_ordinal(const schema_registry &schema)
             : m_schema(schema)
     {
     }
 
-    void reset() { m_deferred_cli_overrides.clear(); }
+    void reset() { m_parked.clear(); }
 
-    // True when the path named a plain CLI ordinal and the write was parked; false leaves the
-    // entry to the fold.
+    bool any_parked() const { return !m_parked.empty(); }
+
+    // True when the write was parked; false leaves the entry to the fold.
     expected<bool, resolve_fold_error> defer(
             const key_path &path, const std::set<std::string> &repeated,
             const keyspace_entry &entry, std::string &expanded,
             const layered_handle &layer)
     {
+        if(!layer.handle->patches_by_plain_ordinal())
+            return false;
         cli_rebracket_state state{repeated, layer.label, entry.path, {}, {}, {}};
         auto                rebracketed = rebracket_cli_ordinals(state, path);
         if(!rebracketed)
             return unexpected(rebracketed.error());
         if(!state.ordinal)
             return false;
-        m_deferred_cli_overrides.push_back(
+        m_parked.push_back(
                 {*state.ordinal, std::move(state.prefix),
                  key_path{std::move(state.segments)}, value::owned(std::move(expanded)),
                  origin{layer.rank, layer.label, layer.owner, layer.inheritance_layer}});
@@ -82,39 +78,32 @@ public:
             const key_path &path, const std::set<std::string> &repeated,
             const keyspace_entry &entry, const layered_handle &layer) const
     {
+        if(std::ranges::none_of(path.segments(), decimal))
+            return path;
         cli_rebracket_state state{repeated, layer.label, entry.path, {}, {}, {}};
         if(auto rebracketed = rebracket_cli_ordinals(state, path); !rebracketed)
             return unexpected(rebracketed.error());
         return key_path{std::move(state.segments)};
     }
 
-    expected<void, resolve_fold_error> apply(keyspace &building, provenance &prov) const
+    expected<void, resolve_fold_error> apply(keyspace &building, provenance &prov, const replacement_index &replaced) const
     {
-        for(const pending_cli_ordinal &override : m_deferred_cli_overrides)
-        {
-            const std::set<std::size_t> existing = existing_ordinals(building, override);
-            if(!existing.contains(override.ordinal))
-                return unexpected(error{errc::schema_violation, nucleus::format("argv ordinal {} for '{}' is out of range: "
-                                                                                "{} instance(s) exist; out of range",
-                                                                                override.ordinal, override.container_prefix, existing.size())});
-            write_back(building, prov, override);
-        }
-        return {};
+        return ordinal_patches(m_parked, replaced).apply(building, prov);
     }
 
     // The instances that apply() looks for and writes into.
     std::vector<std::string> instances() const
     {
         std::vector<std::string> named;
-        named.reserve(m_deferred_cli_overrides.size());
-        for(const pending_cli_ordinal &override : m_deferred_cli_overrides)
-            named.push_back(nucleus::format("{}[{}]", override.container_prefix, override.ordinal));
+        named.reserve(m_parked.size());
+        for(const ordinal_patch &patch : m_parked)
+            named.push_back(nucleus::format("{}[{}]", patch.container, patch.ordinal));
         return named;
     }
 
 private:
-    const schema_registry           &m_schema;
-    std::vector<pending_cli_ordinal> m_deferred_cli_overrides;
+    const schema_registry     &m_schema;
+    std::vector<ordinal_patch> m_parked;
 
     expected<void, resolve_fold_error>
     rebracket_cli_ordinals(cli_rebracket_state &state, const key_path &path) const
@@ -128,13 +117,17 @@ private:
         return {};
     }
 
+    static bool decimal(std::string_view segment)
+    {
+        return !segment.empty() && std::ranges::all_of(segment, [](char c)
+                                                       { return c >= '0' && c <= '9'; });
+    }
+
     expected<void, resolve_fold_error>
     rebracket_cli_segment(cli_rebracket_state &state, const std::string &segment) const
     {
-        const bool     decimal = !segment.empty() && std::ranges::all_of(segment, [](char c)
-                                                                         { return c >= '0' && c <= '9'; });
-        const key_path container{state.segments};
-        if(state.segments.empty() || !decimal || !state.repeated.contains(m_schema.canonical_text(container)))
+        const key_path container{decimal(segment) ? state.segments : std::vector<std::string>{}};
+        if(container.empty() || !state.repeated.contains(m_schema.canonical_text(container)))
         {
             state.segments.push_back(segment);
             return {};
@@ -157,36 +150,6 @@ private:
                                                                             "'{}' is above the maximum ordinal {}",
                                                                             state.label, state.source_path, segment, key_path::max_ordinal)});
         return static_cast<std::size_t>(*ordinal);
-    }
-
-    static std::set<std::size_t> existing_ordinals(const keyspace &building, const pending_cli_ordinal &override)
-    {
-        const std::string     bracket_prefix = override.container_prefix + "[";
-        std::set<std::size_t> ordinals;
-        for(const key_path &bp : building.paths())
-        {
-            const std::string bps = bp.str();
-            if(!bps.starts_with(bracket_prefix))
-                continue;
-            const auto lb = bps.find('[', override.container_prefix.size());
-            const auto rb = bps.find(']', lb);
-            if(lb == std::string::npos || rb == std::string::npos)
-                continue;
-            const std::string_view digits = std::string_view(bps).substr(lb + 1, rb - lb - 1);
-            if(auto const slot = key_path::ordinal_in_domain(digits))
-                ordinals.insert(static_cast<std::size_t>(*slot));
-        }
-        return ordinals;
-    }
-
-    static void write_back(keyspace &building, provenance &prov, const pending_cli_ordinal &override)
-    {
-        const origin *prior = prov.of(override.rebracketed.str());
-        if(prior == nullptr || prior->rank <= override.prov.rank)
-        {
-            building.set(override.rebracketed, override.val);
-            prov.record(override.rebracketed.str(), override.prov);
-        }
     }
 };
 

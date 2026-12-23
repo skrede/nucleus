@@ -125,12 +125,12 @@ public:
         return m_slicing.slice(selection, policy);
     }
 
-    expected<void, resolve_fold_error> apply_deferred_cli_overrides() { return m_cli_ordinal.apply(m_building, m_provenance); }
+    expected<void, resolve_fold_error> apply_deferred_cli_overrides() { return m_cli_ordinal.apply(m_building, m_provenance, m_slicing.settled().replaced()); }
 
-    expected<void, resolve_fold_error> resolve_references(const std::optional<std::string> &selection = std::nullopt)
+    expected<void, resolve_fold_error> resolve_references()
     {
         m_marks.withdraw(m_building, m_provenance);
-        return m_entry.settle_keys(m_references.resolve(), selection);
+        return m_entry.settle_keys(m_references.resolve(), m_slicing.settled().key());
     }
 
     expected<void, resolve_fold_error> validate() { return m_gate.validate(); }

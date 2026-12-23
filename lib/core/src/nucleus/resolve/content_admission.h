@@ -65,8 +65,6 @@ public:
         return content_site{std::move(at.unified), std::move(at.declared), named};
     }
 
-    // Content that names no instance is frozen only under file_level, and a flat source is exempt there: it always wins by plain
-    // precedence.
     static bool admits(const composed_instance &instance, bool own, std::size_t rank, bool chain)
     {
         if(instance.scope == nullptr)
@@ -74,7 +72,7 @@ public:
         const strain_scope_bounds &scope = *instance.scope;
         if(own)
             return !scope_excludes(scope.policy, rank, scope.defining_layer, scope.competing_layer, scope.wide_ranks);
-        return scope.policy != strain_scope_policy::file_level || !chain || rank <= scope.defining_layer;
+        return !scope.foreign_ranks.contains(rank) && scope_admits_unnamed(scope, rank, chain);
     }
 
     // Within one document, what names no instance ranks below what the instance holds itself, which makes it inherited content.

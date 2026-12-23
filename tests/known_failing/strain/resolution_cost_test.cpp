@@ -4,6 +4,8 @@
 #include "nucleus/config.h"
 #include "nucleus/config_space.h"
 
+#include "nucleus/argv/argv_source.h"
+
 #include "nucleus/runtime/runtime_source.h"
 
 #include "nucleus/config_source/source_stack.h"
@@ -28,10 +30,18 @@ constexpr double linear_growth_limit = 2.5;
 
 constexpr std::array<std::size_t, 3> route_counts{250, 500, 1000};
 
+// What a higher layer gives every route.
+enum class overlay_form : uint8_t
+{
+    none,
+    indexed,
+    override_flags,
+};
+
 struct route_layout
 {
-    std::size_t first;
-    bool        overlaid;
+    std::size_t  first;
+    overlay_form form;
 };
 
 runtime_source routes(server_shape shape, std::size_t count, std::size_t first)
@@ -51,11 +61,21 @@ runtime_source overlay(std::size_t count, std::size_t first)
     return source;
 }
 
+argv_source override_flags(std::size_t count)
+{
+    std::vector<std::string> flags;
+    for(std::size_t ordinal = 0; ordinal != count; ++ordinal)
+        flags.push_back("--cluster-server-route-" + std::to_string(ordinal) + "-port=2");
+    return argv_source(std::move(flags));
+}
+
 source_stack layers(server_shape shape, std::size_t count, const route_layout &layout)
 {
     source_stack stack{routes(shape, count, layout.first)};
-    if(layout.overlaid)
+    if(layout.form == overlay_form::indexed)
         stack.push_back(source_handle(overlay(count, layout.first)));
+    if(layout.form == overlay_form::override_flags)
+        stack.push_back(source_handle(override_flags(count)));
     return stack;
 }
 
@@ -67,7 +87,7 @@ uint64_t allocations_to_load(server_shape shape, std::size_t count, const route_
     const load_result  loaded = load_config(space, stack);
     const uint64_t     calls  = allocation_calls() - before;
     REQUIRE(loaded);
-    REQUIRE(loaded->get_all("cluster/server/route/port") == std::vector<std::string>(count, layout.overlaid ? "2" : "1"));
+    REQUIRE(loaded->get_all("cluster/server/route/port") == std::vector<std::string>(count, layout.form == overlay_form::none ? "1" : "2"));
     return calls;
 }
 
@@ -76,7 +96,7 @@ void check_linear_growth(server_shape shape, const route_layout &layout)
     std::vector<uint64_t> allocations;
     for(const std::size_t count : route_counts)
         allocations.push_back(allocations_to_load(shape, count, layout));
-    CAPTURE(layout.first, layout.overlaid, allocations);
+    CAPTURE(layout.first, static_cast<int>(layout.form), allocations);
     CHECK(static_cast<double>(allocations[1]) / static_cast<double>(allocations[0]) < linear_growth_limit);
     CHECK(static_cast<double>(allocations[2]) / static_cast<double>(allocations[1]) < linear_growth_limit);
 }
@@ -85,7 +105,7 @@ void check_linear_growth(server_shape shape, const route_layout &layout)
 
 TEST_CASE("resolving the instances of a strain costs linear work", "[strain]")
 {
-    for(const route_layout &layout : {route_layout{0, false}, route_layout{1, false}, route_layout{0, true}})
+    for(const route_layout &layout : {route_layout{0, overlay_form::none}, route_layout{1, overlay_form::none}, route_layout{0, overlay_form::indexed}})
         check_linear_growth(server_shape::strain, layout);
 }
 
@@ -103,5 +123,11 @@ TEST_CASE("every route of a strain and of a plain server resolves", "[strain]")
 
 TEST_CASE("resolving the instances of a plain server costs linear work", "[strain]")
 {
-    check_linear_growth(server_shape::plain, {0, false});
+    check_linear_growth(server_shape::plain, {0, overlay_form::none});
+}
+
+TEST_CASE("overriding a field of every instance by a flag costs linear work", "[strain]")
+{
+    for(const server_shape shape : {server_shape::strain, server_shape::plain})
+        check_linear_growth(shape, {0, overlay_form::override_flags});
 }

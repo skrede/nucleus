@@ -250,6 +250,55 @@ additions. Entries describe behavior, not internals.
   and the second mixed the two lists. This turns a previously clean load into a failure. Use
   one form for the value. Different fields of the instance may still use different forms, and a
   field outside any repeated instance still loads the value that names the instance.
+- **A plain ordinal overrides one field only when argv writes it.** From a runtime or
+  environment source, or a source of your own, `cluster/node/0/port=9` now names the instance
+  as `cluster/node[0]/port=9` does and replaces it whole: over `node[0]/{label=L, port=1}` it
+  loads `node[0]` with port `9` alone, where 0.4.2 kept the label &mdash; a silent value change.
+  Only `argv_source` and the views of `multispace_argv_source` count as argv, so a source of
+  your own that wraps or imitates one of them is no longer read as argv. An entry for a slot
+  below a named instance, `cluster/server/a/route/0/method`, obeys the scope policy, where
+  0.4.2 refused it as out of range. Give every field of the instance, or hand the tokens to
+  `argv_source`.
+- **A plain ordinal that no instance below holds now adds the instance, except from argv.**
+  Over `node[0]` and `node[1]`, a runtime source's `cluster/node/7/port=9` loads `node[7]`
+  beside them, as `cluster/node[7]/port=9` does. Under 0.4.2 it was refused with
+  `errc::schema_violation` as out of range, so this turns a failure into a clean load. From
+  argv it is refused as before. Check the ordinal where the source is written.
+- **A plain ordinal from a source other than argv now follows the rules of a collection merged
+  by key.** With `route` merged by `id`, `cluster/server/route/0/port=9` alone is refused with
+  `errc::schema_violation` for the missing `id`. An `id` that a lower layer holds is refused
+  under `merge_mode::unite`, and an explicit ordinal beside a plain entry in one layer,
+  `route/0/id` with `route/id`, under either mode, both with `errc::layering_violation`. Under
+  0.4.2 each patched the instance at that position and loaded. This turns a previously clean
+  load into a failure. Give the identifier with the fields, or patch by `argv_source`.
+- **A command-line override no longer enters an instance that a higher layer supplies.** Over a
+  `route[0]/{port=80, method=get}`, the flag `--cluster-server-route-0-method=patch` and a layer
+  above it that gives `route[0]/port=20` load `route[0]` with port `20` alone, inside a selected
+  instance and outside. Under 0.4.2 the method `patch` came back into the replaced instance
+  &mdash; a silent value change. The same holds for an element merged by key. Put the argv
+  source above that layer, or give the field in it.
+- **A command-line override of a slot that went with its enclosing instance is now dropped.**
+  Over `node[0]/hop[1]/via=v`, the flag `--cluster-node-0-hop-1-via=x` and a layer above it that
+  gives `node[0]/label=N` load `node[0]` with the label alone. Under 0.4.2 the load failed with
+  `errc::schema_violation`, since `hop[1]` was gone, so this turns a failure into a clean load.
+  An ordinal that no instance has is still refused where nothing replaced the instance around
+  it. To keep the override, put the argv source above that layer.
+- **A flat source may now restate the key of the selected instance.** With `a` selected,
+  `--cluster-server-name=a` over `cluster/server/a/name=a` loads, and the key keeps the origin
+  of the instance. Under 0.4.2 it was refused with `errc::layering_violation`, so the flags
+  that `argv::render_document` writes for a named instance did not replay over their base. This
+  turns a failure into a clean load. A layer that restates the key gives the other instances
+  nothing, so its values are not compared as theirs in a `unique` field. An instance that an XML
+  document names by an unresolved reference, `name="${rel:host}"`, still refuses the resolved
+  name in a higher layer; leave the key flag out there.
+- **A flat key field that names another instance than the selected one is now refused.** With
+  `a` selected, `cluster/server/name=b` in a higher, the same or a lower layer fails the load
+  with `errc::layering_violation`, whether or not the instance writes the field itself. A value
+  that holds a reference is compared once it resolves, and fails with `errc::schema_violation`;
+  beside an instance that writes the field, one in a lower layer is ignored as before. Under
+  0.4.2 `a` loaded with the name `b` when it did not write the field, and otherwise a `b` that
+  did not rank higher was dropped without an error. This turns a previously clean load into a
+  failure. Leave the entry out, or select the instance it names.
 - **The query context canonicalizes a path by the schema's rule.**
   `schema_query_context::canonicalize` now recognizes a path declared through
   `register_schema` and keeps an undeclared segment after the key; under 0.4.2 it
@@ -407,8 +456,8 @@ additions. Entries describe behavior, not internals.
   key of the selected instance with an unusable value, such as
   `--cluster-server-name=port`, returned `errc::layering_violation`, and an XML key equal
   to the name of a repeated child returned `errc::malformed_source`. Both return
-  `errc::schema_violation` now &mdash; a changed error code. An override with a usable
-  value still returns `errc::layering_violation`.
+  `errc::schema_violation` now &mdash; a changed error code. An override that names another
+  instance by a usable value still returns `errc::layering_violation`.
 - **An empty identity value is now refused.** An empty primary-key value from a runtime,
   environment or argv source, such as `cluster/server/name=`, fails the load with
   `errc::schema_violation` naming the container, and so does an empty identifier of a

@@ -1,6 +1,7 @@
 #ifndef HPP_GUARD_NUCLEUS_RESOLVE_STRAIN_LAYER_RULES_H
 #define HPP_GUARD_NUCLEUS_RESOLVE_STRAIN_LAYER_RULES_H
 
+#include "nucleus/resolve/stated_keys.h"
 #include "nucleus/resolve/resolve_types.h"
 #include "nucleus/resolve/strain_ledger.h"
 #include "nucleus/resolve/strain_scope_bounds.h"
@@ -30,6 +31,7 @@ struct sliced_container
     const key_path      &container;
     std::string_view     identity_path;
     const strain_ledger &ledger;
+    const stated_keys   &stated;
     strain_scope_policy  policy;
 };
 
@@ -47,7 +49,7 @@ public:
     strain_scope_bounds scope_of(const sliced_container &sliced, const std::string &chosen, std::size_t defining_layer) const
     {
         return {sliced.identity_path, sliced.policy, defining_layer, competitor_layer(sliced, chosen, defining_layer),
-                wide_ranks(sliced.container, chosen)};
+                wide_ranks(sliced.container, chosen), sliced.stated.foreign_ranks(chosen)};
     }
 
     // Every policy admits a rank at or below the instance's defining layer, so only an own value written above it can be kept out.

@@ -8,7 +8,7 @@ nucleus_add_test(known_failing_strain_cost_test
     SOURCES counted_allocation.cpp
             resolution_cost_test.cpp
             ../replaced_allocation.cpp
-    LINK nucleus::runtime)
+    LINK nucleus::runtime nucleus::argv)
 
 if(NUCLEUS_BUILD_SOURCE_XML)
     nucleus_add_test(known_failing_strain_document_test

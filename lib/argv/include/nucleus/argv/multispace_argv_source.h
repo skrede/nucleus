@@ -13,6 +13,7 @@
 #include "nucleus/capability.h"
 
 #include "nucleus/config_source/config_source.h"
+#include "nucleus/config_source/source_concept.h"
 
 #include "nucleus/keyspace/entry.h"
 #include "nucleus/keyspace/value.h"
@@ -176,12 +177,9 @@ public:
             if(m_recognizer && !m_recognizer(stripped))
             {
                 if(m_policy == unknown_key_policy::strict)
-                    return unexpected(config_source_error{errc::schema_violation,
-                                                          nucleus::format("unknown CLI flag '{}' maps to undeclared key '{}'", token, stripped.str())});
+                    return unexpected(argv::detail::undeclared_flag(token, stripped));
                 if(m_log)
-                    m_log->log(log_level::warn,
-                               nucleus::format("unknown CLI flag '{}'; lenient mode -- stored as string at '{}'", token,
-                                               stripped.str()));
+                    m_log->log(log_level::warn, argv::detail::stored_undeclared_flag(token, stripped));
             }
             batch.entries.push_back(make_entry(stripped.str(), value::owned(std::move(text)), descriptor()));
             return {};
@@ -192,13 +190,15 @@ public:
     {
         if(m_state && argv::detail::is_registered_space(*m_state, name))
             return space_view(m_state, std::string(name));
-        return unexpected(error{errc::malformed_source, nucleus::format(
-            "multispace_argv_source: '{}' is not a registered space name", escaped_text(name))});
+        return unexpected(error{errc::malformed_source, nucleus::format("multispace_argv_source: '{}' is not a registered space name", escaped_text(name))});
     }
 
 private:
     std::shared_ptr<state> m_state;
 };
+
+template<>
+inline constexpr bool detail::patches_by_plain_ordinal<multispace_argv_source::space_view> = true;
 
 }
 

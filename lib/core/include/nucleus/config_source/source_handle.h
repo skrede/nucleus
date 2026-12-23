@@ -15,6 +15,7 @@
 
 namespace nucleus {
 
+class cli_ordinal;
 class strain_ledger;
 
 // Move-only value type that erases a concept-satisfying source behind a manual vtable.
@@ -74,6 +75,7 @@ public:
     }
 
 private:
+    friend class cli_ordinal;
     friend class strain_ledger;
 
     struct concept_t
@@ -89,6 +91,7 @@ private:
         virtual inherit_declaration   do_inherit() const                    = 0;
         virtual config_source_result  do_pull()                             = 0;
         virtual bool                  models_document() const               = 0;
+        virtual bool                  patches_by_plain_ordinal() const      = 0;
     };
 
     template<class S>
@@ -120,6 +123,8 @@ private:
 
         bool models_document() const override { return projects_source<S> || inheriting_source<S>; }
 
+        bool patches_by_plain_ordinal() const override { return detail::patches_by_plain_ordinal<S>; }
+
         S m_src;
     };
 
@@ -127,6 +132,8 @@ private:
 
     // Only a source that reads documents has a use for the schema's projection or names a parent, so either tells it from a flat one.
     bool models_document() const { return valid() && m_self->models_document(); }
+
+    bool patches_by_plain_ordinal() const { return valid() && m_self->patches_by_plain_ordinal(); }
 };
 
 }

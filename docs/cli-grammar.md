@@ -75,6 +75,15 @@ instance count. To populate a repeated container, use an XML source or
 `runtime_source` (which carry the `duplicate_keys` capability needed to create
 instances).
 
+Only `argv_source` and the views of `multispace_argv_source` override by a plain
+ordinal. From any other source, a source of your own that wraps `argv_source`
+included, `cluster/node/0/port` names the instance as `cluster/node[0]/port` does:
+it replaces `node[0]` whole, or adds it when no lower layer holds it.
+
+An override ranks like its argv layer. When a higher layer supplies the instance, or
+one around it, the override is dropped, even if the slot it names no longer exists.
+Every other ordinal out of range is refused.
+
 **Completion.** The completion script treats the index position as a digit
 wildcard: after the user types `--cluster-node-2`, the sub-path completions
 (`-port`, etc.) are offered for any digit value. Completion scripts have no
@@ -99,6 +108,12 @@ instance and retains its ordinal in the relative flag: `--0-port=8000`,
 only that instance and removes the fixed ordinal from the relative flag:
 `--port=8001`. Environment emission has no anchor setting; it emits exact
 concrete key paths such as `cluster/node[1]/port=8001`.
+
+The artifact of an instance selected by its primary key names no instance in its
+paths and restates the key: `--cluster-server-name=a --cluster-server-port=80`. It
+replays over the same base with the same selection. With another instance selected it
+is refused with `errc::layering_violation`, because the
+[key field](api-using.md#keying) has to name the selected one.
 
 Replay equality is semantic: the exact concrete key set and stored strings are
 preserved, with numeric ordinal ordering. Schema converters rerun and load

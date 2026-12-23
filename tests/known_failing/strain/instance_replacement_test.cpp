@@ -7,6 +7,8 @@
 #include "nucleus/schema/anchor.h"
 #include "nucleus/schema/schema.h"
 
+#include "nucleus/argv/argv_source.h"
+
 #include "nucleus/runtime/runtime_source.h"
 
 #include "nucleus/config_source/source_stack.h"
@@ -14,6 +16,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <string>
+#include <vector>
 #include <utility>
 
 using namespace nucleus;
@@ -37,13 +40,12 @@ std::string server_over_flat_layer(server_shape shape)
     return outcome(load_config(server_space(shape), source_stack{std::move(lower), std::move(upper)}));
 }
 
-std::string label_over_port(const std::string &node)
+template<typename... Lower>
+std::string label_over(Lower... lower)
 {
     const config_space space = sealed_space({element("cluster", anchor::root()), repeated_element("node", anchor::keyspace("cluster")),
                                              element("port", anchor::keyspace("cluster/node")), element("label", anchor::keyspace("cluster/node"))});
-    runtime_source     lower({{"cluster/node[0]/label", "base"}, {node + "/port", "99"}});
-    runtime_source     upper({{"cluster/node[0]/label", "new"}});
-    return outcome(load_config(space, source_stack{std::move(lower), std::move(upper)}));
+    return outcome(load_config(space, source_stack{std::move(lower)..., runtime_source({{"cluster/node[0]/label", "new"}})}));
 }
 
 const std::string flat_layer_won = "loaded cluster/server/name=primary cluster/server/route[0]/port=20 cluster/server/route[1]/port=11";
@@ -74,12 +76,12 @@ TEST_CASE("an instance of a plain server replaces a lower flat instance whole", 
     REQUIRE(server_over_flat_layer(server_shape::plain) == server_won);
 }
 
-TEST_CASE("a lower ordinal override never enters a replaced instance", "[known_failing][strain][!shouldfail]")
+TEST_CASE("a lower ordinal override never enters a replaced instance", "[strain]")
 {
-    REQUIRE(label_over_port("cluster/node/0") == label_won);
+    REQUIRE(label_over(runtime_source({{"cluster/node[0]/label", "base"}}), argv_source(std::vector<std::string>{"--cluster-node-0-port=99"})) == label_won);
 }
 
 TEST_CASE("a lower indexed field never enters a replaced instance", "[strain]")
 {
-    REQUIRE(label_over_port("cluster/node[0]") == label_won);
+    REQUIRE(label_over(runtime_source({{"cluster/node[0]/label", "base"}, {"cluster/node[0]/port", "99"}})) == label_won);
 }

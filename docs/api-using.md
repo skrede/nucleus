@@ -276,10 +276,13 @@ example, `cluster/node[2]/route[2]/port` precedes
 every result under `node[10]`.
 
 CLI flags address nested instances with one plain ordinal segment per repeated
-dimension. Within one argv source, two assignments to the same concrete path
-have the same rank and the later token wins. Reversing the tokens reverses the
-winner. This does not weaken source-stack precedence: a lower-rank assignment
-cannot replace a value supplied by a higher-rank source.
+dimension. From argv alone such a segment overrides one field of an instance that exists;
+from any other source `cluster/node/0/port` replaces or adds the instance as
+`cluster/node[0]/port` does (see
+[CLI Grammar](cli-grammar.md#ordinal-segment-rule--repeated-containers)). Within one
+argv source, two assignments to the same concrete path have the same rank and the later
+token wins. Reversing the tokens reverses the winner. This does not weaken source-stack
+precedence: a lower-rank assignment cannot replace a value supplied by a higher-rank source.
 
 ```text
 --cluster-node-0-route-2-port=9002
@@ -387,7 +390,8 @@ default policy, `cluster/server/a/user=1` and `cluster/server/b/user=1` followed
 source's `cluster/server/b/user=2` refuse the load: the later value is written above the
 layer that introduced `b`, so both servers load `1`. An instance that states no value of its
 own, or whose own values the scope all keeps out, is not compared, even where it inherits
-one.
+one. When a layer gives the key field without naming an instance, `cluster/server/name=a`,
+what else it gives without one counts for `a` alone.
 
 The primary key carries a value, so nothing can be declared beneath it, and an element
 that already has a child cannot become the primary key. Either registration returns
@@ -409,6 +413,15 @@ a source emits is checked after token expansion, in unselected instances too. A 
 that still holds a tree reference, such as `${rel:port}`, is checked after the reference
 is resolved, so one in an instance that is not selected, or in a value a higher layer
 replaces, is not checked.
+
+A key field without an instance in its path, `cluster/server/name`, has to name the
+selected instance. `cluster/server/name=a` with `a` selected loads, and an instance that
+writes the field itself keeps its own value and origin. Any other name that the scope
+policy admits refuses the load with `errc::layering_violation`, in whichever layer it
+stands; the last write of a layer counts. A value that holds a reference is compared once it
+is resolved, with `errc::schema_violation`. Where the instance writes the field itself, such a
+value is refused in a higher layer and ignored in any other. A layer that names one instance
+this way gives the others nothing.
 
 Anonymous instances (no primary-key value) are templates: they compose in
 document order and are inherited by all named instances. A plain field of the named

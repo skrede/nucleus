@@ -344,8 +344,8 @@ sets the decomposition problem.
 | `lib/core/include/nucleus/config.h` | 1 | 52 |
 | `lib/core/include/nucleus/config_source/feature_gate.h` | 2 | 47 |
 | `lib/core/src/nucleus/tokenizer/token_lexer.cpp` | 4 | 46 |
-| `lib/argv/include/nucleus/argv/argv_source.h` | 1 | 42 |
 | `lib/core/src/nucleus/resolve/configuration_space.cpp` | 3 | 39 |
+| `lib/argv/include/nucleus/argv/argv_source.h` | 1 | 38 |
 | `lib/core/include/nucleus/diagnostics/key_suggester.h` | 2 | 33 |
 | `lib/core/src/nucleus/query/query.cpp` | 1 | 33 |
 | `lib/core/include/nucleus/config_source/extension_registry.h` | 1 | 32 |

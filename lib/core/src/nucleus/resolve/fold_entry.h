@@ -84,19 +84,17 @@ public:
             return unexpected(expanded.error());
         if(!m_admission.admits_key_value(parsed.value(), entry.value.text(), expanded.value()))
             return {};
-        auto claimed = intercept(parsed.value(), entry, expanded.value(), layer);
-        if(!claimed)
-            return unexpected(claimed.error());
-        if(!claimed.value())
-            store_plainly(parsed.value(), entry, expanded.value(), layer);
-        return {};
+        const auto deferred = m_cli.defer(parsed.value(), m_layers.repeated_containers(), entry, expanded.value(), layer);
+        if(!deferred)
+            return unexpected(deferred.error());
+        return deferred.value() ? expected<void, resolve_fold_error>{} : store(parsed.value(), entry, expanded.value(), layer);
     }
 
     expected<void, resolve_fold_error> verdict(expected<void, resolve_fold_error> folded) const { return m_admission.verdict(std::move(folded)); }
 
-    expected<void, resolve_fold_error> settle_keys(expected<void, resolve_fold_error> resolved, const std::optional<std::string> &selection)
+    expected<void, resolve_fold_error> settle_keys(expected<void, resolve_fold_error> resolved, const std::string &chosen)
     {
-        return m_admission.settle_keys(std::move(resolved), m_building, selection);
+        return m_admission.settle_keys(std::move(resolved), m_building, chosen);
     }
 
 private:
@@ -137,15 +135,26 @@ private:
         return std::move(parsed).value();
     }
 
+    // What is not parked as an override names its instances, so a plain ordinal stands for the bracketed one from here on.
+    expected<void, resolve_fold_error>
+    store(const key_path &written, const keyspace_entry &entry, std::string &text, const layered_handle &layer)
+    {
+        const auto path = m_cli.addressed(written, m_layers.repeated_containers(), entry, layer);
+        if(!path)
+            return unexpected(path.error());
+        const auto claimed = intercept(path.value(), entry, text, layer);
+        if(!claimed)
+            return unexpected(claimed.error());
+        if(!claimed.value())
+            store_plainly(path.value(), text, layer);
+        return {};
+    }
+
     // The first interceptor to claim the entry ends its fold and may have moved out of `text`.
     expected<bool, resolve_fold_error>
     intercept(const key_path &path, const keyspace_entry &entry, std::string &text,
               const layered_handle &layer)
     {
-        auto deferred =
-                m_cli.defer(path, m_layers.repeated_containers(), entry, text, layer);
-        if(!deferred || deferred.value())
-            return deferred;
         const canonical_path at = m_schema.canonical(path.str());
         if(!at.key.empty())
             m_ledger.note(at.key, introduced_path(path, at.declared, text), layer);
@@ -168,12 +177,11 @@ private:
         return written + "[" + std::to_string(next == minted.end() ? 0 : next->second) + "]";
     }
 
-    void store_plainly(const key_path &path, const keyspace_entry &entry,
-                       std::string &text, const layered_handle &layer)
+    void store_plainly(const key_path &path, std::string &text, const layered_handle &layer)
     {
         m_displaced.record(path, m_building, m_provenance);
         m_building.set(path, value::owned(std::move(text)));
-        m_provenance.record(entry.path, origin{layer.rank, layer.label, layer.owner, layer.inheritance_layer});
+        m_provenance.record(path.str(), origin{layer.rank, layer.label, layer.owner, layer.inheritance_layer});
     }
 };
 
