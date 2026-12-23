@@ -20,6 +20,7 @@
 #include <vector>
 #include <cstddef>
 #include <utility>
+#include <optional>
 #include <algorithm>
 #include <functional>
 #include <string_view>
@@ -38,6 +39,8 @@ struct ordinal_patch
     std::string instance() const { return container + "[" + std::to_string(ordinal) + "]"; }
 };
 
+using patch_references = std::vector<std::reference_wrapper<const ordinal_patch>>;
+
 // Applies the overrides to what a load composed. The ordinals and the index of the replacements are those of the result. Beside
 // instances of `keyed` that are named by ordinal, an override that names none is shared: it applies in each that holds the slot.
 class ordinal_patches
@@ -46,32 +49,34 @@ class ordinal_patches
     using slot_holders = std::map<std::pair<std::string, std::size_t>, std::set<std::string>>;
 
 public:
-    ordinal_patches(const std::vector<ordinal_patch> &parked, const replacement_index &replaced, const key_path &keyed)
+    ordinal_patches(patch_references parked, const replacement_index &replaced, const key_path &keyed)
             : m_keyed(keyed.str())
             , m_by_ordinal(false)
             , m_replaced(replaced)
-            , m_parked(parked)
+            , m_parked(std::move(parked))
     {
     }
 
     // An override that a replacement supersedes is dropped before its ordinal is judged, since the slot may be gone with the instance.
+    // One that is refused keeps no other from applying, so that a preview, which drops the refusal, sees the rest.
     expected<void, resolve_fold_error> apply(keyspace &building, provenance &prov)
     {
         if(m_parked.empty())
             return {};
         collect(building);
+        std::optional<error> refused;
         for(const ordinal_patch &patch : by_precedence())
         {
             const std::set<std::size_t> &existing = m_ordinals.find(patch.container)->second;
             if(existing.contains(patch.ordinal))
                 write_all(building, prov, patch);
-            else if((shared(patch) ? m_shared_replaced : m_replaced).admits(patch.path.str(), 2 * patch.prov.rank + 1))
-                return unexpected(error{errc::schema_violation, nucleus::format("argv ordinal {} for '{}' is out of range: "
-                                                                                "{} instance(s) exist; out of range",
-                                                                                patch.ordinal, patch.container, existing.size())});
+            else if(!refused && (shared(patch) ? m_shared_replaced : m_replaced).admits(patch.path.str(), 2 * patch.prov.rank + 1))
+                refused = out_of_range(patch, existing.size());
         }
         for(const std::string &list : m_lists)
             close_leaf_list(building, prov, list);
+        if(refused)
+            return unexpected(std::move(refused).value());
         return {};
     }
 
@@ -82,8 +87,13 @@ private:
     const replacement_index                                  &m_replaced;
     replacement_index                                         m_shared_replaced;
     std::set<std::string>                                     m_lists;
-    const std::vector<ordinal_patch>                         &m_parked;
+    patch_references                                          m_parked;
     std::map<std::string, std::set<std::size_t>, std::less<>> m_ordinals;
+
+    static error out_of_range(const ordinal_patch &patch, std::size_t existing)
+    {
+        return error{errc::schema_violation, nucleus::format("argv ordinal {} for '{}' is out of range: {} instance(s) exist; out of range", patch.ordinal, patch.container, existing)};
+    }
 
     bool names_ordinal(std::string_view path) const { return !m_keyed.empty() && path.starts_with(m_keyed) && path.substr(m_keyed.size()).starts_with('['); }
 
@@ -95,9 +105,9 @@ private:
     // An instance's own value wins over what it shares within a layer.
     std::size_t precedence(const ordinal_patch &patch) const { return 2 * patch.prov.rank + (shared(patch) ? 0 : 1); }
 
-    std::vector<std::reference_wrapper<const ordinal_patch>> by_precedence() const
+    patch_references by_precedence() const
     {
-        std::vector<std::reference_wrapper<const ordinal_patch>> ordered(m_parked.begin(), m_parked.end());
+        patch_references ordered = m_parked;
         std::ranges::stable_sort(ordered, {}, [this](const ordinal_patch &patch)
                                  { return precedence(patch); });
         return ordered;

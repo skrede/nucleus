@@ -451,9 +451,13 @@ instance in one entry and leaves the key out in another, both entries describe t
 instance: `cluster/server/a/route[0]/port=1` with `cluster/server/route[0]/method=x` is
 one route with both fields, and it replaces the route of a lower layer whole. The same
 field of a repeated instance, or the same leaf list, given in both forms in one flat
-layer refuses the load with `errc::layering_violation`. A field outside any repeated
-instance keeps the value that names the instance: `cluster/server/a/port=1` with
-`cluster/server/port=2` loads `1`. Which sources count as documents is described under
+layer refuses the load with `errc::layering_violation` where the selected instance would
+load both. One layer may therefore pass with one selection and fail with another:
+`cluster/server/b/route[0]/port=1` with `cluster/server/route[0]/port=2` is refused when `b`
+is selected, and `a` loads the port `2`. The refusal also falls away when a higher layer
+replaces that route or the scope policy keeps one of the two values out. A field outside
+any repeated instance keeps the value that names the instance: `cluster/server/a/port=1`
+with `cluster/server/port=2` loads `1`. Which sources count as documents is described under
 [Optional affordances](api-extending.md#affordances).
 
 Resolution always strips the transient key segment: the resolved keyspace

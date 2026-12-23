@@ -16,6 +16,7 @@
 
 #include "nucleus/config_source/inherit_declaration.h"
 
+#include <map>
 #include <set>
 #include <limits>
 #include <string>
@@ -37,13 +38,27 @@ struct sliced_container
 
 class strain_layer_rules
 {
-    using disposition_index = std::set<std::pair<std::string, std::string>>;
+    // The ranks of the wide re-openings, by container and key. A narrow one leaves its entry empty.
+    using disposition_index = std::map<std::pair<std::string, std::string>, std::set<std::size_t>>;
 
 public:
     strain_layer_rules(const provenance &prov, const std::vector<ranked_disposition> &dispositions)
             : m_provenance(prov)
             , m_dispositions(dispositions)
+            , m_disposed()
     {
+    }
+
+    // Once per load, since every instance asks for its re-openings.
+    void open()
+    {
+        m_disposed.clear();
+        for(const auto &[d, rank] : m_dispositions)
+        {
+            std::set<std::size_t> &wide = m_disposed[{d.container_path, d.key_value}];
+            if(d.strength == extend_strength::wide)
+                wide.insert(rank);
+        }
     }
 
     strain_scope_bounds scope_of(const sliced_container &sliced, const std::string &chosen, std::size_t defining_layer) const
@@ -64,12 +79,11 @@ public:
     expected<void, resolve_fold_error>
     check_reopen(const key_path &container, const strain_ledger &ledger) const
     {
-        const disposition_index disposed = index_dispositions();
         for(const auto &[key_value, introduced] : ledger.strains())
         {
             if(introduced.chain_layers.empty())
                 continue;
-            auto checked = check_strain(container, key_value, introduced.chain_layers.size() > 1, disposed);
+            auto checked = check_strain(container, key_value, introduced.chain_layers.size() > 1);
             if(!checked)
                 return unexpected(checked.error());
         }
@@ -79,6 +93,7 @@ public:
 private:
     const provenance                      &m_provenance;
     const std::vector<ranked_disposition> &m_dispositions;
+    disposition_index                      m_disposed;
 
     static std::size_t competitor_layer(const sliced_container &sliced, const std::string &chosen, std::size_t defining_layer)
     {
@@ -89,28 +104,18 @@ private:
         return std::numeric_limits<std::size_t>::max();
     }
 
-    disposition_index index_dispositions() const
-    {
-        disposition_index index;
-        for(const ranked_disposition &ranked : m_dispositions)
-            index.insert({ranked.disposition.container_path, ranked.disposition.key_value});
-        return index;
-    }
-
     std::set<std::size_t> wide_ranks(const key_path &container, const std::string &chosen) const
     {
-        std::set<std::size_t> ranks;
-        for(const auto &[d, rank] : m_dispositions)
-            if(d.strength == extend_strength::wide && d.key_value == chosen && d.container_path == container.str())
-                ranks.insert(rank);
-        return ranks;
+        if(m_disposed.empty())
+            return {};
+        const auto at = m_disposed.find({container.str(), chosen});
+        return at == m_disposed.end() ? std::set<std::size_t>{} : at->second;
     }
 
-    static expected<void, resolve_fold_error>
-    check_strain(const key_path &container, const std::string &key_value,
-                 bool cross_layer, const disposition_index &disposed)
+    expected<void, resolve_fold_error>
+    check_strain(const key_path &container, const std::string &key_value, bool cross_layer) const
     {
-        const bool has_disposition = disposed.contains({container.str(), key_value});
+        const bool has_disposition = m_disposed.contains({container.str(), key_value});
         if(cross_layer && !has_disposition)
             return unexpected(error{errc::layering_violation, nucleus::format("primary-key value '{}' in container '{}' is introduced "
                                                                               "at multiple layers without an extend disposition: "

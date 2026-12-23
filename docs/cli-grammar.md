@@ -84,6 +84,20 @@ An override ranks like its argv layer. When a higher layer supplies the instance
 one around it, the override is dropped, even if the slot it names no longer exists.
 Every other ordinal out of range is refused.
 
+An override applies once all layers are merged, when each list has
+[closed up](keyed-composition.md#the-three-modes). A bracketed ordinal behind the plain
+one therefore counts the closed list, while a flag with brackets alone counts the
+ordinals as the layers wrote them. Over `cluster/node[0]/{label=L, tag[2]=a, tag[5]=b}`,
+`--cluster-node-0-tag[2]=p` gives the tags `a`, `b` and `p`, and
+`--cluster-node[0]-tag[2]=p` gives `p` and `b`.
+
+An override can be lost this way without an error, when an element of a higher layer
+closes up to the position it names. Over `cluster/node[0]/tag=a`, the flag
+`--cluster-node-0-tag[1]=p` under a higher layer's `cluster/node[0]/tag[5]=z` loads `a`
+and `z`. Write the flag with brackets alone, `--cluster-node[0]-tag[1]=p`, which loads
+`a`, `p` and `z`. The same holds in a selected instance for a repeated container behind a
+plain ordinal, as in `--cluster-server-node-0-way[1]-via=9`.
+
 Beside instances [named by ordinal](api-using.md#ordinal-instances), an override that names
 none, `--cluster-server-node-0-port=v`, applies in every instance that holds the slot, and is
 refused when none does. In one layer an override that names an instance,

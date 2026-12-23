@@ -6,6 +6,7 @@
 #include "nucleus/resolve/container_marks.h"
 #include "nucleus/resolve/leaf_list_forms.h"
 #include "nucleus/resolve/override_index.h"
+#include "nucleus/resolve/ordinal_patches.h"
 #include "nucleus/resolve/preview_content.h"
 #include "nucleus/resolve/composed_content.h"
 #include "nucleus/resolve/displaced_values.h"
@@ -58,12 +59,12 @@ public:
         laid.replaced = std::move(content.value().replaced);
         lay_content(std::move(content).value(), laid.building, laid.origins);
         // An override of an ordinal that this content lacks is refused only in a load that selects such an instance.
-        static_cast<void>(m_overrides.apply(chosen.ranges, laid.building, laid.origins, laid.replaced));
+        static_cast<void>(m_overrides.apply(chosen.ranges, instance, laid.building, laid.origins, laid.replaced));
         m_marks.withdrawn_from(laid.building, laid.origins);
         return laid;
     }
 
-    // The layers that supplied or replaced something in the part, by rank, and whether each belongs to a chain of documents.
+    // The layers that supplied, replaced or override something in the part, by rank, and whether each belongs to a chain of documents.
     std::map<std::size_t, bool> chain_layers(const preview_part &part, const preview_selection &chosen) const
     {
         std::map<std::size_t, bool> layers;
@@ -76,6 +77,8 @@ public:
         for(const std::string &container : chosen.merged)
             for(const keyed_merge_state::keyed_instance_entry &entry : m_keyed.parked_in(container))
                 layers.try_emplace(entry.source_rank, entry.prov.inheritance_layer.has_value());
+        for(const ordinal_patch &patch : m_overrides.below(chosen.ranges))
+            layers.try_emplace(patch.prov.rank, patch.prov.inheritance_layer.has_value());
         return layers;
     }
 

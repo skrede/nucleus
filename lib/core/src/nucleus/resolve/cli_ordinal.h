@@ -90,9 +90,13 @@ public:
         return key_path{std::move(state.segments)};
     }
 
-    expected<void, resolve_fold_error> apply(keyspace &building, provenance &prov, const replacement_index &replaced) const
+    // `kept_out` holds the ranks of the layers that the scope policy keeps out of what the load gives.
+    expected<void, resolve_fold_error> apply(keyspace &building, provenance &prov, const replacement_index &replaced, const std::set<std::size_t> &kept_out) const
     {
-        return ordinal_patches(m_parked, replaced, primary_keyed_container(m_schema.elements())).apply(building, prov);
+        patch_references admitted(m_parked.begin(), m_parked.end());
+        std::erase_if(admitted, [&kept_out](const ordinal_patch &patch)
+                      { return kept_out.contains(patch.prov.rank); });
+        return ordinal_patches(std::move(admitted), replaced, primary_keyed_container(m_schema.elements())).apply(building, prov);
     }
 
     const std::vector<ordinal_patch> &parked() const { return m_parked; }

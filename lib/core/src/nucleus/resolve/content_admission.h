@@ -11,6 +11,7 @@
 #include "nucleus/strain_scope.h"
 
 #include "nucleus/keyspace/key_path.h"
+#include "nucleus/keyspace/provenance.h"
 #include "nucleus/keyspace/canonical_path.h"
 
 #include "nucleus/schema/schema_registry.h"
@@ -78,6 +79,9 @@ public:
             return !scope_excludes(scope.policy, rank, scope.defining_layer, scope.competing_layer, scope.wide_ranks);
         return !scope.foreign_ranks.contains(rank) && scope_admits_unnamed(scope, rank, chain);
     }
+
+    // An argv override with a plain ordinal is content that names no instance.
+    static bool admits_override(const composed_instance &instance, const origin &prov) { return admits(instance, false, prov.rank, prov.inheritance_layer.has_value()); }
 
     // Within one document, what names no instance ranks below what the instance holds itself, which makes it inherited content.
     // A flat layer has no such order for an instance named by its key, since both forms supply the one instance. Beside instances

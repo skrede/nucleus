@@ -248,8 +248,10 @@ additions. Entries describe behavior, not internals.
   runtime, environment or argv layer fails the load with `errc::layering_violation` naming the
   path and the instance, and so does one leaf list given in both forms,
   `cluster/server/a/tag=x` with `cluster/server/tag=y`. Under 0.4.2 the first loaded port `1`
-  and the second mixed the two lists. This turns a previously clean load into a failure. Use
-  one form for the value. Different fields of the instance may still use different forms, and a
+  and the second mixed the two lists. This turns a previously clean load into a failure. It is
+  refused where the selected instance would load both, so a layer may pass with one selection
+  and fail with another: with `b` selected, `cluster/server/a/route[0]/port=1` beside
+  `cluster/server/route[0]/port=2` loads the port `2`. Use one form for the value. Different fields of the instance may still use different forms, and a
   field outside any repeated instance still loads the value that names the instance.
 - **A layer that gives one leaf list both with ordinals and without is now refused.**
   `cluster/node[0]/tag[0]=a` with `cluster/node[0]/tag=b` in one layer fails the load with
@@ -274,7 +276,8 @@ additions. Entries describe behavior, not internals.
   `cluster/node[0]/tag=a, cluster/node[0]/tag=b`, a layer's `cluster/node[0]/tag[0]=z` loads the
   tags `z` and `b`. Under 0.4.2 it replaced the whole list and loaded `z` alone &mdash; a silent
   value change. The same holds in a selected instance and for the list that an instance
-  inherits. To replace the whole list, write it without ordinals: `cluster/node[0]/tag=z`. An
+  inherits. A flag that names the instance by a plain ordinal counts differently, as the next
+  entry says. To replace the whole list, write it without ordinals: `cluster/node[0]/tag=z`. An
   environment or argv artifact writes the ordinals, so it cannot say that a list ends. When a
   higher layer shortened a list of the base, the artifact does not restore the result even over
   the same base: `cluster/tag=a, cluster/tag=b, cluster/tag=c` with a higher `cluster/tag=z`
@@ -284,6 +287,14 @@ additions. Entries describe behavior, not internals.
   base list with a gap does not replay either: `cluster/tag[2]=z` alone loads `z` at `tag[0]`,
   and the environment artifact over that base gives `z` twice, where 0.4.2 gave it once &mdash;
   a silent value change. Write the ordinals of the base list from `0` without a gap.
+- **A list ordinal behind a plain ordinal in a flag now counts the closed list.** Over
+  `cluster/node[0]/{label=L, tag[2]=a, tag[5]=b}`, the flag `--cluster-node-0-tag[2]=p` loads the
+  tags `a`, `b` and `p`; under 0.4.2 it loaded `p` and `b` &mdash; a silent value change. The flag
+  is lost without an error when an element of a higher layer closes up to its position: over
+  `cluster/node[0]/tag=a`, `--cluster-node-0-tag[1]=p` under a higher `cluster/node[0]/tag[5]=z`
+  loads `a` and `z`, where 0.4.2 loaded `p` and `z` &mdash; a silent value change. Write the flag
+  with brackets alone, `--cluster-node[0]-tag[1]=p`, which counts the ordinals as the layers wrote
+  them and loads `a`, `p` and `z`.
 - **A plain ordinal overrides one field only when argv writes it.** From a runtime or
   environment source, or a source of your own, `cluster/node/0/port=9` now names the instance
   as `cluster/node[0]/port=9` does and replaces it whole: over `node[0]/{label=L, port=1}` it
@@ -311,6 +322,13 @@ additions. Entries describe behavior, not internals.
   instance and outside. Under 0.4.2 the method `patch` came back into the replaced instance
   &mdash; a silent value change. The same holds for an element merged by key. Put the argv
   source above that layer, or give the field in it.
+- **An override in a document of an inheritance chain now obeys `file_level`.** This concerns a
+  host whose `make_document` returns an `argv_source`. With the flag `--cluster-node-0-port=9` as
+  the derived document, over a base that defines the selected instance and
+  `cluster/node[0]/port=1`, the load gives port `1`, as it did for `--cluster-node[0]-port=9`. Under
+  0.4.2 it gave `9` &mdash; a silent value change. An ordinal that no instance has is dropped there
+  too, where it was refused, which turns a failure into a clean load. An argv source on the source
+  stack overrides as before; put it there to keep the override.
 - **A command-line override of a slot that went with its enclosing instance is now dropped.**
   Over `node[0]/hop[1]/via=v`, the flag `--cluster-node-0-hop-1-via=x` and a layer above it that
   gives `node[0]/label=N` load `node[0]` with the label alone. Under 0.4.2 the load failed with

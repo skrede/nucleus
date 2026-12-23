@@ -128,7 +128,9 @@ A flat layer may address the instance selected by its key with and without its n
 forms at one ordinal make one element: `cluster/server/a/route[0]/id=x` with
 `cluster/server/route[0]/method=get` is the route `x` with that method. A leaf, or a list of
 repeated leaves, that the layer gives in both forms is refused with `errc::layering_violation`,
-the identifier included. Plain entries are numbered from `0` in each form, so
+the identifier included, where the selected instance would load both. One layer may therefore pass
+with one selection and fail with another: `cluster/server/b/route[0]/id=x` with
+`cluster/server/route[0]/id=x` is refused when `b` is selected and loads when `a` is. Plain entries are numbered from `0` in each form, so
 `cluster/server/a/route/id=x` with `cluster/server/route/id=y` gives the identifier of one
 element twice; an explicit ordinal keeps the two apart. In a document the content that names no
 instance is inherited instead, and its elements stay apart from those of the instance.

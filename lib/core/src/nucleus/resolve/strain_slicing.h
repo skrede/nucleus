@@ -67,7 +67,7 @@ public:
             , m_selection(schema)
             , m_layer_rules(prov, dispositions)
             , m_unique(building, schema, m_layer_rules, m_preview)
-            , m_settled(building, prov, schema, keyed, lists)
+            , m_settled(building, prov, schema, keyed, lists, overrides)
     {
     }
 
@@ -81,6 +81,7 @@ public:
     expected<void, resolve_fold_error>
     slice(const std::optional<std::string> &selection, strain_scope_policy policy)
     {
+        m_layer_rules.open();
         if(m_ledger.strains().empty())
         {
             if(auto settled = settle_unselected(); !settled)

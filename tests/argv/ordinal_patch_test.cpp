@@ -135,3 +135,24 @@ TEST_CASE("an override that names no server patches the routes that each server 
     CHECK(patched(ordinal_space(merge_mode::replace_by_key), base, {"--cluster-server-route-1-port=5"}, {}) ==
           "loaded server[0]/route[0]/id=x server[0]/route[1]/id=y server[0]/route[1]/port=5 server[1]/route[0]/id=x server[1]/user=i");
 }
+
+// Under file_level a later document gives nothing without naming the instance (docs/api-using.md, the policy table).
+TEST_CASE("an override from a document that the scope policy keeps out is dropped", "[argv][ordinal][strain]")
+{
+    const values base{{"node[0]/port", "1"}, {"server/a/route[0]/port", "2"}, {"server/a/user", "${rel:route[0]/port}"}, {"server/b/route[0]/port", "3"}, {"server/b/user", "4"}};
+    const auto   over = [&base](strain_scope_policy scope, const std::string &selected, const std::vector<std::string> &flags)
+    {
+        const auto document = [&](const std::string &path)
+        { return path == "base" ? runtime_layer(base) : argv_layer(flags); };
+        return loaded(ordinal_space(), {.selection = selected, .scope = scope, .document_paths = {"base", "top"}, .make_document = document});
+    };
+    const std::string kept = "loaded node[0]/port=1 route[0]/port=2 user=2";
+    for(const std::string flag : {"--cluster-node-0-port=9", "--cluster-node[0]-port=9", "--cluster-node-7-port=9", "--cluster-server-route-0-port=4", "--cluster-server-route[0]-port=4"})
+        CHECK(over(strain_scope_policy::file_level, "a", {flag}) == kept);
+    CHECK(over(strain_scope_policy::file_level, "a", {"--cluster-server-name=b", "--cluster-node-0-port=9"}) == kept);
+    for(const strain_scope_policy scope : {strain_scope_policy::space_open_container_closed, until_next})
+    {
+        CHECK(over(scope, "a", {"--cluster-server-route-0-port=5"}) == "loaded node[0]/port=1 route[0]/port=5 user=5");
+        CHECK(over(scope, "b", {"--cluster-server-route-0-port=4"}).starts_with("layering_violation: unique field 'user'"));
+    }
+}

@@ -4,6 +4,7 @@
 #include "nucleus/resolve/cli_ordinal.h"
 #include "nucleus/resolve/resolve_types.h"
 #include "nucleus/resolve/ordinal_patches.h"
+#include "nucleus/resolve/content_admission.h"
 #include "nucleus/resolve/replacement_index.h"
 
 #include "nucleus/expected.h"
@@ -56,19 +57,26 @@ public:
         return instances;
     }
 
-    // Applies those that address an instance below one of the prefixes, in the order of the load.
-    expected<void, resolve_fold_error> apply(const std::vector<std::string> &prefixes, keyspace &building, provenance &prov, const replacement_index &replaced) const
+    // Those that address an instance below one of the prefixes, in the order of the load.
+    patch_references below(const std::vector<std::string> &prefixes) const
     {
         std::set<std::size_t> positions;
         for(const std::string &prefix : prefixes)
             for(auto at = m_addressed.lower_bound(prefix); at != m_addressed.end() && at->first.starts_with(prefix); ++at)
                 positions.insert(at->second.begin(), at->second.end());
-        if(positions.empty())
-            return {};
-        std::vector<ordinal_patch> inside;
+        patch_references inside;
         for(const std::size_t position : positions)
-            inside.push_back(m_overrides.parked()[position]);
-        return ordinal_patches(inside, replaced, m_keyed).apply(building, prov);
+            inside.emplace_back(m_overrides.parked()[position]);
+        return inside;
+    }
+
+    expected<void, resolve_fold_error> apply(const std::vector<std::string> &prefixes, const composed_instance &instance, keyspace &building, provenance &prov,
+                                             const replacement_index &replaced) const
+    {
+        patch_references inside = below(prefixes);
+        std::erase_if(inside, [&instance](const ordinal_patch &patch)
+                      { return !content_admission::admits_override(instance, patch.prov); });
+        return ordinal_patches(std::move(inside), replaced, m_keyed).apply(building, prov);
     }
 
 private:

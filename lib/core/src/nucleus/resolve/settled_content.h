@@ -1,8 +1,10 @@
 #ifndef HPP_GUARD_NUCLEUS_RESOLVE_SETTLED_CONTENT_H
 #define HPP_GUARD_NUCLEUS_RESOLVE_SETTLED_CONTENT_H
 
+#include "nucleus/resolve/cli_ordinal.h"
 #include "nucleus/resolve/resolve_types.h"
 #include "nucleus/resolve/leaf_list_forms.h"
+#include "nucleus/resolve/ordinal_patches.h"
 #include "nucleus/resolve/composed_content.h"
 #include "nucleus/resolve/content_admission.h"
 #include "nucleus/resolve/keyed_merge_state.h"
@@ -21,6 +23,7 @@
 
 #include <set>
 #include <string>
+#include <cstddef>
 #include <utility>
 
 namespace nucleus {
@@ -29,19 +32,25 @@ namespace nucleus {
 class settled_content
 {
 public:
-    settled_content(keyspace &building, provenance &prov, const schema_registry &schema, const keyed_merge_state &keyed, const leaf_list_forms &lists)
+    settled_content(keyspace &building, provenance &prov, const schema_registry &schema, const keyed_merge_state &keyed, const leaf_list_forms &lists,
+                    const cli_ordinal &overrides)
             : m_building(building)
             , m_provenance(prov)
             , m_schema(schema)
             , m_keyed(keyed)
             , m_lists(lists)
+            , m_overrides(overrides)
             , m_key()
             , m_replaced()
+            , m_kept_out()
     {
     }
 
     // By the paths and the ordinals of the settled content.
     const replacement_index &replaced() const { return m_replaced; }
+
+    // The ranks of the overrides that the scope policy keeps out of the selected instance.
+    const std::set<std::size_t> &kept_out() const { return m_kept_out; }
 
     // Empty when the load names no instance by its key.
     const std::string &key() const { return m_key; }
@@ -53,6 +62,9 @@ public:
         if(!content)
             return unexpected(content.error());
         ordinal_compaction(content.value().collections).compact(content.value());
+        for(const ordinal_patch &patch : m_overrides.parked())
+            if(!content_admission::admits_override(instance, patch.prov))
+                m_kept_out.insert(patch.prov.rank);
         m_key        = instance.key;
         m_building   = keyspace{};
         m_provenance = provenance{};
@@ -103,8 +115,10 @@ private:
     const schema_registry   &m_schema;
     const keyed_merge_state &m_keyed;
     const leaf_list_forms   &m_lists;
+    const cli_ordinal       &m_overrides;
     std::string              m_key;
     replacement_index        m_replaced;
+    std::set<std::size_t>    m_kept_out;
 
     void withdraw(const template_inheritance &inheritance)
     {
