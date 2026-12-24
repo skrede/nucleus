@@ -116,7 +116,7 @@ public:
         if(!lay(sliced.container, key, scope) && !lay(sliced.container, key, without(scope, others)))
             return others;
         const key_path     identity = key_path::parse(sliced.identity_path).value();
-        const token_result name     = m_resolution.meant_at(scope, identity, key);
+        const token_result name     = m_resolution.meant_at(scope, identity, name_of(sliced.container, key, identity));
         for(const stated_key &each : stated)
             if(const token_result given = m_resolution.meant_at(scope, identity, each.text); name && given && !holds_reference(given.value()) && given.value() == name.value())
                 others.erase(each.rank);
@@ -144,6 +144,14 @@ private:
         if(settled)
             m_resolution.look_at(std::move(settled).value(), std::move(chosen));
         return settled.has_value();
+    }
+
+    // As the load compares it: the key field that the instance writes itself, or else the key of its paths. Such a field stays in the
+    // view whatever ranks above it.
+    std::string name_of(const key_path &container, const std::string &key, const key_path &identity) const
+    {
+        const value *held = m_resolution.view().building.find(identity);
+        return held != nullptr && m_content.written(container.child(key).child(identity.leaf())) ? std::string(held->text()) : key;
     }
 
     // The own value loads unless an entry of a higher rank holds the leaf.

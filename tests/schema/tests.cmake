@@ -12,6 +12,7 @@ nucleus_add_test(unique_reference_test LINK nucleus::runtime)
 nucleus_add_test(unique_scoped_value_test LINK nucleus::runtime)
 nucleus_add_test(unique_shared_collection_test LINK nucleus::runtime nucleus::argv)
 nucleus_add_test(unique_key_reference_test LINK nucleus::runtime nucleus::argv)
+nucleus_add_test(unique_own_key_test LINK nucleus::runtime nucleus::argv nucleus::env)
 nucleus_add_test(unique_leaf_test LINK nucleus::runtime)
 nucleus_add_test(unique_reference_cost_test
     SOURCES unique_reference_cost_test.cpp ../known_failing/strain/counted_allocation.cpp ../known_failing/replaced_allocation.cpp

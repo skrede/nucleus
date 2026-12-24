@@ -74,6 +74,9 @@ public:
 
     bool displaced(const std::string &path) const { return m_displaced_at.contains(path); }
 
+    // Whether any layer wrote the path.
+    bool written(const key_path &path) const { return m_building.contains(path) || displaced(path.str()); }
+
     void lay(preview_selection &chosen, const std::string &path) const
     {
         if(!chosen.paths.insert(path).second)
