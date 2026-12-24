@@ -336,6 +336,9 @@ additions. Entries describe behavior, not internals.
   beside them, as `cluster/node[7]/port=9` does. Under 0.4.2 it was refused with
   `errc::schema_violation` as out of range, so this turns a failure into a clean load. From
   argv it is refused as before. Check the ordinal where the source is written.
+  A second ordinal for one container, `cluster/node[0]/1/port`, is refused from every source
+  with `errc::schema_violation`, as before. One above 4294967295 now returns that code too,
+  where 0.4.2 returned `errc::malformed_source` &mdash; a changed error code.
 - **A plain ordinal from a source other than argv now follows the rules of a collection merged
   by key.** With `route` merged by `id`, `cluster/server/route/0/port=9` alone is refused with
   `errc::schema_violation` for the missing `id`. An `id` that a lower layer holds is refused
