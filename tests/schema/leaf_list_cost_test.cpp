@@ -97,6 +97,18 @@ load_shape plainly_replaced_lists(std::size_t count)
     return shape;
 }
 
+// One layer gives each of n lists through the instance and without naming it, and a flag gives each whole.
+load_shape excused_lists(std::size_t count)
+{
+    load_shape shape = one_list_each(count, "server/a/node", "tag[0]");
+    for(std::size_t i = 0; i != count; ++i)
+    {
+        shape.content.emplace_back("server/node[" + std::to_string(i) + "]/tag[1]", "v");
+        shape.flags.push_back("--cluster-server-node-" + std::to_string(i) + "-tag[0]=w");
+    }
+    return shape;
+}
+
 // A list that the flags give n servers, one element of it behind a plain ordinal.
 load_shape shared_list(std::size_t count)
 {
@@ -148,6 +160,7 @@ TEST_CASE("replacing n lists by ordinals that run from zero costs linear work", 
     check_linear(undecided_lists);
     check_linear(plainly_replaced_lists);
     check_linear(shared_list);
+    check_linear(excused_lists);
 }
 
 TEST_CASE("loading n lists of plain entries costs linear work", "[schema][leaf_list][cost]")

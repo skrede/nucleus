@@ -88,6 +88,8 @@ however a flag spells the instance around it. Over the tags `a` and `b`, both
 either gives `a` and `z`. The flags of one layer are judged together, for each list of one
 instance by itself: over the tags `a`, `b` and `c`, `--cluster-node-0-tag[0]=y` with
 `--cluster-node[0]-tag[1]=z` gives `y` and `z`, whatever other flags do to the tags of `node[1]`.
+Where a host returns an `argv_source` as a document, the flags that name the selected instance
+give its own list and all others the list that it inherits, and the two are judged apart.
 
 An override ranks like its argv layer. When a higher layer supplies the instance, one
 around it or the whole list, the override is dropped, even if the slot it names no longer exists.

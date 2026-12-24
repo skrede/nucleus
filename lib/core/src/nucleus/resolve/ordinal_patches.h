@@ -99,6 +99,9 @@ private:
     // An instance's own value wins over what it shares within a layer.
     std::size_t precedence(const ordinal_patch &patch) const { return 2 * patch.prov.rank + (m_shared.shares(patch.container) ? 0 : 1); }
 
+    // An override names no instance, so the list that it counts for in a document is the inherited one.
+    std::size_t counted_at(const ordinal_patch &patch) const { return precedence(patch) - (m_content.named && patch.prov.inheritance_layer.has_value() ? 1 : 0); }
+
     // An override may add an instance behind its last plain ordinal, and one whose last plain ordinal is deeper counts it, whatever
     // their order. So the targets of all are settled from the outside in, before any is written.
     std::vector<placed_patch> placed()
@@ -153,10 +156,10 @@ private:
         for(const placed_patch &each : all)
             for(const key_path &target : each.targets)
                 if(const std::string path = target.str(); path.ends_with(']'))
-                    lists.give(path.substr(0, path.rfind('[')), precedence(each.patch), {key_path::ordinal_of(target.leaf())});
+                    lists.give(path.substr(0, path.rfind('[')), counted_at(each.patch), {key_path::ordinal_of(target.leaf())});
         for(const stored_elements &each : m_stored)
             if(!m_shared.shares(each.list))
-                lists.give(each.list, 2 * each.rank + 1, each.ordinals);
+                lists.give(each.list, 2 * each.rank + (each.inherited ? 0 : 1), each.ordinals);
             else
                 for(const std::string &list : m_shared.in_every_instance(each.list))
                     lists.give(list, 2 * each.rank, each.ordinals);

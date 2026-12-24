@@ -36,6 +36,7 @@ public:
             , m_keyed()
             , m_stored()
             , m_addressed()
+            , m_documents()
     {
     }
 
@@ -43,13 +44,20 @@ public:
     {
         m_stored.clear();
         m_addressed.clear();
+        m_documents.clear();
         m_keyed = primary_keyed_container(m_schema.elements());
         for(std::size_t i = 0; i < m_overrides.parked().size(); ++i)
             if(std::string instance = m_overrides.parked()[i].instance(); m_schema.canonical(instance).key.empty())
                 m_addressed[std::move(instance)].push_back(i);
+        for(const ordinal_patch &patch : m_overrides.parked())
+            if(patch.prov.inheritance_layer)
+                m_documents.insert(patch.prov.rank);
         for(std::size_t i = 0; i < m_overrides.stored().size(); ++i)
             m_stored[m_overrides.stored()[i].list + "["].push_back(i);
     }
+
+    // The ranks of the documents that hold overrides.
+    const std::set<std::size_t> &document_ranks() const { return m_documents; }
 
     bool addresses(const std::string &instance) const { return m_addressed.contains(instance); }
 
@@ -87,8 +95,9 @@ private:
     const schema_registry &m_schema;
     key_path               m_keyed;
     // By the path up to the ordinal of an element.
-    positions m_stored;
-    positions m_addressed;
+    positions             m_stored;
+    positions             m_addressed;
+    std::set<std::size_t> m_documents;
 
     static std::set<std::size_t> found_below(const positions &index, const std::vector<std::string> &prefixes)
     {

@@ -52,14 +52,8 @@ public:
         composed_content content;
         content.replaced    = m_admission.replacements(instance, m_displaced);
         content.collections = reach.lists;
-        for(const key_path &path : m_building.paths())
-            if(auto offered = offer(instance, reach.repeated, path.str(), *m_building.find(path), *m_provenance.of(path.str()), content); !offered)
-                return unexpected(offered.error());
-        for(const displaced_value &each : std::views::reverse(m_displaced.all()))
-            if(auto offered = offer(instance, reach.repeated, each.path.str(), each.val, each.prov, content); !offered)
-                return unexpected(offered.error());
-        if(auto merged = m_merge.compose(instance, reach, content); !merged)
-            return unexpected(merged.error());
+        if(auto filled = fill(instance, reach, content); !filled)
+            return unexpected(content.twice.empty() ? std::move(filled).error() : std::move(content.twice.front().refusal));
         return content;
     }
 
@@ -108,6 +102,17 @@ private:
         return instance.scope != nullptr && at.declared == instance.scope->identity_path;
     }
 
+    expected<void, resolve_fold_error> fill(const composed_instance &instance, const content_reach &reach, composed_content &content) const
+    {
+        for(const key_path &path : m_building.paths())
+            if(auto offered = offer(instance, reach.repeated, path.str(), *m_building.find(path), *m_provenance.of(path.str()), content); !offered)
+                return offered;
+        for(const displaced_value &each : std::views::reverse(m_displaced.all()))
+            if(auto offered = offer(instance, reach.repeated, each.path.str(), each.val, each.prov, content); !offered)
+                return offered;
+        return m_merge.compose(instance, reach, content);
+    }
+
     expected<void, resolve_fold_error> offer(const composed_instance &instance, const std::set<std::string> &repeated, const std::string &path,
                                              const value &val, const origin &prov, composed_content &content) const
     {
@@ -126,27 +131,36 @@ private:
     }
 
     // Equal precedence on both sides means one flat layer that names the instance in one entry and not in the other. A leaf list is one
-    // value there, whichever elements each form gives. Empty for a container's mark.
-    std::string given_twice(const content_site &at, const held_value &held, composed_content &content) const
+    // value there, whichever elements each form gives, and it is only noted. A container's mark may have both.
+    expected<void, resolve_fold_error> require_one_form(const composed_instance &instance, const content_site &at, const held_value &held, composed_content &content) const
     {
         const std::size_t bracket = at.unified.rfind('[');
-        if(bracket == std::string::npos)
+        if(bracket == std::string::npos || m_schema.is_container(at.declared))
             return {};
-        std::string unit  = at.unified.substr(0, at.unified.back() == ']' ? bracket : std::string::npos);
-        bool        twice = false;
-        if(unit.size() == bracket)
-            twice = content.list_forms.try_emplace({unit, held.precedence}, held.own).first->second != held.own;
-        else if(const auto there = content.values.find(unit); there != content.values.end())
-            twice = there->second.own != held.own && there->second.precedence == held.precedence;
-        return twice && !m_schema.is_container(at.declared) ? unit : std::string{};
+        if(at.unified.back() != ']')
+        {
+            const auto there = content.values.find(at.unified);
+            if(there == content.values.end() || there->second.own == held.own || there->second.precedence != held.precedence)
+                return {};
+            return unexpected(given_in_both_forms(instance, held.prov.layer, at.unified));
+        }
+        std::string          list = at.unified.substr(0, bracket);
+        std::optional<bool> &own  = content.list_forms.try_emplace({list, held.precedence}, held.own).first->second;
+        if(!own || *own == held.own)
+            return {};
+        own.reset();
+        error refusal = given_in_both_forms(instance, held.prov.layer, list);
+        content.twice.push_back({std::move(list), held.precedence, std::move(refusal)});
+        return {};
     }
 
     // The identity leaf is read-only: the instance's own value stays, whatever ranks above it.
     expected<void, resolve_fold_error> keep(const composed_instance &instance, content_site at, held_value held, composed_content &content) const
     {
         const bool identity = identity_leaf(instance, at);
-        if(const std::string twice = identity ? std::string{} : given_twice(at, held, content); !twice.empty())
-            return unexpected(given_in_both_forms(instance, held.prov.layer, twice));
+        if(!identity)
+            if(auto one = require_one_form(instance, at, held, content); !one)
+                return one;
         const auto [there, stored] = content.values.try_emplace(std::move(at.unified), std::move(held));
         if(stored)
             return {};

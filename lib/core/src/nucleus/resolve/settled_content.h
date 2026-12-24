@@ -45,6 +45,7 @@ public:
             , m_key()
             , m_wrote_key(false)
             , m_closing()
+            , m_twice()
             , m_inherited()
             , m_stored()
             , m_replaced()
@@ -76,6 +77,7 @@ public:
         m_key            = instance.key;
         m_building       = keyspace{};
         m_provenance     = provenance{};
+        note_inherited(content.value());
         lay(std::move(content).value());
         return {};
     }
@@ -112,12 +114,13 @@ public:
     }
 
     // Beside no selected instance only the leaf lists close up. The overrides count what the layers wrote, so they are written first.
+    // A list given in both forms is refused before any override is.
     expected<void, resolve_fold_error> apply_overrides()
     {
         const std::set<std::string> &closing = m_key.empty() ? m_lists.indexed_leaves() : m_closing;
-        auto                         applied = m_overrides.apply({m_building, m_provenance, m_replaced, closing, m_inherited}, m_stored, m_kept_out);
+        auto                         applied = m_overrides.apply({m_building, m_provenance, m_replaced, closing, m_inherited, m_twice, !m_key.empty()}, m_stored, m_kept_out);
         ordinal_compaction(closing).close(m_building, m_provenance);
-        return applied;
+        return m_twice.empty() ? applied : unexpected(m_twice.front().refusal);
     }
 
 private:
@@ -130,8 +133,9 @@ private:
     std::string              m_key;
     bool                     m_wrote_key;
     // The declared collections of the selected instance that close up.
-    std::set<std::string> m_closing;
-    // What the layers of the overrides gave all instances named by ordinal.
+    std::set<std::string>           m_closing;
+    std::vector<list_in_both_forms> m_twice;
+    // What the layers of the overrides gave without naming an instance that inherits it.
     std::set<std::string> m_inherited;
     // What the load sees of the lists that the overrides may address.
     std::vector<stored_elements> m_stored;
@@ -145,9 +149,7 @@ private:
         std::set<std::size_t> ranks;
         for(const ordinal_patch &patch : m_overrides.parked())
             ranks.insert(patch.prov.rank);
-        for(const auto &[path, held] : content.values)
-            if(!held.own && ranks.contains(held.prov.rank))
-                m_inherited.insert(path);
+        m_inherited.merge(inherited_from(content, ranks));
     }
 
     void withdraw(const template_inheritance &inheritance)
@@ -163,6 +165,7 @@ private:
     void lay(composed_content &&content)
     {
         m_replaced = std::move(content.replaced);
+        m_twice    = std::move(content.twice);
         lay_content(std::move(content), m_building, m_provenance);
     }
 };

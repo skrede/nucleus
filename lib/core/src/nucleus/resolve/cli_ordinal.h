@@ -99,7 +99,7 @@ public:
         const bool           own = !instance.own_prefix.empty() && each.list.starts_with(instance.own_prefix);
         if((!at.key.empty() && !own) || !content_admission::admits(instance, own, each.rank, each.chain))
             return std::nullopt;
-        return stored_elements{at.unified, each.ordinals, each.rank, each.chain};
+        return stored_elements{at.unified, each.ordinals, each.rank, each.chain, each.chain && !own};
     }
 
     // The path of the last write that was parked, every ordinal in brackets.

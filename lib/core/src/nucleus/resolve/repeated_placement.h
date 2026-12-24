@@ -79,7 +79,7 @@ public:
             if(keyed.collection_of(declared) != nullptr)
                 continue;
             if(overrides.may_override(declared, layer))
-                overrides.keep({list, form.stored, layer.rank, layer.inheritance_layer.has_value()});
+                overrides.keep({list, form.stored, layer.rank, layer.inheritance_layer.has_value(), false});
             else if(gives_whole_list(form.stored))
                 sweep_once(declared, unit, true, layer);
         }

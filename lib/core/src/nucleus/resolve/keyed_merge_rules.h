@@ -2,6 +2,7 @@
 #define HPP_GUARD_NUCLEUS_RESOLVE_KEYED_MERGE_RULES_H
 
 #include "nucleus/resolve/resolve_types.h"
+#include "nucleus/resolve/composed_content.h"
 #include "nucleus/resolve/keyed_merge_state.h"
 
 #include "nucleus/error.h"
@@ -42,6 +43,8 @@ public:
         bool                                                     has_key;
         origin                                                   prov;
         std::vector<std::reference_wrapper<const weighed_entry>> leaves;
+        // By their path inside the element.
+        std::vector<list_in_both_forms> twice;
     };
 
     // The precedence and the ordinal. What one flat layer gives with and without the name of the instance has both in common, which

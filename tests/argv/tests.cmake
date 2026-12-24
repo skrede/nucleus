@@ -7,6 +7,7 @@ nucleus_add_test(plain_ordinal_source_test LINK nucleus::argv nucleus::runtime n
 nucleus_add_test(ordinal_patch_test LINK nucleus::argv nucleus::runtime)
 nucleus_add_test(override_ordinal_test LINK nucleus::argv nucleus::runtime)
 nucleus_add_test(override_list_test LINK nucleus::argv nucleus::runtime)
+nucleus_add_test(override_two_form_list_test LINK nucleus::argv nucleus::runtime)
 
 if(NUCLEUS_BUILD_SOURCE_XML)
     nucleus_add_test(source_test LINK nucleus::argv nucleus::xml nucleus::runtime)

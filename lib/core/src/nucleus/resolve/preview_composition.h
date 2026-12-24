@@ -22,6 +22,7 @@
 #include <map>
 #include <set>
 #include <string>
+#include <vector>
 #include <cstddef>
 #include <utility>
 
@@ -54,11 +55,14 @@ public:
             return unexpected(content.error());
         const std::set<std::string> closing = std::move(content.value().collections);
         preview_part                laid;
-        laid.replaced = std::move(content.value().replaced);
+        laid.replaced                             = std::move(content.value().replaced);
+        std::vector<list_in_both_forms> twice     = std::move(content.value().twice);
+        std::set<std::string>           inherited = inherited_from(content.value(), m_overrides.document_ranks());
         lay_content(std::move(content).value(), laid.building, laid.origins);
         // An override of an ordinal that this content lacks is refused only in a load that selects such an instance.
-        std::set<std::string> inherited;
-        static_cast<void>(m_overrides.apply(chosen.ranges, instance, {laid.building, laid.origins, laid.replaced, closing, inherited}));
+        static_cast<void>(m_overrides.apply(chosen.ranges, instance, {laid.building, laid.origins, laid.replaced, closing, inherited, twice, true}));
+        if(!twice.empty())
+            return unexpected(std::move(twice.front().refusal));
         // An element laid without the rest of its list would move to the front, and such a list has no gap to close.
         if(!chosen.ranges.empty())
             ordinal_compaction(closing).close(laid.building, laid.origins);

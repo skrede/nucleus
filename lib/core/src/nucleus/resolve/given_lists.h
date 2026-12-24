@@ -2,6 +2,7 @@
 #define HPP_GUARD_NUCLEUS_RESOLVE_GIVEN_LISTS_H
 
 #include "nucleus/resolve/leaf_list_forms.h"
+#include "nucleus/resolve/composed_content.h"
 #include "nucleus/resolve/replacement_index.h"
 
 #include "nucleus/keyspace/key_path.h"
@@ -27,17 +28,22 @@ struct stored_elements
     std::set<std::uint64_t> ordinals;
     std::size_t             rank;
     bool                    chain;
+    // Whether the instance that the load composes only inherits them.
+    bool inherited;
 };
 
 // What the overrides change, before its ordinals close up. `closing` names the declared collections that will. `inherited` holds the
-// paths that instances named by ordinal share, which rank below what an instance gives itself in the same layer.
+// paths that rank below what an instance gives itself in the same layer. `twice` keeps the lists that are still given in both forms.
+// `named` tells whether the instance has a key, so that what a document gives without it is inherited.
 struct overridden_content
 {
-    keyspace                    &building;
-    provenance                  &origins;
-    const replacement_index     &replaced;
-    const std::set<std::string> &closing;
-    std::set<std::string>       &inherited;
+    keyspace                        &building;
+    provenance                      &origins;
+    const replacement_index         &replaced;
+    const std::set<std::string>     &closing;
+    std::set<std::string>           &inherited;
+    std::vector<list_in_both_forms> &twice;
+    bool                             named;
 
     std::size_t precedence_at(const std::string &path, const origin &held) const { return 2 * held.rank + (inherited.contains(path) ? 0 : 1); }
 };
@@ -67,6 +73,8 @@ public:
             m_replaced.replace(list, whole->first);
             remove_lower(content, list + "[", whole->first);
         }
+        std::erase_if(content.twice, [this](const list_in_both_forms &each)
+                      { return !m_replaced.admits(each.list, each.precedence); });
     }
 
     bool admits(std::string_view element, std::size_t precedence) const { return m_replaced.admits(element, precedence); }
