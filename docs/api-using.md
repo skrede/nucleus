@@ -387,7 +387,9 @@ of the selected instance counts for no other one in which its key field does not
 tree tokenizer that you install is not called for the others either. Its token stays text, so
 two values that were written alike and differ in nothing else count as equal, and any other
 pair does not. A document that the policy keeps out and whose key field holds such a token
-counts for no other instance, so a duplicate that it brings about there can load.
+counts for no other instance, so a duplicate that it brings about there can load. A value of a
+keyed instance whose references copy more than 1 MiB of text in all is not compared either, that
+of the selected instance included, so a duplicate among such values loads.
 
 The value compared is the one that loads. Where a later source's content that names no
 instance replaces an instance's own value, the replacing value is compared in its place,
@@ -522,11 +524,12 @@ them:
 When nothing names an instance, the template is the content of the load and stays as written.
 
 Constraints judge an instance named by ordinal, with what it inherits, as they judge one named
-by key, with three exceptions for a `unique` value. Every instance is in the result, so two
+by key, with four exceptions for a `unique` value. Every instance is in the result, so two
 that inherit one value are refused, where a named instance is compared only if it states a
 value of its own. Since nothing is selected, every reference has to resolve, so one that does
-not fails the load. And a tree tokenizer that you install is called for every instance, so two
-values that it resolves alike are refused even when they were written differently.
+not fails the load. A tree tokenizer that you install is called for every instance, so two
+values that it resolves alike are refused even when they were written differently. And a value
+is compared however much text its references copy.
 
 Selection is a per-load parameter (`load_options::selection`, below). Rules:
 
@@ -534,21 +537,25 @@ Selection is a per-load parameter (`load_options::selection`, below). Rules:
 - No selection and multiple named strains: loud load error listing the
   available strain names.
 - Unknown selection value: loud error.
+- The selection is compared with the key as written: a server named by `${rel:host}` is
+  selected by that text, not by the host name that it resolves to.
 
 Scope policy (`load_options::scope`, a `strain_scope_policy` from
 `"nucleus/strain_scope.h"`) governs which entries survive after the slice step,
 in terms of Ld (the layer that defined the resolved strain) and Ls (the first
-layer introducing a competing strain above Ld):
+layer above Ld that gives a competing strain something new):
 
 | Policy | Effect |
 |--------|--------|
 | `file_level` | The entire keyspace freezes at Ld; every entry whose winning rank exceeds Ld is discarded, keyed and general alike. An entry on a path that names no instance still wins by plain precedence when a source on the stack (argv, environment, runtime) supplies it; only layers of an inheritance chain are frozen there. |
 | `space_open_container_closed` | General entries compose freely from all layers; the strain's keyed entries freeze at Ld. **The default.** |
-| `container_open_until_next_strain` | The strain's keyed entries compose over [Ld, Ls); general entries are unconstrained. |
+| `container_open_until_next_strain` | The strain's keyed entries compose over [Ld, Ls), up to the first layer above Ld that gives any other instance a path it did not have; general entries are unconstrained. |
 
 A layer introduces an instance with its first entry for it, whether or not a later
-layer replaced that entry. Ls is the first layer above Ld in which another instance
-gets something new; a layer that only replaces what another instance held is not one.
+layer replaced that entry. Ls is the first layer above Ld that gives any other instance
+a path it did not have, whether that instance is new or not: with `a` selected, a layer
+that adds `cluster/server/b/port` ends the scope of `a` even if a lower layer introduced
+`b`. A layer that only replaces values that other instances held does not end it.
 
 An excluded entry never displaces what a lower layer supplied: the instance or
 value it addressed resolves as that layer left it.

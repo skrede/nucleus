@@ -26,9 +26,7 @@ struct origin
     owner_token owner;
     // The within-inheritance-chain layer ordinal, set only for entries that
     // came from an inheritance chain (base lowest, derived higher). Absent for
-    // flat sources, which form a single flat layer exempt from re-open checks.
-    // This channel is independent of `rank`: rank is cross-source precedence,
-    // this is the inheritance position the slice step keys its re-open rules on.
+    // flat sources. Independent of `rank`, which is the precedence across sources.
     std::optional<std::size_t> inheritance_layer;
 };
 
@@ -40,10 +38,8 @@ class provenance
 public:
     provenance() = default;
 
-    // Records (last-write-wins, in lockstep with keyspace::set) the origin at `key`.
-    // The FIRST layer's rank is retained separately across overwrites: the winning
-    // origin answers "who provided this value?", the first rank "which layer
-    // introduced this key?" -- the slice step bounds a strain by introduction.
+    // The last origin recorded for a key wins. The rank of the first one, and the first and
+    // last inheritance layers, are kept beside it and survive every overwrite.
     void record(const std::string &key, origin where)
     {
         m_first_ranks.try_emplace(key, where.rank);
@@ -72,26 +68,24 @@ public:
         return it == m_origins.end() ? nullptr : &it->second;
     }
 
-    // The rank of the layer that FIRST set `key`, regardless of later
-    // overwrites; nullptr when the key was never recorded.
+    // The rank first recorded for `key`, whatever overwrote it since; null when nothing is
+    // recorded for the key.
     const std::size_t *first_rank_of(const std::string &key) const
     {
         auto it = m_first_ranks.find(key);
         return it == m_first_ranks.end() ? nullptr : &it->second;
     }
 
-    // The inheritance-chain layer ordinal that FIRST set `key`, or nullptr when
-    // the key was never recorded by an inheritance-chain entry. Flat sources
-    // never populate this, so a flat-only key returns nullptr -- the signal the
-    // slice step uses to exempt flat content from the inheritance re-open checks.
+    // The inheritance layer first recorded for `key`; null when no origin recorded for the key
+    // had one, as when only flat sources wrote it.
     const std::size_t *first_inheritance_layer_of(const std::string &key) const
     {
         auto it = m_first_inheritance_layers.find(key);
         return it == m_first_inheritance_layers.end() ? nullptr : &it->second;
     }
 
-    // The inheritance-chain layer ordinal that LAST set `key`, which an overwrite
-    // by a flat source leaves in place.
+    // The inheritance layer last recorded for `key`, which an origin without one leaves in
+    // place; null as for the first.
     const std::size_t *last_inheritance_layer_of(const std::string &key) const
     {
         auto it = m_last_inheritance_layers.find(key);
@@ -109,14 +103,8 @@ public:
 
 private:
     std::map<std::string, origin> m_origins;
-    // First-introduction ranks, kept apart from the winning origins so an
-    // overwrite never erases the answer to "which layer introduced this key?".
     std::map<std::string, std::size_t> m_first_ranks;
-    // First-introduction inheritance-chain layer ordinals, present only for
-    // keys an inheritance-chain entry introduced. Drives the slice step's
-    // re-open detection independently of cross-source precedence rank.
     std::map<std::string, std::size_t> m_first_inheritance_layers;
-    // Kept so a chain layer whose every write a flat source overwrote still counts in re-open detection.
     std::map<std::string, std::size_t> m_last_inheritance_layers;
 };
 

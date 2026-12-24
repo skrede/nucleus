@@ -142,9 +142,10 @@ models one, even to ignore the projection, is read as a document.
 
 A source of your own writes instances, not overrides, even when it wraps `argv_source`: the
 plain ordinal in `cluster/node/0/port` names `node[0]` and replaces it whole. Only
-`argv_source` and the views of `multispace_argv_source`, pushed onto the stack themselves,
-[override one field](cli-grammar.md#ordinal-segment-rule--repeated-containers). Pass the
-tokens to `argv_source` to keep a field override.
+`argv_source` and the views of `multispace_argv_source`
+[override one field](cli-grammar.md#ordinal-segment-rule--repeated-containers), and only when
+they are on the stack themselves or `make_document` returns them. Pass the tokens to
+`argv_source` to keep a field override.
 
 ---
 

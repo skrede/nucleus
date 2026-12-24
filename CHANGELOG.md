@@ -249,9 +249,10 @@ additions. Entries describe behavior, not internals.
   runtime, environment or argv layer fails the load with `errc::layering_violation` naming the
   path and the instance, and so does one leaf list given in both forms,
   `cluster/server/a/tag=x` with `cluster/server/tag=y`. Under 0.4.2 the first loaded port `1`
-  and the second mixed the two lists. This turns a previously clean load into a failure. It is
-  refused where the selected instance would load both, so a layer may pass with one selection
-  and fail with another: with `b` selected, `cluster/server/a/route[0]/port=1` beside
+  and the second the tag `x`, followed by whatever a longer second list held beyond it. This
+  turns a previously clean load into a failure. It is refused where the selected instance would
+  load both, so a layer may pass with one selection and fail with another: with `b` selected,
+  `cluster/server/a/route[0]/port=1` beside
   `cluster/server/route[0]/port=2` loads the port `2`. A list still loads when a higher layer
   gives it whole: under `--cluster-server-node-0-tag[0]=z`, `cluster/server/a/node[0]/tag[0]=x`
   with `cluster/server/node[0]/tag[1]=y` loads the tag `z` alone, where 0.4.2 loaded `z` and `y`
@@ -274,9 +275,9 @@ additions. Entries describe behavior, not internals.
   `cluster/node[0]/tag[2]=z` alone loads the tags `a` and `z`, at `tag[0]` and `tag[1]`. Under
   0.4.2 both loaded `z` at `tag[2]`, the second without `a` &mdash; a silent value change. A
   reference reads the closed list, so `${rel:tag[2]}` in that node now fails the load with
-  `errc::unresolved_token`. Read the list with `get_all`, or by its position. Repeated containers
-  keep their gaps as before, outside a selected instance and where the instance only inherits
-  them.
+  `errc::unresolved_token`, which turns a previously clean load into a failure. Read the list with
+  `get_all`, or by its position. Repeated containers keep their gaps as before outside a selected
+  instance, inside an element merged by key, and where the instance only inherits them.
 - **Ordinals on a list that leave one out now replace single elements.** Over a lower
   `cluster/node[0]/tag=a, cluster/node[0]/tag=b`, a layer's `cluster/node[0]/tag[1]=z` loads the
   tags `a` and `z`. Under 0.4.2 it replaced the whole list and loaded `z` alone &mdash; a silent
@@ -328,8 +329,8 @@ additions. Entries describe behavior, not internals.
   Only `argv_source` and the views of `multispace_argv_source` count as argv, so a source of
   your own that wraps or imitates one of them is no longer read as argv. An entry for a slot
   below a named instance, `cluster/server/a/route/0/method`, obeys the scope policy, where
-  0.4.2 refused it as out of range. Give every field of the instance, or hand the tokens to
-  `argv_source`.
+  0.4.2 refused it as out of range, which turns a failure into a clean load. Give every field of
+  the instance, or hand the tokens to `argv_source`.
 - **A plain ordinal that no instance below holds now adds the instance, except from argv.**
   Over `node[0]` and `node[1]`, a runtime source's `cluster/node/7/port=9` loads `node[7]`
   beside them, as `cluster/node[7]/port=9` does. Under 0.4.2 it was refused with
@@ -419,7 +420,10 @@ additions. Entries describe behavior, not internals.
   key field `web` loads as before, `api` fails with `errc::schema_violation`, and a name that does
   not resolve fails with `errc::unresolved_token` once a key field is given. 0.4.2 loaded each of
   these without comparing, so this turns a previously clean load into a failure, with the same
-  remedy.
+  remedy. A path is not expanded, so a first-pass token such as `${env.FOO}` never
+  resolves there: `cluster/server/${env.FOO}/host=web` with the key field `web` fails with
+  `errc::unresolved_token`, where 0.4.2 loaded it, which turns a previously clean load into a
+  failure. Write the name itself in the path.
 - **The query context canonicalizes a path by the schema's rule.**
   `schema_query_context::canonicalize` now recognizes a path declared through
   `register_schema` and keeps an undeclared segment after the key; under 0.4.2 it
@@ -496,14 +500,17 @@ additions. Entries describe behavior, not internals.
   into a clean load. One with `host=1` and `user=${rel:host}` beside one with `user=1` now
   fails the load with `errc::layering_violation`, whichever is selected, which turns a
   previously clean load into a failure. A reference reads what its own instance would load
-  if it were selected. Instances named by key and by ordinal now get one verdict, with three
+  if it were selected. Instances named by key and by ordinal now get one verdict, with four
   exceptions. Two instances named by ordinal that inherit one value are refused, while one
-  named by key is compared only when it states a value of its own. A reference that does not resolve in an instance that is not selected is left
-  out of the comparison, so it fails only the load that selects the instance; named by
-  ordinal it fails every load. A tree tokenizer of your own is called for the selected
-  instance alone and never for the comparison, so its token is compared as written: two
-  values that it resolves alike but that were written differently load by key and are
-  refused by ordinal.
+  named by key is compared only when it states a value of its own. A reference that does not
+  resolve in an instance that is not selected is left out of the comparison, so it fails only
+  the load that selects the instance; named by ordinal it fails every load. A tree tokenizer of
+  your own is called for the selected instance alone and never for the comparison, so its token
+  is compared as written: two values that it resolves alike but that were written differently
+  load by key and are refused by ordinal. A value whose references copy more than 1 MiB of text
+  in all is compared by ordinal only, so two servers named by key that both hold
+  `user=${abs:cluster/label}` over a longer `label` now load, which turns a failure into a clean
+  load.
 - **A `unique` value is now compared as it loads where content that names no instance
   replaces it.** Under 0.4.2 a primary-keyed instance was compared by its own value even
   when a later source replaced it with content that names no instance, such as
