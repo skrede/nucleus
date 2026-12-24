@@ -102,7 +102,7 @@ public:
     }
 
 private:
-    std::map<std::string, origin> m_origins;
+    std::map<std::string, origin>      m_origins;
     std::map<std::string, std::size_t> m_first_ranks;
     std::map<std::string, std::size_t> m_first_inheritance_layers;
     std::map<std::string, std::size_t> m_last_inheritance_layers;
