@@ -473,8 +473,9 @@ layer refuses the load with `errc::layering_violation` where the selected instan
 load both. One layer may therefore pass with one selection and fail with another:
 `cluster/server/b/route[0]/port=1` with `cluster/server/route[0]/port=2` is refused when `b`
 is selected, and `a` loads the port `2`. The refusal also falls away when a higher layer
-replaces that route or list, or the scope policy keeps one of the two values out. A
-command-line flag replaces a list by giving it whole, with a plain ordinal as well:
+replaces that route or list, or the scope policy keeps one of the two values out. Two different
+identifiers for one element of a collection merged by key stay refused. A command-line flag
+replaces a list by giving it whole, with a plain ordinal as well:
 `--cluster-server-node-0-tag[0]=z`. What flags do to other lists has no part in it. A field
 outside any repeated instance keeps the value that names the instance:
 `cluster/server/a/port=1` with `cluster/server/port=2` loads `1`. Which sources

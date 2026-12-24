@@ -137,9 +137,11 @@ forms at one ordinal make one element: `cluster/server/a/route[0]/id=x` with
 repeated leaves, that the layer gives in both forms is refused with `errc::layering_violation`,
 the identifier included, where the selected instance would load both. One layer may therefore pass
 with one selection and fail with another: `cluster/server/b/route[0]/id=x` with
-`cluster/server/route[0]/id=x` is refused when `b` is selected and loads when `a` is. A list
-given in both forms loads when a higher layer replaces the element or gives the list whole, as
-`--cluster-server-route-0-tag[0]=z` does. Plain
+`cluster/server/route[0]/id=x` is refused when `b` is selected and loads when `a` is. The refusal
+falls away when a higher layer replaces the element whole, which only `replace_by_key` does. Two
+different identifiers in the two forms stay refused, since they leave open which element the
+layer means. A list also loads when a higher layer gives it whole, as
+`--cluster-server-route-0-tag[0]=z` does; a flag that sets one field excuses none. Plain
 entries are numbered from `0` in each form, so
 `cluster/server/a/route/id=x` with `cluster/server/route/id=y` gives the identifier of one
 element twice; an explicit ordinal keeps the two apart. In a document the content that names no

@@ -729,8 +729,12 @@ additions. Entries describe behavior, not internals.
   from the first element: `cluster/server/a/route/id=x` with `cluster/server/route/id=y` names
   the element at ordinal `0` twice. One identifier at two ordinals, once in each form, is refused
   as a duplicate within the layer. Under 0.4.2 the first input loaded port `1`, and the other two
-  loaded route `x` alone. This turns a previously clean load into a failure. Give each field in
-  one form, and give a further element an ordinal of its own, `cluster/server/route[1]/id=y`.
+  loaded route `x` alone. This turns a previously clean load into a failure. Under
+  `merge_mode::replace_by_key` the refusal falls away when a higher layer replaces the element:
+  below a layer with `cluster/server/route[0]/id=x` the first input loads route `x` without a
+  port, where 0.4.2 kept port `1` &mdash; a silent value change. Two different identifiers stay
+  refused. Give each field in one form, and give a further element an ordinal of its own,
+  `cluster/server/route[1]/id=y`.
 - **The two forms of one flat layer now make one keyed element.** `cluster/server/a/route[0]/id=x,
   cluster/server/a/route[0]/port=1` with `cluster/server/route[0]/method=get` in one layer loads
   one route with all three fields, and the identifier may stand in either form. Under 0.4.2 the

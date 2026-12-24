@@ -2,7 +2,6 @@
 #define HPP_GUARD_NUCLEUS_RESOLVE_KEYED_MERGE_RULES_H
 
 #include "nucleus/resolve/resolve_types.h"
-#include "nucleus/resolve/composed_content.h"
 #include "nucleus/resolve/keyed_merge_state.h"
 
 #include "nucleus/error.h"
@@ -30,6 +29,14 @@ public:
         std::reference_wrapper<const keyed_merge_state::keyed_instance_entry> parked;
     };
 
+    // What one flat layer gives an element through the instance and without naming it, by its path inside the element.
+    struct part_in_both_forms
+    {
+        std::string inside;
+        bool        listed;
+        error       refusal;
+    };
+
     struct merged_instance
     {
         explicit merged_instance(std::size_t weight)
@@ -43,8 +50,7 @@ public:
         bool                                                     has_key;
         origin                                                   prov;
         std::vector<std::reference_wrapper<const weighed_entry>> leaves;
-        // By their path inside the element.
-        std::vector<list_in_both_forms> twice;
+        std::vector<part_in_both_forms>                          twice;
     };
 
     // The precedence and the ordinal. What one flat layer gives with and without the name of the instance has both in common, which

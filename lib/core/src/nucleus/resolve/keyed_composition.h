@@ -144,12 +144,12 @@ private:
         const auto merged = merge(each, grouped);
         if(!merged)
             return unexpected(two_form_elements::earliest(grouped, merged.error()));
+        if(auto kept = m_forms.require_kept(container, grouped, merged.value(), content); !kept)
+            return kept;
         for(std::size_t next = 0; const keyed_merge_rules::merged_instance *element : merged.value())
         {
             const std::string unit = container + "[" + std::to_string(next++) + "]";
             content.replaced.replace(unit, element->precedence);
-            for(const list_in_both_forms &list : element->twice)
-                content.twice.push_back({extended_path(unit, list.list), list.precedence, list.refusal});
             for(const keyed_merge_rules::weighed_entry &leaf : element->leaves)
             {
                 const keyed_merge_state::keyed_instance_entry &entry = leaf.parked;
