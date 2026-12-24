@@ -71,12 +71,12 @@ public:
     }
 
     expected<void, resolve_fold_error> apply(const std::vector<std::string> &prefixes, const composed_instance &instance, keyspace &building, provenance &prov,
-                                             const replacement_index &replaced) const
+                                             const replacement_index &replaced, const std::set<std::string> &closing) const
     {
         patch_references inside = below(prefixes);
         std::erase_if(inside, [&instance](const ordinal_patch &patch)
                       { return !content_admission::admits_override(instance, patch.prov); });
-        return ordinal_patches(std::move(inside), replaced, m_keyed).apply(building, prov);
+        return ordinal_patches(std::move(inside), building, prov, replaced, m_keyed, closing).apply();
     }
 
 private:

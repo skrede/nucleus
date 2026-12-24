@@ -126,11 +126,7 @@ public:
         return m_slicing.slice(selection, policy);
     }
 
-    expected<void, resolve_fold_error> apply_deferred_cli_overrides()
-    {
-        const settled_content &settled = m_slicing.settled();
-        return m_cli_ordinal.apply(m_building, m_provenance, settled.replaced(), settled.kept_out());
-    }
+    expected<void, resolve_fold_error> apply_deferred_cli_overrides() { return m_slicing.settled().apply_overrides(); }
 
     expected<void, resolve_fold_error> resolve_references()
     {

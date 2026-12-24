@@ -8,7 +8,6 @@
 #include "nucleus/resolve/displaced_values.h"
 #include "nucleus/resolve/keyed_merge_state.h"
 #include "nucleus/resolve/replacement_index.h"
-#include "nucleus/resolve/ordinal_compaction.h"
 #include "nucleus/resolve/content_composition.h"
 
 #include "nucleus/expected.h"
@@ -78,7 +77,6 @@ public:
             auto                      composed = composition.compose({instance + key_path::separator, {}, nullptr}, {containers, m_merged, m_lists.indexed_leaves()});
             if(!composed)
                 return composed;
-            ordinal_compaction(composed.value().collections).compact(composed.value());
             content.values.merge(composed.value().values);
             for(const auto &[unit, precedence] : composed.value().replaced.all())
                 content.replaced.replace(unit, precedence);

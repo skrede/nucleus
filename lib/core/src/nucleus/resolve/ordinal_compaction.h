@@ -1,8 +1,7 @@
 #ifndef HPP_GUARD_NUCLEUS_RESOLVE_ORDINAL_COMPACTION_H
 #define HPP_GUARD_NUCLEUS_RESOLVE_ORDINAL_COMPACTION_H
 
-#include "nucleus/resolve/composed_content.h"
-
+#include "nucleus/keyspace/value.h"
 #include "nucleus/keyspace/key_path.h"
 #include "nucleus/keyspace/keyspace.h"
 #include "nucleus/keyspace/provenance.h"
@@ -15,7 +14,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <utility>
-#include <optional>
 #include <algorithm>
 #include <functional>
 #include <string_view>
@@ -33,37 +31,54 @@ class ordinal_compaction
         std::size_t close;
     };
 
+    struct moved_value
+    {
+        key_path    from;
+        std::string to;
+        value       held;
+        origin      recorded;
+    };
+
 public:
     explicit ordinal_compaction(const std::set<std::string> &collections)
             : m_collections(collections)
     {
     }
 
-    void compact(composed_content &content)
+    // Every value leaves its old place before one takes a new place, so no value is overwritten that still has to move.
+    void close(keyspace &building, provenance &prov)
     {
         if(m_collections.empty())
             return;
-        assign(content);
-        std::map<std::string, held_value> values;
-        for(auto &[path, held] : content.values)
-            if(auto target = renumbered(path))
-                values.emplace_hint(values.end(), std::move(target).value(), std::move(held));
-        replacement_index replaced;
-        for(const auto &[unit, precedence] : content.replaced.all())
-            if(const auto target = renumbered(unit))
-                replaced.replace(target.value(), precedence);
-        content.values   = std::move(values);
-        content.replaced = std::move(replaced);
+        assign(prov);
+        std::vector<moved_value> moved;
+        for(const auto &[path, recorded] : prov.all())
+            if(std::string target = renumbered(path); target != path)
+            {
+                key_path from = key_path::parse(path).value();
+                value    held = *building.find(from);
+                moved.push_back({std::move(from), std::move(target), std::move(held), recorded});
+            }
+        for(const moved_value &each : moved)
+        {
+            building.remove(each.from);
+            prov.forget(each.from.str());
+        }
+        for(moved_value &each : moved)
+        {
+            building.set(key_path::parse(each.to).value(), std::move(each.held));
+            prov.record(each.to, std::move(each.recorded));
+        }
     }
 
 private:
     const std::set<std::string>                                             &m_collections;
     std::map<std::string, std::map<std::uint64_t, std::size_t>, std::less<>> m_ordinals;
 
-    void assign(const composed_content &content)
+    void assign(const provenance &prov)
     {
         m_ordinals.clear();
-        for(const auto &[path, _] : content.values)
+        for(const auto &[path, _] : prov.all())
             for(const slot &each : slots_of(path))
                 m_ordinals[path.substr(0, each.open)].try_emplace(ordinal_in(path, each), 0);
         for(auto &[_, ordinals] : m_ordinals)
@@ -93,46 +108,19 @@ private:
         return slots;
     }
 
-    // Nothing for a unit whose instance holds no value any more.
-    std::optional<std::string> renumbered(const std::string &path) const
+    std::string renumbered(const std::string &path) const
     {
         std::string target;
         std::size_t copied = 0;
         for(const slot &each : slots_of(path))
         {
-            const auto collection = m_ordinals.find(std::string_view(path).substr(0, each.open));
-            if(collection == m_ordinals.end())
-                return std::nullopt;
-            const auto assigned = collection->second.find(ordinal_in(path, each));
-            if(assigned == collection->second.end())
-                return std::nullopt;
-            target.append(path, copied, each.open + 1 - copied).append(std::to_string(assigned->second));
+            const std::size_t assigned = m_ordinals.find(std::string_view(path).substr(0, each.open))->second.at(ordinal_in(path, each));
+            target.append(path, copied, each.open + 1 - copied).append(std::to_string(assigned));
             copied = each.close;
         }
         return target.append(path, copied);
     }
 };
-
-// Renumbers the elements of one stored leaf list. No element moves up, so in ascending order the target is always free.
-inline void close_leaf_list(keyspace &building, provenance &prov, const std::string &list)
-{
-    const std::string               prefix = list + "[";
-    std::map<std::uint64_t, origin> elements;
-    for(auto at = prov.all().lower_bound(prefix); at != prov.all().end() && at->first.starts_with(prefix); ++at)
-        elements.emplace(key_path::ordinal_in_domain(std::string_view(at->first).substr(prefix.size(), at->first.size() - prefix.size() - 1)).value_or(0), at->second);
-    for(std::uint64_t next = 0; const auto &[ordinal, recorded] : elements)
-    {
-        const std::uint64_t target = next++;
-        if(target == ordinal)
-            continue;
-        const key_path from = key_path::parse(prefix + std::to_string(ordinal) + "]").value();
-        const key_path to   = key_path::parse(prefix + std::to_string(target) + "]").value();
-        building.set(to, *building.find(from));
-        building.remove(from);
-        prov.forget(from.str());
-        prov.record(to.str(), recorded);
-    }
-}
 
 }
 

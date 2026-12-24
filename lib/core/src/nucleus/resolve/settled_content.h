@@ -42,16 +42,11 @@ public:
             , m_overrides(overrides)
             , m_key()
             , m_wrote_key(false)
+            , m_closing()
             , m_replaced()
             , m_kept_out()
     {
     }
-
-    // By the paths and the ordinals of the settled content.
-    const replacement_index &replaced() const { return m_replaced; }
-
-    // The ranks of the overrides that the scope policy keeps out of the selected instance.
-    const std::set<std::size_t> &kept_out() const { return m_kept_out; }
 
     // Empty when the load names no instance by its key.
     const std::string &key() const { return m_key; }
@@ -65,7 +60,7 @@ public:
         auto                        content  = composition.compose(instance, {repeated, m_keyed.unnamed(), m_lists.indexed_leaves()});
         if(!content)
             return unexpected(content.error());
-        ordinal_compaction(content.value().collections).compact(content.value());
+        m_closing = content.value().collections;
         for(const ordinal_patch &patch : m_overrides.parked())
             if(!content_admission::admits_override(instance, patch.prov))
                 m_kept_out.insert(patch.prov.rank);
@@ -85,7 +80,6 @@ public:
         auto                        content  = composition.compose_merged({{}, {}, nullptr}, {repeated, collections, m_lists.indexed_leaves()});
         if(!content)
             return unexpected(content.error());
-        ordinal_compaction(content.value().collections).compact(content.value());
         lay(std::move(content).value());
         return {};
     }
@@ -108,11 +102,13 @@ public:
         return {};
     }
 
-    // The lists that stay where the fold put them. One that was composed has no gap left.
-    void close_lists()
+    // Beside no selected instance only the leaf lists close up. The overrides count what the layers wrote, so they are written first.
+    expected<void, resolve_fold_error> apply_overrides()
     {
-        for(const std::string &list : m_lists.indexed_lists())
-            close_leaf_list(m_building, m_provenance, list);
+        const std::set<std::string> &closing = m_key.empty() ? m_lists.indexed_leaves() : m_closing;
+        auto                         applied = m_overrides.apply(m_building, m_provenance, m_replaced, m_kept_out, closing);
+        ordinal_compaction(closing).close(m_building, m_provenance);
+        return applied;
     }
 
 private:
@@ -124,8 +120,12 @@ private:
     const cli_ordinal       &m_overrides;
     std::string              m_key;
     bool                     m_wrote_key;
-    replacement_index        m_replaced;
-    std::set<std::size_t>    m_kept_out;
+    // The declared collections of the selected instance that close up.
+    std::set<std::string> m_closing;
+    // By the ordinals that the layers wrote.
+    replacement_index m_replaced;
+    // The ranks of the overrides that the scope policy keeps out of the selected instance.
+    std::set<std::size_t> m_kept_out;
 
     void withdraw(const template_inheritance &inheritance)
     {

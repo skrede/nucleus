@@ -83,25 +83,36 @@ it replaces `node[0]` whole, or adds it when no lower layer holds it.
 A flag that spells every ordinal in brackets is an entry like that of any other source, so
 ordinals from `0` without a gap give a [whole list](keyed-composition.md#the-three-modes):
 over the tags `a` and `b`, `--cluster-node[0]-tag[0]=z` leaves `z` alone, and
-`--cluster-node[0]-tag[1]=z` gives `a` and `z`.
+`--cluster-node[0]-tag[1]=z` gives `a` and `z`. Behind a plain ordinal a list ordinal always
+addresses a single element: `--cluster-node-0-tag[0]=z` gives `z` and `b`.
 
 An override ranks like its argv layer. When a higher layer supplies the instance, or
 one around it, the override is dropped, even if the slot it names no longer exists.
 Every other ordinal out of range is refused.
 
-An override applies once all layers are merged, when each list has
-[closed up](keyed-composition.md#the-three-modes). A bracketed ordinal behind the plain
-one therefore counts the closed list, while a flag with brackets alone counts the
-ordinals as the layers wrote them. Over `cluster/node[0]/{label=L, tag[2]=a, tag[5]=b}`,
-`--cluster-node-0-tag[2]=p` gives the tags `a`, `b` and `p`, and
-`--cluster-node[0]-tag[2]=p` gives `p` and `b`.
+An override applies once all layers are merged and before any ordinals
+[close up](keyed-composition.md#the-three-modes). In a repeated container that
+[a selected instance writes into](keyed-composition.md#primary-keyed-containers-without-a-merge-mode)
+the two spellings of an ordinal therefore count differently:
 
-An override can be lost this way without an error, when an element of a higher layer
-closes up to the position it names. Over `cluster/node[0]/tag=a`, the flag
-`--cluster-node-0-tag[1]=p` under a higher layer's `cluster/node[0]/tag[5]=z` loads `a`
-and `z`. Write the flag with brackets alone, `--cluster-node[0]-tag[1]=p`, which loads
-`a`, `p` and `z`. The same holds in a selected instance for a repeated container behind a
-plain ordinal, as in `--cluster-server-node-0-way[1]-via=9`.
+- A plain ordinal counts the instances as they load. With `a` selected, over
+  `cluster/server/a/node[2]/port=1` and `cluster/server/a/node[4]/port=2`,
+  `--cluster-server-node-1-port=9` changes the second node, and
+  `--cluster-server-node-2-port=9` is out of range.
+- A bracketed ordinal counts as the layers wrote it, in front of a plain one and behind it as
+  well. Over the same nodes `--cluster-server-node[4]-port=9` names the second one.
+
+The element of a leaf list takes a bracketed ordinal only. It names the same element however the
+instance around it is spelled. Over `cluster/node[0]/{label=L, tag[2]=a, tag[5]=b}`, both
+`--cluster-node-0-tag[2]=p` and `--cluster-node[0]-tag[2]=p` give the tags `p` and `b`. Over
+`cluster/node[0]/tag=a` and under a higher layer's `cluster/node[0]/tag[5]=z`, `tag[1]=p` in
+either flag gives `a`, `p` and `z`.
+
+An instance that a flag adds by a bracket closes up with the others where the container does. Over
+`cluster/server/a/node[0]/{port=1, way[0]/port=2}`, `--cluster-server-node-0-way[5]-port=9`
+loads at `way[1]`. A plain ordinal counts the added instance too, whatever the order of the flags
+and of the argv sources: beside that flag `--cluster-server-node-0-way-1-via=x` names the new
+one, and `--cluster-server-node-0-way-5-via=x` is out of range.
 
 Beside instances [named by ordinal](api-using.md#ordinal-instances), an override that names
 none, `--cluster-server-node-0-port=v`, applies in every instance that holds the slot, and is

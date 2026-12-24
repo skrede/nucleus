@@ -280,16 +280,36 @@ additions. Entries describe behavior, not internals.
   value change. The same holds in a selected instance. Ordinals that run from `0` without a gap
   replace the whole list as before: `cluster/node[0]/tag[0]=z` over the same tags loads `z`
   alone. The ordinals of a layer are judged together, in any order. A flag that names the
-  instance by a plain ordinal counts differently, as the next entry says. To replace the whole
-  list, number it from `0` or write it without ordinals: `cluster/node[0]/tag=z`.
-- **A list ordinal behind a plain ordinal in a flag now counts the closed list.** Over
-  `cluster/node[0]/{label=L, tag[2]=a, tag[5]=b}`, the flag `--cluster-node-0-tag[2]=p` loads the
-  tags `a`, `b` and `p`; under 0.4.2 it loaded `p` and `b` &mdash; a silent value change. The flag
-  is lost without an error when an element of a higher layer closes up to its position: over
-  `cluster/node[0]/tag=a`, `--cluster-node-0-tag[1]=p` under a higher `cluster/node[0]/tag[5]=z`
-  loads `a` and `z`, where 0.4.2 loaded `p` and `z` &mdash; a silent value change. Write the flag
-  with brackets alone, `--cluster-node[0]-tag[1]=p`, which counts the ordinals as the layers wrote
-  them and loads `a`, `p` and `z`.
+  instance by a plain ordinal replaces single elements as before. To replace the whole list,
+  number it from `0` or write it without ordinals: `cluster/node[0]/tag=z`.
+- **An instance that a flag adds behind a plain ordinal now closes up with the others.** This
+  concerns a repeated container that the selected instance writes into. Over
+  `cluster/server/a/node[0]/{port=1, way[0]/port=2}`, `--cluster-server-node-0-way[5]-port=9`
+  loads at `way[1]`, as `--cluster-server-node[0]-way[5]-port=9` does. Under 0.4.2 it loaded at
+  `way[5]` &mdash; a silent value change. A reference to `way[5]` in that node now fails the load
+  with `errc::unresolved_token`. Read the instances in their order, not by the ordinal in the
+  flag.
+- **A bracketed ordinal in a flag with a plain one now counts a container as the layers wrote
+  it.** This concerns the same containers. Over `cluster/server/a/node[0]/way[0]/port=2` and
+  `cluster/server/a/node[0]/way[3]/port=3`, `--cluster-server-node-0-way[3]-via=x` sets a field
+  of the second way, where 0.4.2 added a third, and `--cluster-server-node-0-way[1]-via=x` adds one
+  between the two, where 0.4.2 set the field of the second. In front of the plain ordinal it is the
+  same: over a `way[0]` in each of `node[1]` and `node[2]`, `--cluster-server-node[1]-way-0-via=x`
+  now reaches the first node, where 0.4.2 reached the second. All three are silent value changes.
+  Over `node[2]` and `node[4]`, that flag is refused with `errc::schema_violation` as out of range,
+  which turns a previously clean load into a failure, and one with `node[4]` loads, which turns a
+  failure into a clean load. Put the ordinal that the layers wrote in the brackets, or use a plain
+  ordinal to count the instances as they load.
+- **A plain ordinal now finds an instance that another flag adds, whatever their order.** Over
+  `cluster/server/a/node[0]/{port=1, way[0]/via=v}`, the flags
+  `--cluster-server-node-0-way[5]-via=w` and `--cluster-server-node-0-way-1-via=x` load two ways,
+  and the later flag gives the `via` of the second. Under 0.4.2 the second flag was refused with
+  `errc::schema_violation` as out of range, in either order. Outside a selected instance 0.4.2
+  refused `--cluster-node-0-hop-1-via=x` only in front of `--cluster-node-0-hop[1]-via=w`. This
+  turns a failure into a clean load. The reverse holds for a plain ordinal that repeats the
+  bracketed one in a container that closes up: `--cluster-server-node-0-way-5-via=x` behind the
+  first flag is now refused as out of range, where 0.4.2 loaded it, which turns a previously clean
+  load into a failure. Write the position at which the instance loads, `way-1`.
 - **A plain ordinal overrides one field only when argv writes it.** From a runtime or
   environment source, or a source of your own, `cluster/node/0/port=9` now names the instance
   as `cluster/node[0]/port=9` does and replaces it whole: over `node[0]/{label=L, port=1}` it

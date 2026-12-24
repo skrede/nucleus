@@ -143,7 +143,7 @@ TEST_CASE("servers of two documents read what a flag overrides as each of them l
     for(const strain_scope_policy scope : policies)
     {
         check_servers(input, scope, peers, scope == file_level ? "7 none" : "7 3", "7 3");
-        check_servers(input, scope, "${abs:cluster/node[0]/tag[1]} ${abs:cluster/node[0]/tag[2] ?? none}", scope == file_level ? "t none" : "t q", "t q");
+        check_servers(input, scope, "${abs:cluster/node[0]/tag[1]} ${abs:cluster/node[0]/tag[2] ?? none}", "t q", "t q");
     }
 }
 

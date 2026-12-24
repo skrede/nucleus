@@ -62,7 +62,9 @@ After the selected entries are re-laid, the instances of a repeated container ar
 contiguous ordinals in their existing relative order, but only a container that the selected instance
 writes into closes up. With `cluster/server/a/node[5]/port=1`, an inherited
 `cluster/server/node[3]/label=L` moves to `node[0]` and the instance's own node to `node[1]`; where
-`a` gives no node, the inherited one stays at `node[3]`. Layering does not reorder surviving
+`a` gives no node, the inherited one stays at `node[3]`. An instance that a
+[command-line override](cli-grammar.md#ordinal-segment-rule--repeated-containers) adds closes up with
+the others there, but an override alone makes no container close up. Layering does not reorder surviving
 instances, and an instance that resolves no value leaves no gap in a container that closes up: a
 selected strain holding `<route/><route>…</route>` resolves the second element's content at
 `route[0]`. A repeated container outside any selected strain keeps the gap: `<node/><node>…</node>`

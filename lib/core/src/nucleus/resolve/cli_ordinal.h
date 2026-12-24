@@ -22,6 +22,7 @@
 #include <string>
 #include <vector>
 #include <cstddef>
+#include <cstdint>
 #include <utility>
 #include <optional>
 #include <algorithm>
@@ -38,8 +39,9 @@ class cli_ordinal
         const std::set<std::string> &repeated;
         std::string_view             label;
         std::string_view             source_path;
+        std::vector<std::size_t>     plain;
         std::vector<std::string>     segments;
-        std::optional<std::size_t>   ordinal;
+        std::optional<std::uint64_t> ordinal;
         std::string                  prefix;
     };
 
@@ -65,7 +67,7 @@ public:
     {
         if(!layer.handle->patches_by_plain_ordinal())
             return false;
-        cli_rebracket_state state{repeated, layer.label, entry.path, {}, {}, {}};
+        cli_rebracket_state state{repeated, layer.label, entry.path, {}, {}, {}, {}};
         auto                rebracketed = rebracket_cli_ordinals(state, path);
         if(!rebracketed)
             return unexpected(rebracketed.error());
@@ -76,7 +78,7 @@ public:
         m_parked.push_back(
                 {*state.ordinal, std::move(state.prefix),
                  key_path{std::move(state.segments)}, value::owned(std::move(expanded)),
-                 origin{layer.rank, layer.label, layer.owner, layer.inheritance_layer}});
+                 origin{layer.rank, layer.label, layer.owner, layer.inheritance_layer}, std::move(state.plain)});
         return true;
     }
 
@@ -93,19 +95,20 @@ public:
     {
         if(std::ranges::none_of(path.segments(), decimal))
             return path;
-        cli_rebracket_state state{repeated, layer.label, entry.path, {}, {}, {}};
+        cli_rebracket_state state{repeated, layer.label, entry.path, {}, {}, {}, {}};
         if(auto rebracketed = rebracket_cli_ordinals(state, path); !rebracketed)
             return unexpected(rebracketed.error());
         return key_path{std::move(state.segments)};
     }
 
     // `kept_out` holds the ranks of the layers that the scope policy keeps out of what the load gives.
-    expected<void, resolve_fold_error> apply(keyspace &building, provenance &prov, const replacement_index &replaced, const std::set<std::size_t> &kept_out) const
+    expected<void, resolve_fold_error> apply(keyspace &building, provenance &prov, const replacement_index &replaced, const std::set<std::size_t> &kept_out,
+                                             const std::set<std::string> &closing) const
     {
         patch_references admitted(m_parked.begin(), m_parked.end());
         std::erase_if(admitted, [&kept_out](const ordinal_patch &patch)
                       { return kept_out.contains(patch.prov.rank); });
-        return ordinal_patches(std::move(admitted), replaced, primary_keyed_container(m_schema.elements())).apply(building, prov);
+        return ordinal_patches(std::move(admitted), building, prov, replaced, primary_keyed_container(m_schema.elements()), closing).apply();
     }
 
     const std::vector<ordinal_patch> &parked() const { return m_parked; }
@@ -148,11 +151,12 @@ private:
             return unexpected(parsed.error());
         state.ordinal = parsed.value();
         state.prefix  = container.str();
+        state.plain.push_back(state.segments.size() - 1);
         state.segments.back() += "[" + std::to_string(*state.ordinal) + "]";
         return {};
     }
 
-    static expected<std::size_t, resolve_fold_error>
+    static expected<std::uint64_t, resolve_fold_error>
     cli_ordinal_of(const cli_rebracket_state &state, std::string_view segment)
     {
         auto ordinal = key_path::ordinal_in_domain(segment);
@@ -160,7 +164,7 @@ private:
             return unexpected(error{errc::malformed_source, nucleus::format("source '{}': malformed key path '{}': CLI ordinal segment "
                                                                             "'{}' is above the maximum ordinal {}",
                                                                             state.label, state.source_path, segment, key_path::max_ordinal)});
-        return static_cast<std::size_t>(*ordinal);
+        return *ordinal;
     }
 };
 

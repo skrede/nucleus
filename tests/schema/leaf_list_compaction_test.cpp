@@ -64,6 +64,7 @@ TEST_CASE("a plain entry replaces the lower list whole", "[schema][leaf_list]")
 TEST_CASE("a list closes up in the order of its ordinals", "[schema][leaf_list]")
 {
     CHECK(stacked(values{{"tag[10]", "y"}, {"tag[9]", "x"}, {"node[0]/tag[2]", "z"}}) == "loaded node[0]/tag[0]=z tag[0]=x tag[1]=y");
+    CHECK(stacked(values{{"tag[2]", "x"}, {"tag[3]", "y"}, {"tag[10]", "z"}}) == "loaded tag[0]=x tag[1]=y tag[2]=z");
     CHECK(loaded(list_space(), {}, source_handle(runtime_source({{"top[4]", "u"}, {"top[2]", "t"}}))) == "loaded top[0]=t top[1]=u");
 }
 
@@ -131,11 +132,12 @@ TEST_CASE("a moved element keeps the layer that gave it", "[schema][leaf_list][p
     CHECK(layer_of(*result, "cluster/tag[7]") == "none");
 }
 
-TEST_CASE("an override reads the closed list, and what it adds closes up as well", "[schema][leaf_list][argv]")
+TEST_CASE("an override names an element as the layers wrote it, and what it adds closes up as well", "[schema][leaf_list][argv]")
 {
     const config_space space = list_space();
     CHECK(loaded(space, {}, runtime_layer({{"node[0]/port", "1"}, {"node[0]/tag[2]", "a"}}), argv_layer({"--cluster-node-0-port=9"})) == "loaded node[0]/port=9 node[0]/tag[0]=a");
-    CHECK(loaded(space, {}, runtime_layer({{"node[0]/tag[2]", "a"}}), argv_layer({"--cluster-node-0-tag[0]=z"})) == "loaded node[0]/tag[0]=z");
+    CHECK(loaded(space, {}, runtime_layer({{"node[0]/tag[2]", "a"}}), argv_layer({"--cluster-node-0-tag[1]=z"})) == "loaded node[0]/tag[0]=z node[0]/tag[1]=a");
+    CHECK(loaded(space, {}, runtime_layer({{"node[0]/tag[2]", "a"}, {"node[0]/tag[5]", "b"}}), argv_layer({"--cluster-node-0-tag[5]=z"})) == "loaded node[0]/tag[0]=a node[0]/tag[1]=z");
     CHECK(loaded(space, {}, runtime_layer(node_two), argv_layer({"--cluster-node-0-tag[5]=c"}), argv_layer({"--cluster-node-0-tag[5]=d"})) ==
           "loaded node[0]/label=L node[0]/tag[0]=a node[0]/tag[1]=b node[0]/tag[2]=d");
     CHECK(loaded(space, {}, runtime_layer({{"server/node[0]/tag", "a"}, {"server[0]/user", "h"}, {"server[1]/user", "i"}}), argv_layer({"--cluster-server-node-0-tag[5]=z"})) ==

@@ -86,11 +86,8 @@ public:
     {
         m_layer_rules.open();
         if(m_ledger.strains().empty())
-        {
             if(auto settled = settle_unselected(); !settled)
                 return settled;
-            m_settled.close_lists();
-        }
         if(auto declared = m_selection.require_declared_key(selection); !declared)
             return unexpected(declared.error());
 
@@ -105,7 +102,7 @@ public:
         return {};
     }
 
-    const settled_content &settled() const { return m_settled; }
+    settled_content &settled() { return m_settled; }
 
     instance_name &name() { return m_name; }
 

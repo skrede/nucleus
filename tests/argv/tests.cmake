@@ -5,6 +5,7 @@ nucleus_add_test(multispace_argv_test
 nucleus_add_test(recognizer_of_test LINK nucleus::argv)
 nucleus_add_test(plain_ordinal_source_test LINK nucleus::argv nucleus::runtime nucleus::env)
 nucleus_add_test(ordinal_patch_test LINK nucleus::argv nucleus::runtime)
+nucleus_add_test(override_ordinal_test LINK nucleus::argv nucleus::runtime)
 
 if(NUCLEUS_BUILD_SOURCE_XML)
     nucleus_add_test(source_test LINK nucleus::argv nucleus::xml nucleus::runtime)
