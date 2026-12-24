@@ -424,6 +424,13 @@ additions. Entries describe behavior, not internals.
   resolves there: `cluster/server/${env.FOO}/host=web` with the key field `web` fails with
   `errc::unresolved_token`, where 0.4.2 loaded it, which turns a previously clean load into a
   failure. Write the name itself in the path.
+
+  The comparison is charged to the substitution budget of the load, on top of what the value
+  itself costs. With `a` selected, `cluster/server/a/port=1`, `cluster/label=a` and
+  `cluster/server/name=${abs:cluster/label}` take two substitutions, so the load fails with
+  `errc::unresolved_token` under `load_options::expansion_budget = 1`, where 0.4.2 loaded it. A
+  load that used up the default budget of 10000 fails the same way. This turns a previously clean
+  load into a failure. Raise `expansion_budget`.
 - **The query context canonicalizes a path by the schema's rule.**
   `schema_query_context::canonicalize` now recognizes a path declared through
   `register_schema` and keeps an undeclared segment after the key; under 0.4.2 it
@@ -500,7 +507,13 @@ additions. Entries describe behavior, not internals.
   into a clean load. One with `host=1` and `user=${rel:host}` beside one with `user=1` now
   fails the load with `errc::layering_violation`, whichever is selected, which turns a
   previously clean load into a failure. A reference reads what its own instance would load
-  if it were selected. Instances named by key and by ordinal now get one verdict, with four
+  if it were selected. A load with several faults can therefore report another error code. Take
+  `cluster/server/a/{user=9, node[0]/port=1, node[1]/port=2}` and
+  `cluster/server/b/{user=${rel:node[0]/port}, node[0]/port=3}` with `b` selected. The flags
+  `--cluster-server-node-0-port=9 --cluster-server-node-1-port=5` give both servers the user `9`,
+  and the second names a node that `b` lacks. The load returns `errc::layering_violation` for the
+  duplicate, where 0.4.2 returned `errc::schema_violation` for the ordinal &mdash; a changed error
+  code. Instances named by key and by ordinal now get one verdict, with four
   exceptions. Two instances named by ordinal that inherit one value are refused, while one
   named by key is compared only when it states a value of its own. A reference that does not
   resolve in an instance that is not selected is left out of the comparison, so it fails only

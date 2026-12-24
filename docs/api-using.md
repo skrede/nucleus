@@ -726,7 +726,8 @@ returns the schema-surface predicate an `argv_source` uses to reject undeclared
 flags. The closure shares the space's immutable state and keeps it alive, so it
 stays valid after the space is moved, reassigned or destroyed. It always answers
 for the schema it was taken from; after reassigning the space, take a new
-recognizer. See
+recognizer. A flag that spells an ordinal in brackets is refused too, see
+[CLI Grammar](cli-grammar.md#ordinal-segment-rule--repeated-containers). See
 [`examples/cli/argv_recognizer.cpp`](../examples/cli/argv_recognizer.cpp).
 
 ---

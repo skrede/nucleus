@@ -82,6 +82,9 @@ it replaces `node[0]` whole, or adds it when no lower layer holds it.
 
 A flag that spells every ordinal in brackets is an entry like that of any other source.
 
+A flag with a bracket needs an `argv_source` without the recognizer of the space: with
+`recognize_with(nucleus::recognizer_of(space))` the source refuses it as an unknown flag.
+
 List ordinals from `0` without a gap give a [whole list](keyed-composition.md#the-three-modes),
 however a flag spells the instance around it. Over the tags `a` and `b`, both
 `--cluster-node-0-tag[0]=z` and `--cluster-node[0]-tag[0]=z` leave `z` alone, and `tag[1]=z` in
@@ -89,7 +92,10 @@ either gives `a` and `z`. The flags of one layer are judged together, for each l
 instance by itself: over the tags `a`, `b` and `c`, `--cluster-node-0-tag[0]=y` with
 `--cluster-node[0]-tag[1]=z` gives `y` and `z`, whatever other flags do to the tags of `node[1]`.
 Where a host returns an `argv_source` as a document, the flags that name the selected instance
-give its own list and all others the list that it inherits, and the two are judged apart.
+give its own list and all others the list that it inherits, and the two are judged apart. A flag
+with a plain ordinal still applies on top of a list that the instance gives whole: with `a`
+selected, `--cluster-server-a-node[0]-tag[0]=x` and `--cluster-server-node-0-tag[1]=y` in one
+such document load `x` and `y`, where `node[0]` in the second flag leaves `x` alone.
 
 An override ranks like its argv layer. When a higher layer supplies the instance, one
 around it or the whole list, the override is dropped, even if the slot it names no longer exists.
