@@ -158,7 +158,8 @@ private:
     rebracket_cli_segment(cli_rebracket_state &state, const std::string &segment) const
     {
         const key_path container{decimal(segment) ? state.segments : std::vector<std::string>{}};
-        if(container.empty() || !state.repeated.contains(m_schema.canonical_text(container)))
+        // A container has one ordinal: `node[0][1]` is no valid path, and the schema would read it as the key of an instance.
+        if(container.empty() || key_path::is_indexed_segment(container.leaf()) || !state.repeated.contains(m_schema.canonical_text(container)))
         {
             state.segments.push_back(segment);
             return {};

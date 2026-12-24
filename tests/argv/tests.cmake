@@ -6,6 +6,7 @@ nucleus_add_test(recognizer_of_test LINK nucleus::argv)
 nucleus_add_test(plain_ordinal_source_test LINK nucleus::argv nucleus::runtime nucleus::env)
 nucleus_add_test(ordinal_patch_test LINK nucleus::argv nucleus::runtime)
 nucleus_add_test(override_ordinal_test LINK nucleus::argv nucleus::runtime)
+nucleus_add_test(doubled_ordinal_test LINK nucleus::argv nucleus::runtime nucleus::env)
 nucleus_add_test(override_list_test LINK nucleus::argv nucleus::runtime)
 nucleus_add_test(override_two_form_list_test LINK nucleus::argv nucleus::runtime)
 
