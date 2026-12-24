@@ -2,6 +2,7 @@
 #define HPP_GUARD_NUCLEUS_RESOLVE_SETTLED_CONTENT_H
 
 #include "nucleus/resolve/cli_ordinal.h"
+#include "nucleus/resolve/given_lists.h"
 #include "nucleus/resolve/resolve_types.h"
 #include "nucleus/resolve/leaf_list_forms.h"
 #include "nucleus/resolve/ordinal_patches.h"
@@ -23,6 +24,7 @@
 
 #include <set>
 #include <string>
+#include <vector>
 #include <cstddef>
 #include <utility>
 
@@ -43,6 +45,8 @@ public:
             , m_key()
             , m_wrote_key(false)
             , m_closing()
+            , m_inherited()
+            , m_stored()
             , m_replaced()
             , m_kept_out()
     {
@@ -64,6 +68,9 @@ public:
         for(const ordinal_patch &patch : m_overrides.parked())
             if(!content_admission::admits_override(instance, patch.prov))
                 m_kept_out.insert(patch.prov.rank);
+        for(const stored_elements &each : m_overrides.stored())
+            if(auto seen = m_overrides.seen(each, instance))
+                m_stored.push_back(std::move(seen).value());
         const auto named = content.value().values.find(std::string(instance.scope->identity_path));
         m_wrote_key      = named != content.value().values.end() && named->second.own;
         m_key            = instance.key;
@@ -80,6 +87,7 @@ public:
         auto                        content  = composition.compose_merged({{}, {}, nullptr}, {repeated, collections, m_lists.indexed_leaves()});
         if(!content)
             return unexpected(content.error());
+        m_stored = m_overrides.stored();
         lay(std::move(content).value());
         return {};
     }
@@ -98,6 +106,7 @@ public:
         withdraw(inheritance);
         for(const auto &[unit, precedence] : content.value().replaced.all())
             m_replaced.replace(unit, precedence);
+        note_inherited(content.value());
         lay_content(std::move(content).value(), m_building, m_provenance);
         return {};
     }
@@ -106,7 +115,7 @@ public:
     expected<void, resolve_fold_error> apply_overrides()
     {
         const std::set<std::string> &closing = m_key.empty() ? m_lists.indexed_leaves() : m_closing;
-        auto                         applied = m_overrides.apply(m_building, m_provenance, m_replaced, m_kept_out, closing);
+        auto                         applied = m_overrides.apply({m_building, m_provenance, m_replaced, closing, m_inherited}, m_stored, m_kept_out);
         ordinal_compaction(closing).close(m_building, m_provenance);
         return applied;
     }
@@ -122,10 +131,24 @@ private:
     bool                     m_wrote_key;
     // The declared collections of the selected instance that close up.
     std::set<std::string> m_closing;
+    // What the layers of the overrides gave all instances named by ordinal.
+    std::set<std::string> m_inherited;
+    // What the load sees of the lists that the overrides may address.
+    std::vector<stored_elements> m_stored;
     // By the ordinals that the layers wrote.
     replacement_index m_replaced;
     // The ranks of the overrides that the scope policy keeps out of the selected instance.
     std::set<std::size_t> m_kept_out;
+
+    void note_inherited(const composed_content &content)
+    {
+        std::set<std::size_t> ranks;
+        for(const ordinal_patch &patch : m_overrides.parked())
+            ranks.insert(patch.prov.rank);
+        for(const auto &[path, held] : content.values)
+            if(!held.own && ranks.contains(held.prov.rank))
+                m_inherited.insert(path);
+    }
 
     void withdraw(const template_inheritance &inheritance)
     {

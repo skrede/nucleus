@@ -13,7 +13,6 @@
 #include <map>
 #include <set>
 #include <string>
-#include <vector>
 #include <cstddef>
 #include <cstdint>
 #include <utility>
@@ -23,10 +22,14 @@
 
 namespace nucleus {
 
+// Whether the ordinals run from zero without a gap.
+inline bool gives_whole_list(const std::set<std::uint64_t> &ordinals) { return !ordinals.empty() && ordinals.size() == *ordinals.rbegin() + 1; }
+
 // A layer gives a leaf list with explicit ordinals or as plain entries. Both are stored at the same paths, so the form is known only
 // while the layer arrives. Ordinals may leave a gap, so the lists that any layer wrote with them are kept.
 class leaf_list_forms
 {
+public:
     struct written_form
     {
         bool                    indexed;
@@ -34,7 +37,6 @@ class leaf_list_forms
         std::set<std::uint64_t> stored;
     };
 
-public:
     leaf_list_forms() = default;
 
     void declare(const std::set<std::string> &repeated, const std::set<std::string> &containers)
@@ -70,15 +72,8 @@ public:
                                                                           label, at->second.first_path, entry.path, at->first)});
     }
 
-    // The lists that the open layer stored with ordinals from zero and without a gap.
-    std::vector<std::string> given_whole() const
-    {
-        std::vector<std::string> lists;
-        for(const auto &[list, form] : m_forms)
-            if(!form.stored.empty() && form.stored.size() == *form.stored.rbegin() + 1)
-                lists.push_back(list);
-        return lists;
-    }
+    // What the open layer gives of each list, by its path without an ordinal.
+    const std::map<std::string, written_form> &forms() const { return m_forms; }
 
     // Each list that some layer wrote with ordinals, by its path without them.
     const std::set<std::string> &indexed_lists() const { return m_indexed_lists; }

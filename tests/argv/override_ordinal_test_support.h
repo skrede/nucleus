@@ -49,9 +49,9 @@ inline config_space node_space()
 }
 
 // The flags above one lower layer and below another.
-inline std::string patched(values below, std::vector<std::string> flags, values above = {})
+inline std::string patched(values below, std::vector<std::string> flags, values above = {}, const load_options &options = {})
 {
-    return loaded(node_space(), {}, runtime_layer(std::move(below)), argv_layer(std::move(flags)), runtime_layer(std::move(above)));
+    return loaded(node_space(), options, runtime_layer(std::move(below)), argv_layer(std::move(flags)), runtime_layer(std::move(above)));
 }
 
 }

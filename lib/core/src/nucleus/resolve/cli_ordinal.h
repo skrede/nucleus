@@ -1,9 +1,10 @@
 #ifndef HPP_GUARD_NUCLEUS_RESOLVE_CLI_ORDINAL_H
 #define HPP_GUARD_NUCLEUS_RESOLVE_CLI_ORDINAL_H
 
+#include "nucleus/resolve/given_lists.h"
 #include "nucleus/resolve/resolve_types.h"
 #include "nucleus/resolve/ordinal_patches.h"
-#include "nucleus/resolve/replacement_index.h"
+#include "nucleus/resolve/content_admission.h"
 
 #include "nucleus/error.h"
 #include "nucleus/format.h"
@@ -12,8 +13,8 @@
 #include "nucleus/keyspace/entry.h"
 #include "nucleus/keyspace/value.h"
 #include "nucleus/keyspace/key_path.h"
-#include "nucleus/keyspace/keyspace.h"
 #include "nucleus/keyspace/provenance.h"
+#include "nucleus/keyspace/canonical_path.h"
 
 #include "nucleus/schema/schema_registry.h"
 #include "nucleus/schema/schema_containers.h"
@@ -54,6 +55,7 @@ public:
     void reset()
     {
         m_parked.clear();
+        m_stored.clear();
         m_list_overrides.clear();
     }
 
@@ -85,6 +87,21 @@ public:
     // Which list an override addresses is known only after the fold, so it may be any with that declared path.
     bool may_override(const std::string &declared, const layered_handle &layer) const { return m_list_overrides.contains({layer.rank, declared}); }
 
+    // Keeps what the layer stored of such a list until the overrides are applied.
+    void keep(stored_elements each) { m_stored.push_back(std::move(each)); }
+
+    const std::vector<stored_elements> &stored() const { return m_stored; }
+
+    // The same elements by the path that they have in the instance. Nothing where the instance does not see them.
+    std::optional<stored_elements> seen(const stored_elements &each, const composed_instance &instance) const
+    {
+        const canonical_path at  = m_schema.canonical(each.list);
+        const bool           own = !instance.own_prefix.empty() && each.list.starts_with(instance.own_prefix);
+        if((!at.key.empty() && !own) || !content_admission::admits(instance, own, each.rank, each.chain))
+            return std::nullopt;
+        return stored_elements{at.unified, each.ordinals, each.rank, each.chain};
+    }
+
     // The path of the last write that was parked, every ordinal in brackets.
     const key_path &latest() const { return m_parked.back().path; }
 
@@ -102,20 +119,20 @@ public:
     }
 
     // `kept_out` holds the ranks of the layers that the scope policy keeps out of what the load gives.
-    expected<void, resolve_fold_error> apply(keyspace &building, provenance &prov, const replacement_index &replaced, const std::set<std::size_t> &kept_out,
-                                             const std::set<std::string> &closing) const
+    expected<void, resolve_fold_error> apply(const overridden_content &content, const std::vector<stored_elements> &stored, const std::set<std::size_t> &kept_out) const
     {
         patch_references admitted(m_parked.begin(), m_parked.end());
         std::erase_if(admitted, [&kept_out](const ordinal_patch &patch)
                       { return kept_out.contains(patch.prov.rank); });
-        return ordinal_patches(std::move(admitted), building, prov, replaced, primary_keyed_container(m_schema.elements()), closing).apply();
+        return ordinal_patches(std::move(admitted), stored, content, primary_keyed_container(m_schema.elements())).apply();
     }
 
     const std::vector<ordinal_patch> &parked() const { return m_parked; }
 
 private:
-    const schema_registry     &m_schema;
-    std::vector<ordinal_patch> m_parked;
+    const schema_registry       &m_schema;
+    std::vector<ordinal_patch>   m_parked;
+    std::vector<stored_elements> m_stored;
     // By the rank of the layer and the declared path.
     std::set<std::pair<std::size_t, std::string>> m_list_overrides;
 

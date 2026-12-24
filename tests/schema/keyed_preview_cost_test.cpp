@@ -93,8 +93,8 @@ void check_linear(const std::vector<std::uint64_t> &spent)
         CHECK(static_cast<double>(spent[i]) / static_cast<double>(spent[i - 1]) < linear_growth_limit);
 }
 
-// n elements that name no server, and n servers of which each refers to one of them. `flag` overrides what the first refers to.
-std::uint64_t allocations_to_share(std::size_t count, const std::string &collection, const std::string &field, const std::string &flag)
+// n elements that name no server, and n servers of which each refers to one of them. `flags` override what the first refers to.
+std::uint64_t allocations_to_share(std::size_t count, const std::string &collection, const std::string &field, const std::vector<std::string> &flags)
 {
     values content;
     for(std::size_t i = 0; i != count; ++i)
@@ -106,22 +106,22 @@ std::uint64_t allocations_to_share(std::size_t count, const std::string &collect
             content.emplace_back(element + "/id", std::to_string(i));
     }
     const config_space  space = server_space(merge_mode::unite);
-    source_stack        stack{runtime_source(std::move(content)), argv_source(flag.empty() ? std::vector<std::string>{} : std::vector<std::string>{flag + "=w"})};
+    source_stack        stack{runtime_source(std::move(content)), argv_source(flags)};
     const std::uint64_t before = allocation_calls();
     const load_result   loaded = load_config(space, stack, {.selection = "s0"});
     const std::uint64_t spent  = allocation_calls() - before;
     INFO(outcome_with_reason(loaded).substr(0, 200));
     REQUIRE(loaded);
-    CHECK(loaded->get("cluster/server/user") == (flag.empty() ? "v0" : "w"));
+    CHECK(loaded->get("cluster/server/user") == (flags.empty() ? "v0" : "w"));
     return spent;
 }
 
-void check_shared(const std::string &collection, const std::string &field, const std::string &flag = {})
+void check_shared(const std::string &collection, const std::string &field, const std::vector<std::string> &flags = {})
 {
-    CAPTURE(collection, flag);
+    CAPTURE(collection, flags);
     std::vector<std::uint64_t> spent;
     for(const std::size_t count : shared_counts)
-        spent.push_back(allocations_to_share(count, collection, field, flag));
+        spent.push_back(allocations_to_share(count, collection, field, flags));
     check_linear(spent);
 }
 
@@ -161,9 +161,10 @@ TEST_CASE("comparing n references into one leaf list written with ordinals costs
 
 TEST_CASE("an override in what n references read leaves the cost of comparing them linear", "[schema][unique][argv][cost]")
 {
-    check_shared("cluster/peer", "/port", "--cluster-peer-0-port");
-    check_shared("cluster/server/route", "/port", "--cluster-server-route-0-port");
-    check_shared("cluster/node[0]/tag", {}, "--cluster-node-0-tag[0]");
+    check_shared("cluster/peer", "/port", {"--cluster-peer-0-port=w"});
+    check_shared("cluster/server/route", "/port", {"--cluster-server-route-0-port=w"});
+    // The second flag leaves an ordinal out, so the rest of the list stays to be read.
+    check_shared("cluster/node[0]/tag", {}, {"--cluster-node-0-tag[0]=w", "--cluster-node-0-tag[2]=v2"});
 }
 
 // A reference is compared as it would load (docs/constraint-groups.md), and an instance loads what it merges with.

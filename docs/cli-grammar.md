@@ -80,14 +80,17 @@ ordinal. From any other source, a source of your own that wraps `argv_source`
 included, `cluster/node/0/port` names the instance as `cluster/node[0]/port` does:
 it replaces `node[0]` whole, or adds it when no lower layer holds it.
 
-A flag that spells every ordinal in brackets is an entry like that of any other source, so
-ordinals from `0` without a gap give a [whole list](keyed-composition.md#the-three-modes):
-over the tags `a` and `b`, `--cluster-node[0]-tag[0]=z` leaves `z` alone, and
-`--cluster-node[0]-tag[1]=z` gives `a` and `z`. Behind a plain ordinal a list ordinal always
-addresses a single element: `--cluster-node-0-tag[0]=z` gives `z` and `b`.
+A flag that spells every ordinal in brackets is an entry like that of any other source.
 
-An override ranks like its argv layer. When a higher layer supplies the instance, or
-one around it, the override is dropped, even if the slot it names no longer exists.
+List ordinals from `0` without a gap give a [whole list](keyed-composition.md#the-three-modes),
+however a flag spells the instance around it. Over the tags `a` and `b`, both
+`--cluster-node-0-tag[0]=z` and `--cluster-node[0]-tag[0]=z` leave `z` alone, and `tag[1]=z` in
+either gives `a` and `z`. The flags of one layer are judged together, for each list of one
+instance by itself: over the tags `a`, `b` and `c`, `--cluster-node-0-tag[0]=y` with
+`--cluster-node[0]-tag[1]=z` gives `y` and `z`, whatever other flags do to the tags of `node[1]`.
+
+An override ranks like its argv layer. When a higher layer supplies the instance, one
+around it or the whole list, the override is dropped, even if the slot it names no longer exists.
 Every other ordinal out of range is refused.
 
 An override applies once all layers are merged and before any ordinals

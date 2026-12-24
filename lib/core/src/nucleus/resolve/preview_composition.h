@@ -57,7 +57,8 @@ public:
         laid.replaced = std::move(content.value().replaced);
         lay_content(std::move(content).value(), laid.building, laid.origins);
         // An override of an ordinal that this content lacks is refused only in a load that selects such an instance.
-        static_cast<void>(m_overrides.apply(chosen.ranges, instance, laid.building, laid.origins, laid.replaced, closing));
+        std::set<std::string> inherited;
+        static_cast<void>(m_overrides.apply(chosen.ranges, instance, {laid.building, laid.origins, laid.replaced, closing, inherited}));
         // An element laid without the rest of its list would move to the front, and such a list has no gap to close.
         if(!chosen.ranges.empty())
             ordinal_compaction(closing).close(laid.building, laid.origins);

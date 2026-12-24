@@ -116,8 +116,8 @@ TEST_CASE("a flag with every ordinal in brackets gives a list as any other sourc
     CHECK(loaded(space, {}, runtime_layer(node_three), argv_layer({"--cluster-node[0]-tag[0]=z"})) == "loaded node[0]/tag[0]=z");
 }
 
-// Which list a flag behind a plain ordinal means is known only after the last layer, so the bracketed one must not end the list.
-TEST_CASE("a flag behind a plain ordinal keeps a list of its layer from being whole", "[schema][leaf_list][argv]")
+// Which list a flag behind a plain ordinal means is known only after the last layer, so the bracketed one must not be judged alone.
+TEST_CASE("a flag with every ordinal in brackets is judged with one behind a plain ordinal", "[schema][leaf_list][argv]")
 {
     CHECK(loaded(list_space(), {}, runtime_layer(node_three), argv_layer({"--cluster-node-0-tag[2]=p", "--cluster-node[0]-tag[0]=q"})) == "loaded node[0]/tag[0]=q node[0]/tag[1]=b node[0]/tag[2]=p");
 }

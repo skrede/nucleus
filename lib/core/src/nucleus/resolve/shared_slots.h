@@ -28,13 +28,13 @@ class shared_slots
 public:
     shared_slots(const key_path &keyed, const provenance &origins)
             : m_keyed(keyed.str())
-            , m_by_ordinal(any_instance(origins))
+            , m_instances(instances_in(origins))
             , m_replaced()
             , m_containers()
     {
     }
 
-    bool shares(const std::string &path) const { return m_by_ordinal && path.starts_with(m_keyed) && path[m_keyed.size()] == key_path::separator; }
+    bool shares(const std::string &path) const { return !m_instances.empty() && path.starts_with(m_keyed) && path[m_keyed.size()] == key_path::separator; }
 
     // Only the slots of watched containers are kept.
     void watch(const std::string &container) { m_containers.try_emplace(container); }
@@ -76,6 +76,15 @@ public:
         return paths;
     }
 
+    // The paths that a shared path has in all instances.
+    std::vector<std::string> in_every_instance(const std::string &shared) const
+    {
+        std::vector<std::string> paths;
+        for(const std::string &instance : m_instances)
+            paths.push_back(instance + shared.substr(m_keyed.size()));
+        return paths;
+    }
+
     std::size_t counted(const std::string &container) const { return m_containers.find(container)->second.size(); }
 
     // Whether some instance had what encloses the shared path replaced.
@@ -83,16 +92,19 @@ public:
 
 private:
     std::string                                 m_keyed;
-    bool                                        m_by_ordinal;
+    std::vector<std::string>                    m_instances;
     replacement_index                           m_replaced;
     std::map<std::string, holders, std::less<>> m_containers;
 
     bool names_ordinal(std::string_view path) const { return !m_keyed.empty() && path.starts_with(m_keyed) && path.substr(m_keyed.size()).starts_with('['); }
 
-    bool any_instance(const provenance &origins) const
+    std::vector<std::string> instances_in(const provenance &origins) const
     {
-        const auto first = origins.all().lower_bound(m_keyed + "[");
-        return first != origins.all().end() && names_ordinal(first->first);
+        std::vector<std::string> instances;
+        for(auto at = origins.all().lower_bound(m_keyed + "["); at != origins.all().end() && names_ordinal(at->first); ++at)
+            if(instances.empty() || !at->first.starts_with(instances.back()))
+                instances.push_back(at->first.substr(0, instance_end(at->first)));
+        return instances;
     }
 
     std::size_t instance_end(const std::string &path) const { return path.find(']', m_keyed.size()) + 1; }

@@ -78,13 +78,31 @@ load_shape replaced_lists(std::size_t count)
     return shape;
 }
 
-// The flags behind a plain ordinal keep every list of the layer from being whole.
+// The flags behind a plain ordinal leave a gap in every list, which the bracketed ones alone would give whole.
 load_shape undecided_lists(std::size_t count)
 {
     load_shape shape = replaced_lists(count);
     for(std::size_t i = 0; i != count; ++i)
         shape.flags.push_back("--cluster-node-" + std::to_string(i) + "-tag[3]=x");
     shape.loaded = 3 * count;
+    return shape;
+}
+
+// n lists that a flag behind a plain ordinal gives whole.
+load_shape plainly_replaced_lists(std::size_t count)
+{
+    load_shape shape = one_list_each(count, "node", "tag[7]");
+    for(std::size_t i = 0; i != count; ++i)
+        shape.flags.push_back("--cluster-node-" + std::to_string(i) + "-tag[0]=w");
+    return shape;
+}
+
+// A list that the flags give n servers, one element of it behind a plain ordinal.
+load_shape shared_list(std::size_t count)
+{
+    load_shape shape{{}, {"--cluster-server-node-0-tag[0]=w", "--cluster-server-node[0]-tag[1]=w"}, 3 * count};
+    for(std::size_t i = 0; i != count; ++i)
+        shape.content.emplace_back("server[" + std::to_string(i) + "]/node[0]/port", "1");
     return shape;
 }
 
@@ -128,6 +146,8 @@ TEST_CASE("replacing n lists by ordinals that run from zero costs linear work", 
 {
     check_linear(replaced_lists);
     check_linear(undecided_lists);
+    check_linear(plainly_replaced_lists);
+    check_linear(shared_list);
 }
 
 TEST_CASE("loading n lists of plain entries costs linear work", "[schema][leaf_list][cost]")

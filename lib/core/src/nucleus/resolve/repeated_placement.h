@@ -5,6 +5,7 @@
 #include "nucleus/resolve/cli_ordinal.h"
 #include "nucleus/resolve/resolve_types.h"
 #include "nucleus/resolve/repeated_sweep.h"
+#include "nucleus/resolve/leaf_list_forms.h"
 #include "nucleus/resolve/keyed_merge_state.h"
 
 #include "nucleus/error.h"
@@ -67,13 +68,19 @@ public:
     }
 
     // Whether a layer gives a list whole is known once all of its ordinals are. What an element merged by key holds is parked, not stored.
-    void close_layer(const layered_handle &layer, const cli_ordinal &overrides, const keyed_merge_state &keyed)
+    void close_layer(const layered_handle &layer, cli_ordinal &overrides, const keyed_merge_state &keyed)
     {
-        for(const std::string &list : m_layers.lists().given_whole())
+        for(const auto &[list, form] : m_layers.lists().forms())
         {
+            if(form.stored.empty())
+                continue;
             const key_path    unit     = key_path::parse(list).value();
             const std::string declared = m_schema.canonical_text(unit);
-            if(keyed.collection_of(declared) == nullptr && !overrides.may_override(declared, layer))
+            if(keyed.collection_of(declared) != nullptr)
+                continue;
+            if(overrides.may_override(declared, layer))
+                overrides.keep({list, form.stored, layer.rank, layer.inheritance_layer.has_value()});
+            else if(gives_whole_list(form.stored))
                 sweep_once(declared, unit, true, layer);
         }
     }

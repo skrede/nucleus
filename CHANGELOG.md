@@ -279,9 +279,17 @@ additions. Entries describe behavior, not internals.
   tags `a` and `z`. Under 0.4.2 it replaced the whole list and loaded `z` alone &mdash; a silent
   value change. The same holds in a selected instance. Ordinals that run from `0` without a gap
   replace the whole list as before: `cluster/node[0]/tag[0]=z` over the same tags loads `z`
-  alone. The ordinals of a layer are judged together, in any order. A flag that names the
-  instance by a plain ordinal replaces single elements as before. To replace the whole list,
+  alone. The ordinals of a layer are judged together, in any order. To replace the whole list,
   number it from `0` or write it without ordinals: `cluster/node[0]/tag=z`.
+- **A flag behind a plain ordinal now replaces a whole list by ordinals that run from `0`.** Over
+  `cluster/node[0]/tag=a, cluster/node[0]/tag=b`, `--cluster-node-0-tag[0]=z` loads the tag `z`
+  alone, as `--cluster-node[0]-tag[0]=z` does. Under 0.4.2 it loaded `z` and `b` &mdash; a silent
+  value change. The same holds in a selected instance and in an element merged by key. A
+  reference to an element that is gone, such as `${rel:node[0]/tag[1]}` in `cluster/label`, now
+  fails the load with `errc::unresolved_token`, which turns a previously clean load into a
+  failure. The flags of one argv layer count together, however they spell the instance. Give the
+  other elements too, `--cluster-node-0-tag[1]=b`, to keep them. A flag for a later element alone,
+  `--cluster-node-0-tag[1]=z`, replaces that one as before.
 - **An instance that a flag adds behind a plain ordinal now closes up with the others.** This
   concerns a repeated container that the selected instance writes into. Over
   `cluster/server/a/node[0]/{port=1, way[0]/port=2}`, `--cluster-server-node-0-way[5]-port=9`
@@ -335,8 +343,10 @@ additions. Entries describe behavior, not internals.
   `route[0]/{port=80, method=get}`, the flag `--cluster-server-route-0-method=patch` and a layer
   above it that gives `route[0]/port=20` load `route[0]` with port `20` alone, inside a selected
   instance and outside. Under 0.4.2 the method `patch` came back into the replaced instance
-  &mdash; a silent value change. The same holds for an element merged by key. Put the argv
-  source above that layer, or give the field in it.
+  &mdash; a silent value change. The same holds for an element merged by key, and for a list that
+  the higher layer gives whole: under `cluster/node[0]/tag=z` the flag `--cluster-node-0-tag[1]=p`
+  is dropped, where 0.4.2 loaded both tags. Put the argv source above that layer, or give the
+  value in it.
 - **An override in a document of an inheritance chain now obeys `file_level`.** This concerns a
   host whose `make_document` returns an `argv_source`. With the flag `--cluster-node-0-port=9` as
   the derived document, over a base that defines the selected instance and
