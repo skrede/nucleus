@@ -211,7 +211,7 @@ None.
 | `lib/core/src/nucleus/tokenizer/tree_resolver_scope.cpp` | 280 |
 | `lib/core/src/nucleus/tokenizer/token_lexer.cpp` | 276 |
 | `lib/core/include/nucleus/schema/schema.h` | 217 |
-| `lib/argv/include/nucleus/argv/multispace_argv_source.h` | 205 |
+| `lib/argv/include/nucleus/argv/multispace_argv_source.h` | 204 |
 
 ## Carried — test files over the 200-line ceiling
 
@@ -279,8 +279,8 @@ instead, each into a second source of the same test executable, so none of them 
 | `tests/schema/constraint_group_test.cpp` | 312 |
 | `tests/completion/completion_test.cpp` | 311 |
 | `tests/runtime/load_front_door_test.cpp` | 297 |
-| `tests/schema/keyed_composition_test.cpp` | 282 |
 | `tests/resolve/resolution_test.cpp` | 289 |
+| `tests/schema/keyed_composition_test.cpp` | 282 |
 | `tests/schema/enforcer_test.cpp` | 273 |
 | `tests/completion/smoke_test.cpp` | 257 |
 | `tests/tokenizer/token_resolution_test.cpp` | 247 |
