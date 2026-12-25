@@ -61,6 +61,8 @@ enum class unknown_key_policy
 class argv_source final
 {
 public:
+    using plain_ordinal_patches = void;
+
     argv_source() = default;
 
     explicit argv_source(std::vector<std::string> args)
@@ -166,9 +168,6 @@ private:
     unknown_key_policy       m_policy = unknown_key_policy::strict;
     log_sink                *m_log    = nullptr;
 };
-
-template<>
-inline constexpr bool detail::patches_by_plain_ordinal<argv_source> = true;
 
 }
 

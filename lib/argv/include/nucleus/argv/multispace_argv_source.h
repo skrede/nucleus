@@ -82,6 +82,8 @@ public:
     class space_view
     {
     public:
+        using plain_ordinal_patches = void;
+
         space_view &recognize_with(key_recognizer recognizer)
         {
             m_recognizer = std::move(recognizer);
@@ -196,9 +198,6 @@ public:
 private:
     std::shared_ptr<state> m_state;
 };
-
-template<>
-inline constexpr bool detail::patches_by_plain_ordinal<multispace_argv_source::space_view> = true;
 
 }
 

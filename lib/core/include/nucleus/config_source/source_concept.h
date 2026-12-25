@@ -46,7 +46,7 @@ namespace detail {
 // True for a source whose plain ordinal segment, `node/0/port`, overrides one field of an instance that exists; from any other
 // source it names the instance as `node[0]/port` does.
 template<typename S>
-inline constexpr bool patches_by_plain_ordinal = false;
+inline constexpr bool patches_by_plain_ordinal = requires { typename S::plain_ordinal_patches; };
 
 }
 
