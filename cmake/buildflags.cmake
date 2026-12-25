@@ -25,7 +25,8 @@ function(nucleus_warnings target)
     if(MSVC)
         # /utf-8: MSVC otherwise reads source as the active code page, silently
         # double-encoding any non-ASCII byte in a u8 literal.
-        target_compile_options(${target} PRIVATE /W4 /permissive- /utf-8)
+        # /bigobj: a Debug object of the resolve code holds more sections than the default format allows.
+        target_compile_options(${target} PRIVATE /W4 /permissive- /utf-8 /bigobj)
         # The CRT-secure C4996 subfamily deprecates standard, portable C and C++
         # (std::getenv, std::gmtime, ...) in favor of the non-portable _s
         # variants; this define removes only those declarations, so C4996 still
