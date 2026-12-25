@@ -73,7 +73,7 @@ public:
     }
 
     // Of what the merge kept, a field given in both forms refuses the load. A list may still be given whole by an override.
-    expected<void, resolve_fold_error> require_kept(const std::string &container, const elements &grouped, const std::vector<keyed_merge_rules::merged_instance *> &kept, composed_content &content) const
+    static expected<void, resolve_fold_error> require_kept(const std::string &container, const elements &grouped, const std::vector<keyed_merge_rules::merged_instance *> &kept, composed_content &content)
     {
         std::map<const keyed_merge_rules::merged_instance *, std::size_t> placed;
         for(std::size_t i = 0; i != kept.size(); ++i)

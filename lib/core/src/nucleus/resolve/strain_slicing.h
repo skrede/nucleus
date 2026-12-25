@@ -147,7 +147,7 @@ private:
         const std::string      identity_path = el.declared_path().str();
         stated_keys            stated(m_building, m_provenance, m_displaced, el.declared_path());
         const sliced_container sliced{container, identity_path, m_ledger, stated, policy};
-        const auto             selected = m_selection.select(container, m_ledger, selection);
+        const auto             selected = strain_selection::select(container, m_ledger, selection);
         if(selected && !selected.value().chosen.empty())
         {
             stated.select(selected.value().chosen, m_layer_rules.scope_of(sliced, selected.value().chosen, selected.value().defining_layer));

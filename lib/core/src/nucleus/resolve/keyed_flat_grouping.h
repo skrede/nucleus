@@ -50,6 +50,12 @@ class keyed_flat_grouping
 
     struct container_state
     {
+        container_state()
+                : written(form::none)
+                , identifiers(0)
+        {
+        }
+
         form                  written;
         std::string           first_path;
         std::size_t           identifiers;
@@ -80,7 +86,8 @@ public:
         if(!indexed && site.suffix == field)
             return open(state, site, field, entry, label);
         const std::uint64_t written = indexed ? key_path::ordinal_of(site.segment) : 0;
-        keyed_slot          placed{indexed ? static_cast<std::size_t>(written) : (state.identifiers == 0 ? 0 : state.identifiers - 1), site.suffix};
+        const std::size_t   latest  = state.identifiers == 0 ? 0 : state.identifiers - 1;
+        keyed_slot          placed{indexed ? static_cast<std::size_t>(written) : latest, site.suffix};
         // Minted before the repeated-field check, so each value of a repeated leaf is a field of its own.
         auto element = list_element(site, std::move(placed), declared, entry, label);
         if(!element || indexed)

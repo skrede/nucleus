@@ -141,9 +141,10 @@ private:
     {
         preview_selection chosen  = m_content.neighborhood(m_schema, container, key);
         auto              settled = m_composition.settled(m_content.laid(chosen), chosen, {own_prefix_of(container, key), key, &scope});
-        if(settled)
-            m_resolution.look_at(std::move(settled).value(), std::move(chosen));
-        return settled.has_value();
+        if(!settled)
+            return false;
+        m_resolution.look_at(std::move(settled).value(), std::move(chosen));
+        return true;
     }
 
     // As the load compares it: the key field that the instance writes itself, or else the key of its paths. Such a field stays in the

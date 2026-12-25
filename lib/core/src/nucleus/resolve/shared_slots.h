@@ -80,6 +80,7 @@ public:
     std::vector<std::string> in_every_instance(const std::string &shared) const
     {
         std::vector<std::string> paths;
+        paths.reserve(m_instances.size());
         for(const std::string &instance : m_instances)
             paths.push_back(instance + shared.substr(m_keyed.size()));
         return paths;

@@ -107,7 +107,7 @@ private:
     const schema_registry &m_schema;
 
     // An instance named by ordinal stays under its ordinal, so the content that names none is the one that moves.
-    static content_site ordinal_site(const composed_instance &instance, const std::string &path, canonical_path &&at)
+    static content_site ordinal_site(const composed_instance &instance, const std::string &path, canonical_path at)
     {
         const bool own = path.starts_with(instance.own_prefix);
         return {own ? std::move(at.unified) : instance.own_prefix + path.substr(instance.own_prefix.find('[') + 1), std::move(at.declared), own};

@@ -76,7 +76,7 @@ inline std::set<std::string> inherited_from(const composed_content &content, con
     return inherited;
 }
 
-inline void lay_content(composed_content &&content, keyspace &building, provenance &prov)
+inline void lay_content(composed_content content, keyspace &building, provenance &prov)
 {
     for(auto &[path, held] : content.values)
     {

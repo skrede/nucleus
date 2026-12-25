@@ -67,7 +67,7 @@ public:
         {
             const keyed_merge_state::keyed_instance_entry &e  = each.parked;
             merged_instance                               &mi = grouped.try_emplace({each.precedence, e.source_ordinal}, each.precedence).first->second;
-            mi.leaves.push_back(each);
+            mi.leaves.emplace_back(each);
             if(e.suffix == field)
             {
                 mi.key     = e.value;

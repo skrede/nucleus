@@ -176,7 +176,7 @@ private:
     // A repeated leaf written without an ordinal stands for the one that its placement is about to mint.
     std::string introduced_path(const key_path &path, const std::string &declared, const std::string &text) const
     {
-        const std::string written = path.str();
+        std::string written = path.str();
         if(const std::string *collection = m_keyed.collection_of(declared))
             return m_keyed.introduced_instance(*collection, declared, written, text);
         if(key_path::is_indexed_segment(path.leaf()) || !m_layers.lists().declares(declared))

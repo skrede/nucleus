@@ -55,7 +55,10 @@ public:
         const std::string       part = part_around(path);
         const composed_instance none{{}, {}, &scope};
         if(!part.empty() || m_content.displaced(path))
-            return copy(target, path, settled(shared_at(part, path), none), view);
+        {
+            copy(target, path, settled(shared_at(part, path), none), view);
+            return;
+        }
         // One version of one value costs less to compose than to keep.
         preview_selection chosen;
         m_content.lay(chosen, path);

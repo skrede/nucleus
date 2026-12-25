@@ -103,7 +103,8 @@ private:
             for(const auto &[container, _] : m_keyed.parked_below(instance.own_prefix))
             {
                 swept.around(container, around);
-                swept.around(m_admission.site(instance, container)->unified, around);
+                if(const auto at = m_admission.site(instance, container))
+                    swept.around(at->unified, around);
             }
         return around;
     }
@@ -144,7 +145,7 @@ private:
         const auto merged = merge(each, grouped);
         if(!merged)
             return unexpected(two_form_elements::earliest(grouped, merged.error()));
-        if(auto kept = m_forms.require_kept(container, grouped, merged.value(), content); !kept)
+        if(auto kept = two_form_elements::require_kept(container, grouped, merged.value(), content); !kept)
             return kept;
         for(std::size_t next = 0; const keyed_merge_rules::merged_instance *element : merged.value())
         {

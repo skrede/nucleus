@@ -51,8 +51,8 @@ public:
                                                                          selection.value())});
     }
 
-    expected<chosen_strain, resolve_fold_error>
-    select(const key_path &container, const strain_ledger &ledger, const std::optional<std::string> &selection) const
+    static expected<chosen_strain, resolve_fold_error>
+    select(const key_path &container, const strain_ledger &ledger, const std::optional<std::string> &selection)
     {
         if(ledger.strains().empty())
             return unkeyed(container, selection);
