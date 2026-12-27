@@ -9,6 +9,7 @@ on:
       - "tests/fuzz/**"
       - "scripts/run_fuzz_target.sh"
       - "lib/core/include/nucleus/keyspace/**"
+      - "lib/xml/**"
       - ".github/workflows/fuzz.yml"
   workflow_dispatch:
   # A schedule fires only from the default branch's copy of this file; the ref matrix below reaches develop from there.
@@ -29,7 +30,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [ key_path ]
+        target: [ key_path, xml_document ]
         ref: ${{ github.event_name == 'schedule' && fromJSON('["master","develop"]') || fromJSON('[""]') }}
     name: fuzz-${{ matrix.target }} (${{ matrix.ref || github.ref_name }})
 
@@ -38,7 +39,25 @@ jobs:
         with:
           ref: ${{ matrix.ref }}
 
+      # The schedule takes the matrix from the default branch, and a branch it checks out can lack one of the targets.
+      - name: Find the target
+        id: target
+        env:
+          TARGET: ${{ matrix.target }}
+          BRANCH: ${{ matrix.ref || github.ref_name }}
+        run: |
+          if [ -f "tests/fuzz/${TARGET}_target.cpp" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          elif [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            echo "::warning::the branch $BRANCH has no fuzz target $TARGET, so it is not fuzzed"
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "the branch $BRANCH has no fuzz target $TARGET" >&2
+            exit 1
+          fi
+
       - name: Install clang 23 and its sanitizer runtimes (apt.llvm.org)
+        if: steps.target.outputs.present == 'true'
         run: |
           wget https://apt.llvm.org/llvm.sh
           chmod +x llvm.sh
@@ -47,15 +66,18 @@ jobs:
           clang-23 --version
 
       - name: Configure
+        if: steps.target.outputs.present == 'true'
         env:
           CC: clang-23
           CXX: clang++-23
         run: cmake . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DNUCLEUS_BUILD_TESTS=ON -DNUCLEUS_BUILD_FUZZERS=ON
 
       - name: Build
+        if: steps.target.outputs.present == 'true'
         run: cmake --build build --target ${{ matrix.target }}_fuzz
 
       - name: Fuzz
+        if: steps.target.outputs.present == 'true'
         run: >-
           bash scripts/run_fuzz_target.sh build/tests/${{ matrix.target }}_fuzz tests/fuzz/corpus/${{ matrix.target }}
           tests/fuzz/${{ matrix.target }}.dict ${{ github.event_name == 'push' && '60' || '600' }} build/fuzz-artifacts

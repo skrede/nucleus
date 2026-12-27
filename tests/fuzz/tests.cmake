@@ -6,6 +6,16 @@ if(NUCLEUS_BUILD_FUZZERS)
     nucleus_add_fuzz_target(key_path_fuzz ${nucleus_test_dir}/key_path_target.cpp)
 endif()
 
+if(NUCLEUS_BUILD_SOURCE_XML)
+    nucleus_add_test(xml_document_oracle_test LINK nucleus::xml)
+    nucleus_add_test(xml_corpus_replay_test
+        LINK nucleus::xml
+        DEFINES NUCLEUS_FUZZ_CORPUS_DIR="${CMAKE_CURRENT_LIST_DIR}/corpus")
+    if(NUCLEUS_BUILD_FUZZERS)
+        nucleus_add_fuzz_target(xml_document_fuzz ${nucleus_test_dir}/xml_document_target.cpp nucleus::xml)
+    endif()
+endif()
+
 function(nucleus_fuzzing_refusal_case name compiler_id system sanitizer tests expected)
     add_test(
         NAME fuzzing_refusal_${name}

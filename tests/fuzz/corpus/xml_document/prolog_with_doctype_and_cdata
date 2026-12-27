@@ -1,0 +1,5 @@
+1<?xml version="1.0"?>
+<!-- c -->
+<!DOCTYPE a [<!ENTITY n "v">]>
+<a><b><![CDATA[<x> & &#0;]]></b><?p x?></a>
+<!-- c -->
