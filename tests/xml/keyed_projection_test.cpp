@@ -163,25 +163,25 @@ TEST_CASE("a named strain composes on top of anonymous template instances",
 TEST_CASE("anonymous strains alone collapse into the config space",
           "[projection][keyed]")
 {
-    // No named strain anywhere: the composed template IS the config.
-    // Later template parts override earlier ones in document order.
-    const char *doc = R"(
-        <cluster>
-            <server><port>1</port></server>
-            <server><port>8080</port><protocol>tcp</protocol></server>
-        </cluster>)";
-
     nucleus::config_space_builder engine;
     declare_cluster(engine);
     nucleus::config_space space = nucleus::builder_result_test::built(engine);
 
-    auto loaded = load_doc(space, doc);
+    // No named strain anywhere: the composed template IS the config.
+    auto loaded = load_doc(space, "<cluster><server><port>1</port></server>"
+                                  "<server><protocol>tcp</protocol></server></cluster>");
     REQUIRE(loaded);
     const nucleus::config &config = loaded.value();
-
-    REQUIRE(config.get("cluster/server/port") == "8080");
+    REQUIRE(config.get("cluster/server/port") == "1");
     REQUIRE(config.get("cluster/server/protocol") == "tcp");
     REQUIRE_FALSE(config.contains("cluster/server/name"));
+
+    auto twice = load_doc(space, "<cluster><server><port>1</port></server>"
+                                 "<server><port>8080</port><protocol>tcp</protocol></server></cluster>");
+    REQUIRE_FALSE(twice);
+    REQUIRE(twice.error().code == nucleus::errc::malformed_source);
+    REQUIRE(twice.error().message.ends_with("'cluster/server/port' is given twice, "
+                                            "at line 1, column 18 and line 1, column 49"));
 }
 
 TEST_CASE("an explicitly-empty primary-key value is rejected",

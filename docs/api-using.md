@@ -449,11 +449,19 @@ resolve refuses the load with `errc::unresolved_token`. So does a name that only
 as in `cluster/server/${rel:port}/host`, when there is such a field to compare it with.
 
 Anonymous instances (no primary-key value) are templates: they compose in
-document order and are inherited by all named instances. A plain field of the named
-instance wins over the inherited one. Of a repeated container, inheritance fills in
-whole instances, never fields within one, and of a repeated leaf the whole list. If
-the instance gives [single elements](keyed-composition.md#the-three-modes) of the list by
-their ordinals, it inherits the others:
+document order and are inherited by all named instances. The combination goes down to
+fields at any depth, so `<server><tls><cert>c</cert></tls></server>` beside
+`<server><tls><key>k</key></tls></server>` gives one `tls` with both. A value may stand in
+only one of the anonymous instances of a document. A field given twice is refused with
+`errc::malformed_source`, also when the two values are equal or a named instance overrides
+them, and the message names both places:
+`'cluster/server/port' is given twice, at line 2, column 9 and line 3, column 9`. The
+ordinals of repeated elements continue from one anonymous instance to the next.
+
+A plain field of the named instance wins over the inherited one. Of a repeated container,
+inheritance fills in whole instances, never fields within one, and of a repeated leaf the
+whole list. If the instance gives [single elements](keyed-composition.md#the-three-modes)
+of the list by their ordinals, it inherits the others:
 
 ```xml
 <server><route><port>80</port></route><route><port>443</port></route></server>

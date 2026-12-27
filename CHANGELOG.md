@@ -739,8 +739,8 @@ additions. Entries describe behavior, not internals.
   0.4.2 loaded the last value without an error, and took the fields of two containers
   together, so two `<tls>` in one element are refused even when they share no field. This
   turns a previously clean load into a failure. Keep one of the two, or register the
-  element with `repeated_element` if it is a list. Siblings of a repeated element and
-  instances of a keyed container load as before. An attribute given twice was refused
+  element with `repeated_element` if it is a list. Siblings of a repeated element load as
+  before, and so do named instances of a keyed container. An attribute given twice was refused
   before too; its message now has this form.
 - **An attribute beside a child element of the same name is now refused.**
   `<server host="a"><host>b</host></server>` fails the load with `errc::malformed_source`
@@ -750,6 +750,24 @@ additions. Entries describe behavior, not internals.
   values, is refused, so write each value as a child. This turns a previously clean load
   into a failure. An attribute that is grammar, `inherit` on the root or `extend` on an
   instance, still stands beside a child of its name.
+- **A value given in two anonymous instances of a keyed container is now refused.**
+  `<server><port>1</port></server><server><port>2</port></server>` fails the load with
+  `errc::malformed_source` naming both places, also where the two values are equal or a
+  named instance overrides them, and at any depth, as for `tls/cert`. 0.4.2 loaded the value
+  of the last instance without an error. This turns a previously clean load into a failure.
+  Keep one of the two values, or give each instance its key. Anonymous instances that share
+  no value still give one template, and the ordinals of repeated elements still continue
+  from one instance to the next.
+- **A key given twice in one instance is now refused.**
+  `<server name="a"><name>b</name></server>` and a second `<name>` fail the load with
+  `errc::malformed_source` naming both places, also where the two values are equal. 0.4.2
+  took the attribute, or else the first child, and dropped the other without an error. This
+  turns a previously clean load into a failure. Keep one of the two.
+- **A name given twice is reported before the schema is asked.** A document that 0.4.2
+  refused with `errc::schema_violation` returns `errc::malformed_source` when it also gives a
+  name twice: an undeclared `<zzz/>` that stands twice in `<cluster>`, or
+  `<server name="a"><name><x/></name></server>`. Code that tells the two codes apart has to
+  expect the other one.
 - **`schema_projection` now says which elements repeat, and a pull without it refuses
   repeated siblings.** `set_repeated` and `is_repeated` are new and cover leaves and
   containers. A projection that you build by hand has to name its repeated leaves with
@@ -763,7 +781,12 @@ additions. Entries describe behavior, not internals.
   count characters from 1 in the original text. A document without an element now says
   `document has no root element`, and one with a second root element names the place of
   both. The error codes are unchanged; code that reads the offset from the message has to
-  change.
+  change. The other refusals of a document by the reader now end with the place too: nesting
+  beyond the depth cap, mixed content, text in a container, a wrong root element, and a
+  misplaced or wrong `inherit` or `extend`. A key value given to two instances is named with
+  both places. Control and bidirectional characters in the names, paths and values that
+  these messages quote are escaped. A key that cannot name an instance is still reported
+  without a place.
 - **A FIFO given as a document is now refused at once.** The load fails with
   `errc::unreadable_source`, as for a directory. 0.4.2 waited until something opened the
   FIFO for writing, and then refused it. This turns a hang into a failure.

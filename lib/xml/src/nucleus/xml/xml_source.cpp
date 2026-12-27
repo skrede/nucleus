@@ -8,8 +8,6 @@
 #include "sibling_ledger.h"
 #include "inherit_attr_rule.h"
 
-#include "nucleus/error.h"
-#include "nucleus/format.h"
 #include "nucleus/expected.h"
 #include "nucleus/capability.h"
 
@@ -41,10 +39,10 @@ expected<void, config_source_error> validate_root_attrs(const document_arena &ar
         const std::size_t      offset = document_arena::offset_of(root, attribute);
         if(const std::optional<std::size_t> first = given.admit_attribute(name, offset))
             return unexpected(xml::given_twice(name, arena.place(*first), arena.place(offset)));
-        if(auto r = check_inherit_attr(name, attribute.value(), root.name()); !r)
+        if(auto r = xml::check_inherit_attr(arena, root, attribute); !r)
             return r;
         if(name == "extend")
-            return unexpected(xml::misplaced_extend(root.name()));
+            return unexpected(xml::misplaced_extend(root.name(), arena.place(offset)));
     }
     return {};
 }
@@ -53,16 +51,12 @@ expected<void, config_source_error> check_named_root(const document_arena &arena
 {
     const pugi::xml_node root = arena.root();
     if(root.name() != expected_name)
-        return unexpected(config_source_error{errc::malformed_source,
-                                              nucleus::format("xml source: expected root element '{}', found '{}'", expected_name, root.name())});
+        return unexpected(xml::unexpected_root(expected_name, root.name(), arena.place(document_arena::offset_of(root))));
     if(auto r = validate_root_attrs(arena); !r)
         return r;
     // The walk would name the path in its refusal, and the path of a named root is empty.
     if(xml::is_bare(root) && xml::has_text_content(root))
-        return unexpected(config_source_error{errc::malformed_source,
-                                              nucleus::format("xml source: named-space root element '{}' carries character "
-                                                              "data with no representable key",
-                                                              root.name())});
+        return unexpected(xml::text_in_named_root(root.name(), arena.place(document_arena::offset_of(root))));
     return {};
 }
 

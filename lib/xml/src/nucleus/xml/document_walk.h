@@ -2,6 +2,7 @@
 #define HPP_GUARD_NUCLEUS_XML_DOCUMENT_WALK_H
 
 #include "xml_reader.h"
+#include "given_places.h"
 #include "sibling_ledger.h"
 
 #include "nucleus/expected.h"
@@ -16,9 +17,9 @@
 #include <pugixml.hpp>
 
 #include <map>
-#include <set>
 #include <string>
 #include <cstddef>
+#include <optional>
 #include <string_view>
 
 namespace nucleus::xml {
@@ -36,6 +37,8 @@ class document_walk
         std::size_t      depth;
         bool             is_root;
         bool             may_extend;
+        // Beneath an instance without a key, so another one may give the same path.
+        bool shared;
     };
 
 public:
@@ -45,34 +48,37 @@ public:
     expected<void, config_source_error> run(const pugi::xml_node &root, const std::string &path);
 
 private:
-    config_source_batch                         &m_batch;
-    capability_descriptor                        m_caps;
-    const document_arena                        &m_arena;
-    const schema_projection                     &m_projection;
-    std::map<std::string, std::size_t>           m_ordinals;
-    std::map<std::string, std::set<std::string>> m_keys;
+    given_places                       m_keys;
+    given_places                       m_shared;
+    config_source_batch               &m_batch;
+    capability_descriptor              m_caps;
+    const document_arena              &m_arena;
+    const schema_projection           &m_projection;
+    std::map<std::string, std::size_t> m_ordinals;
 
     expected<void, config_source_error> walk(const site &at);
 
     expected<void, config_source_error> walk_undropped(const site &at);
 
-    static expected<void, config_source_error> check_shape(const site &at);
+    expected<void, config_source_error> check_shape(const site &at) const;
 
     expected<void, config_source_error> visit_attributes(const site &at, sibling_ledger &given);
 
-    expected<void, config_source_error> visit_attribute(const site &at, const pugi::xml_attribute &attribute);
+    expected<void, config_source_error> visit_attribute(const site &at, const pugi::xml_attribute &attribute, sibling_ledger &given);
 
     expected<void, config_source_error> visit_child(const site &parent, const pugi::xml_node &child, sibling_ledger &given);
 
     expected<void, config_source_error> admit_child(const site &at, sibling_ledger &given) const;
 
-    void visit_leaf(const site &at);
+    expected<void, config_source_error> admit_shared(const site &at, const std::string &path, std::size_t offset);
+
+    expected<void, config_source_error> refuse_second(std::string_view path, std::optional<std::size_t> first, std::size_t second) const;
+
+    expected<void, config_source_error> visit_leaf(const site &at);
 
     expected<void, config_source_error> visit_keyed(const site &at, const std::string &field, const value &key);
 
     expected<void, config_source_error> visit_repeated(const site &at);
-
-    expected<void, config_source_error> record_extend(const site &at, std::string_view key);
 };
 
 }

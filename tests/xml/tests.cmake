@@ -26,7 +26,7 @@ nucleus_add_test(xml_reader_unit_test
     INCLUDE ${CMAKE_SOURCE_DIR}/lib/xml/src)
 
 nucleus_add_test(xml_sibling_test
-    SOURCES sibling_test.cpp sibling_pull_test.cpp
+    SOURCES sibling_test.cpp sibling_pull_test.cpp anonymous_template_test.cpp walk_refusal_test.cpp
     LINK nucleus::xml nucleus::runtime)
 
 nucleus_add_test(keyed_projection_test LINK nucleus::xml)

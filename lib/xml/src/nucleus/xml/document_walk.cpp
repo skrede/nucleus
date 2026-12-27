@@ -24,24 +24,22 @@ constexpr std::size_t max_element_depth = 64;
 }
 
 document_walk::document_walk(const document_arena &arena, const schema_projection &projection, const capability_descriptor &caps, config_source_batch &batch)
-        : m_batch(batch)
+        : m_keys()
+        , m_shared()
+        , m_batch(batch)
         , m_caps(caps)
         , m_arena(arena)
         , m_projection(projection)
         , m_ordinals()
-        , m_keys()
 {
 }
 
 expected<void, config_source_error> document_walk::run(const pugi::xml_node &root, const std::string &path)
 {
-    const site at{root, path, {}, 0, true, false};
+    const site at{root, path, {}, 0, true, false, false};
     if(path.empty())
         return walk(at);
-    if(!is_leaf_element(root, path, m_projection))
-        return walk_undropped(at);
-    visit_leaf(at);
-    return {};
+    return is_leaf_element(root, path, m_projection) ? visit_leaf(at) : walk_undropped(at);
 }
 
 expected<void, config_source_error> document_walk::walk(const site &at)
@@ -68,27 +66,24 @@ expected<void, config_source_error> document_walk::walk_undropped(const site &at
 }
 
 // The walk reads the attributes and the children of an element, never its own text, so text here would be lost.
-expected<void, config_source_error> document_walk::check_shape(const site &at)
+expected<void, config_source_error> document_walk::check_shape(const site &at) const
 {
-    if(at.depth > max_element_depth)
-        return unexpected(nested_too_deep(max_element_depth, at.path));
-    if(!has_text_content(at.node))
+    const bool too_deep = at.depth > max_element_depth;
+    if(!too_deep && !has_text_content(at.node))
         return {};
+    const std::string place = m_arena.place(document_arena::offset_of(at.node));
+    if(too_deep)
+        return unexpected(nested_too_deep(max_element_depth, at.path, place));
     if(!is_bare(at.node))
-        return unexpected(mixed_content(at.node.name(), has_element_child(at.node) ? "child elements" : "attributes"));
-    return unexpected(text_in_container(at.path));
+        return unexpected(mixed_content(at.node.name(), has_element_child(at.node) ? "child elements" : "attributes", place));
+    return unexpected(text_in_container(at.path, place));
 }
 
 expected<void, config_source_error> document_walk::visit_attributes(const site &at, sibling_ledger &given)
 {
     for(const pugi::xml_attribute &attribute : at.node.attributes())
-    {
-        const std::size_t offset = document_arena::offset_of(at.node, attribute);
-        if(const std::optional<std::size_t> first = given.admit_attribute(attribute.name(), offset))
-            return unexpected(given_twice(extended_path(at.path, attribute.name()), m_arena.place(*first), m_arena.place(offset)));
-        if(auto r = visit_attribute(at, attribute); !r)
+        if(auto r = visit_attribute(at, attribute, given); !r)
             return r;
-    }
     if(at.is_root)
         given.release("inherit");
     if(at.may_extend)
@@ -96,38 +91,41 @@ expected<void, config_source_error> document_walk::visit_attributes(const site &
     return {};
 }
 
-expected<void, config_source_error> document_walk::visit_attribute(const site &at, const pugi::xml_attribute &attribute)
+expected<void, config_source_error> document_walk::visit_attribute(const site &at, const pugi::xml_attribute &attribute, sibling_ledger &given)
 {
-    const std::string_view name = attribute.name();
+    const std::string_view name   = attribute.name();
+    const std::string      path   = extended_path(at.path, name);
+    const std::size_t      offset = document_arena::offset_of(at.node, attribute);
+    if(auto r = refuse_second(path, given.admit_attribute(name, offset), offset); !r)
+        return r;
     if(name == "inherit" && !at.is_root)
-        return unexpected(misplaced_inherit(at.node.name()));
+        return unexpected(misplaced_inherit(at.node.name(), m_arena.place(offset)));
     if(name == "inherit")
-        return check_inherit_attr(name, attribute.value(), at.node.name());
+        return check_inherit_attr(m_arena, at.node, attribute);
     if(name == "extend" && !at.may_extend)
-        return unexpected(misplaced_extend(at.node.name()));
+        return unexpected(misplaced_extend(at.node.name(), m_arena.place(offset)));
     // Under an empty path an attribute would become a top-level key, so those of a named root are dropped.
     if(name == "extend" || name == at.key_field || at.path.empty())
         return {};
-    m_batch.entries.push_back(make_entry(extended_path(at.path, name), value::view(std::string_view(attribute.value())), m_caps));
+    if(auto r = admit_shared(at, path, offset); !r)
+        return r;
+    m_batch.entries.push_back(make_entry(path, value::view(std::string_view(attribute.value())), m_caps));
     return {};
 }
 
 expected<void, config_source_error> document_walk::visit_child(const site &parent, const pugi::xml_node &child, sibling_ledger &given)
 {
-    const site at{child, extended_path(parent.path, child.name()), {}, parent.depth + 1, false, false};
-    const bool leaf = is_leaf_element(child, at.path, m_projection);
-    if(leaf && parent.key_field == child.name())
-        return {};
+    site at{child, extended_path(parent.path, child.name()), {}, parent.depth + 1, false, false, parent.shared};
     if(auto r = admit_child(at, given); !r)
         return r;
-    if(leaf)
-    {
-        visit_leaf(at);
-        return {};
-    }
+    if(is_leaf_element(child, at.path, m_projection))
+        return parent.key_field == child.name() ? expected<void, config_source_error>{} : visit_leaf(at);
     if(const std::string *const field = m_projection.key_of(at.path))
+    {
         if(const std::optional<value> key = keyed_value(child, *field))
             return visit_keyed(at, *field, *key);
+        at.shared = true;
+    }
     if(m_projection.is_repeated_container(m_projection.canonical(at.path).declared))
         return visit_repeated(at);
     return walk_undropped(at);
@@ -135,29 +133,47 @@ expected<void, config_source_error> document_walk::visit_child(const site &paren
 
 expected<void, config_source_error> document_walk::admit_child(const site &at, sibling_ledger &given) const
 {
-    const std::size_t                offset = document_arena::offset_of(at.node);
-    const std::optional<std::size_t> first  = given.admit_child(at.node.name(), offset, [this, &at]
-                                                                { return repeats(at.path, m_projection); });
-    if(first)
-        return unexpected(given_twice(at.path, m_arena.place(*first), m_arena.place(offset)));
-    return {};
+    const std::size_t offset = document_arena::offset_of(at.node);
+    return refuse_second(at.path, given.admit_child(at.node.name(), offset, [this, &at]
+                                                    { return repeats(at.path, m_projection); }),
+                         offset);
 }
 
-void document_walk::visit_leaf(const site &at)
+// Repeated elements stay out, since their ordinals continue from one anonymous instance to the next.
+expected<void, config_source_error> document_walk::admit_shared(const site &at, const std::string &path, std::size_t offset)
+{
+    if(!at.shared || repeats(path, m_projection))
+        return {};
+    return refuse_second(path, m_shared.admit(path, offset), offset);
+}
+
+expected<void, config_source_error> document_walk::refuse_second(std::string_view path, std::optional<std::size_t> first, std::size_t second) const
+{
+    if(!first)
+        return {};
+    return unexpected(given_twice(path, m_arena.place(*first), m_arena.place(second)));
+}
+
+expected<void, config_source_error> document_walk::visit_leaf(const site &at)
 {
     const bool empty = holds_nothing(at.node, at.path, m_projection);
+    if(!empty)
+        if(auto r = admit_shared(at, at.path, document_arena::offset_of(at.node)); !r)
+            return r;
     m_batch.entries.push_back(make_entry(at.path, empty ? value::empty_element() : read_leaf_value(at.node), m_caps));
+    return {};
 }
 
 expected<void, config_source_error> document_walk::visit_keyed(const site &at, const std::string &field, const value &key)
 {
     if(auto r = check_instance_key(m_projection, at.path, key.text()); !r)
         return r;
-    if(!m_keys[at.path].emplace(key.text()).second)
-        return unexpected(duplicate_key(key.text(), at.path));
-    if(auto r = record_extend(at, key.text()); !r)
+    const site        instance{at.node, extended_path(at.path, key.text()), field, at.depth, false, true, false};
+    const std::size_t offset = document_arena::offset_of(at.node);
+    if(const std::optional<std::size_t> first = m_keys.admit(instance.path, offset))
+        return unexpected(duplicate_key(key.text(), at.path, m_arena.place(*first), m_arena.place(offset)));
+    if(auto r = record_extend(m_arena, at.node, at.path, key.text(), m_batch); !r)
         return r;
-    const site instance{at.node, extended_path(at.path, key.text()), field, at.depth, false, true};
     m_batch.entries.push_back(make_entry(extended_path(instance.path, field), key, m_caps));
     return walk(instance);
 }
@@ -168,19 +184,7 @@ expected<void, config_source_error> document_walk::visit_repeated(const site &at
     if(at.node.attribute("extend"))
         m_batch.dispositions.push_back({m_projection.canonical(at.path).declared, {}, extend_strength::narrow});
     const std::size_t ordinal = m_ordinals[at.path]++;
-    return walk(site{at.node, nucleus::format("{}[{}]", at.path, ordinal), {}, at.depth, false, true});
-}
-
-expected<void, config_source_error> document_walk::record_extend(const site &at, std::string_view key)
-{
-    const pugi::xml_attribute attribute = at.node.attribute("extend");
-    if(!attribute)
-        return {};
-    const expected<extend_strength, config_source_error> strength = extend_strength_of(attribute.value(), at.node.name());
-    if(!strength)
-        return unexpected(strength.error());
-    m_batch.dispositions.push_back({at.path, std::string(key), strength.value()});
-    return {};
+    return walk(site{at.node, nucleus::format("{}[{}]", at.path, ordinal), {}, at.depth, false, true, at.shared});
 }
 
 }

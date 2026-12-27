@@ -114,6 +114,13 @@ TEST_CASE("an attribute given twice, or beside a child of its name, is refused u
                      "'cluster/server' is given twice, at line 1, column 10 and line 1, column 21");
 }
 
+TEST_CASE("a name given twice is reported before the schema is asked", "[xml][sibling]")
+{
+    check_undeclared(cluster_space(), "<cluster><zzz/></cluster>", "cluster/zzz");
+    check_refused_by(cluster_space(), "<cluster><zzz/><zzz/></cluster>",
+                     "'cluster/zzz' is given twice, at line 1, column 10 and line 1, column 16");
+}
+
 TEST_CASE("a name given twice is reported at both of its lines", "[xml][sibling]")
 {
     const std::string text = "<server>\n"
@@ -144,6 +151,22 @@ TEST_CASE("two containers of one name in one instance are refused without a shar
                      "'cluster/server/tls' is given twice, at line 1, column 18 and line 1, column 43");
     check_refused_by(keyed_space(), "<cluster><server name=\"a\">" + both,
                      "'cluster/server/a/tls' is given twice, at line 1, column 27 and line 1, column 52");
+}
+
+TEST_CASE("a key given twice in one instance is refused, also with equal values", "[xml][sibling]")
+{
+    const std::string places = "'cluster/server/a/name' is given twice, at line 1, column 18 and line 1, column ";
+    check_refused_by(keyed_space(), "<cluster><server name=\"a\"><name>b</name></server></cluster>", places + "27");
+    check_refused_by(keyed_space(), "<cluster><server name=\"a\"><name>a</name></server></cluster>", places + "27");
+    check_refused_by(keyed_space(), "<cluster><server name=\"a\"><name><x/></name></server></cluster>", places + "27");
+    check_refused_by(keyed_space(), "<cluster><server><name>a</name><name>b</name></server></cluster>", places + "32");
+}
+
+TEST_CASE("two instances of one key are refused at both places", "[xml][sibling]")
+{
+    const std::string places = "duplicate primary-key value 'a' in container 'cluster/server', at line 1, column 10 and line 2, column 1";
+    check_refused_by(keyed_space(), "<cluster><server name=\"a\"/>\n<server name=\"a\"/></cluster>", places);
+    check_refused_by(keyed_space(), "<cluster><server><name>a</name></server>\n<server name=\"a\"/></cluster>", places);
 }
 
 TEST_CASE("siblings of a repeated or a keyed element load", "[xml][sibling]")

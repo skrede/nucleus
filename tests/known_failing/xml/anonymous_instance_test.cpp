@@ -32,7 +32,7 @@ std::string beside_an_anonymous_server(const std::string &server)
 
 }
 
-TEST_CASE("two anonymous instances of a keyed container never collapse", "[known_failing][xml][!shouldfail]")
+TEST_CASE("two anonymous instances of a keyed container never collapse", "[xml]")
 {
     REQUIRE(accepted(keyed_server_space(), {beside_an_anonymous_server("<server><port>2</port></server>")}) == std::vector<std::string>{});
 }
