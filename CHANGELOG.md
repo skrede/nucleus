@@ -865,6 +865,13 @@ additions. Entries describe behavior, not internals.
   anonymous instances give, and `<server><prot><node/></prot></server>` with an undeclared
   `prot`. This turns a previously clean load into a failure. Correct the undeclared name as
   well, since the schema refuses it once the reader's fault is gone.
+- **A key path longer than 4,096 characters is now refused.** The names from the root to the
+  value count, with their separators, the ordinals and the text of primary keys, in
+  characters and not in bytes. The load fails with `errc::malformed_source` naming the line
+  and column of the element, for the path of an attribute too. 0.4.2 loaded paths of any
+  length, and since each entry holds its whole path, 1,000 empty children of a root with a
+  name of 40,000 letters took 40 MB for a document of 87 KB. This turns a previously clean
+  load into a failure. Shorten the names or the key.
 - **`schema_projection` now says which elements repeat, and a pull without it refuses
   repeated siblings.** `set_repeated` and `is_repeated` are new and cover leaves and
   containers. A projection that you build by hand has to name its repeated leaves with

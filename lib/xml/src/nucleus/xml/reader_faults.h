@@ -23,6 +23,11 @@ inline config_source_error nested_too_deep(std::size_t limit, std::string_view p
     return malformed_at(place, nucleus::format("element nesting exceeds the depth cap ({}) at '{}'", limit, detail::displayed_text(path)));
 }
 
+inline config_source_error path_too_long(std::size_t limit, std::string_view place)
+{
+    return malformed_at(place, nucleus::format("a key path exceeds the length cap ({} characters)", limit));
+}
+
 inline config_source_error mixed_content(std::string_view element, std::string_view neighbors, std::string_view place)
 {
     return malformed_at(place, nucleus::format("element '{}' mixes character data with {}; "

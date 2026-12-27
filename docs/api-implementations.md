@@ -66,7 +66,12 @@ How it realizes the seams:
   CDATA sections) become values. The root element name anchors the path; under
   `with_space_name` it is checked and left out, so the children and the attributes
   of the root are top-level keys. The walk caps element nesting at 64 levels;
-  deeper documents are rejected as malformed.
+  deeper documents are rejected as malformed. It caps a key path at 4,096 characters too,
+  because each entry holds its whole path. The path is the one the reader builds, with its
+  separators, the ordinals of repeated containers and the text of primary keys; a root name
+  that is left out does not count, and neither does a grammar attribute. A longer path is
+  refused with `errc::malformed_source` at the element that gives it, or that carries the
+  attribute that gives it.
 - **Attributes of the root.** They are read like those of any other element, with and
   without a space name. `inherit` is grammar there, and so is `extend` on a root that is a
   [keyed instance](#keyed_root); no other attribute is. A namespace

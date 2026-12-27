@@ -83,9 +83,7 @@ inherit_declaration xml_source::inheritance() const
 {
     if(!m_arena)
         return {}; // pull() not yet called; safe default (inherit_default)
-    pugi::xml_node const root = m_arena->root();
-    if(!root)
-        return {};
+    pugi::xml_node const      root = m_arena->root();
     pugi::xml_attribute const attr = root.attribute("inherit");
     if(!attr)
         return {}; // absence = inherit_default

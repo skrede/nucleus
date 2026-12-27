@@ -30,6 +30,8 @@ document_walk::document_walk(const document_arena &arena, const schema_projectio
 
 expected<void, config_source_error> document_walk::run(const pugi::xml_node &root, const std::string &path)
 {
+    if(auto r = check_path_length(m_arena, root, path); !r)
+        return r;
     const site at{root, path, {}, 0, true, false, false};
     if(path.empty())
         return walk(at);
@@ -101,6 +103,8 @@ expected<void, config_source_error> document_walk::visit_attribute(const site &a
         return unexpected(misplaced_extend(at.node.name(), m_arena.place(offset)));
     if(name == "extend" && name != at.key_field)
         return {};
+    if(auto r = check_path_length(m_arena, at.node, path); !r)
+        return r;
     if(auto r = admit_shared(at, path, offset); !r || name == at.key_field)
         return r;
     m_batch.entries.push_back(make_entry(path, value::view(std::string_view(attribute.value())), m_caps));
@@ -110,6 +114,8 @@ expected<void, config_source_error> document_walk::visit_attribute(const site &a
 expected<void, config_source_error> document_walk::visit_child(const site &parent, const pugi::xml_node &child, sibling_ledger &given)
 {
     const site at{child, extended_path(parent.path, child.name()), {}, parent.depth + 1, false, false, parent.shared};
+    if(auto r = check_path_length(m_arena, child, at.path); !r)
+        return r;
     if(auto r = admit_child(at, given); !r)
         return r;
     if(is_leaf_element(child, at.path, m_projection))

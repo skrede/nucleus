@@ -4,6 +4,7 @@
 #include "xml_reader.h"
 #include "element_shape.h"
 #include "reader_faults.h"
+#include "text_position.h"
 
 #include "nucleus/expected.h"
 
@@ -17,12 +18,26 @@
 
 #include <string>
 #include <cstddef>
+#include <algorithm>
 #include <string_view>
 
 namespace nucleus::xml {
 
 // The walk recurses once for each level, so without a cap the document would choose the depth of the stack.
 inline constexpr std::size_t max_element_depth = 64;
+
+// Each entry holds its whole path, so without a cap a long name would take memory that grows with the square of the document.
+inline constexpr std::size_t max_path_length = 4096;
+
+inline expected<void, config_source_error> check_path_length(const document_arena &arena, const pugi::xml_node &element, std::string_view path)
+{
+    if(path.size() <= max_path_length)
+        return {};
+    const auto continuing = static_cast<std::size_t>(std::ranges::count_if(path, continues_character));
+    if(path.size() - continuing <= max_path_length)
+        return {};
+    return unexpected(path_too_long(max_path_length, arena.place(document_arena::offset_of(element))));
+}
 
 // The walk reads the attributes and the children of an element, never its own text, so text here would be lost.
 inline config_source_error text_beside_the_fields(const document_arena &arena, const pugi::xml_node &element, std::string_view path)
