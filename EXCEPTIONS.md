@@ -183,7 +183,7 @@ example grant reaches line counts and nothing else.
 
 It exists because ctags emits no function tag for a macro-introduced body, so until the gate was
 taught to walk them by brace depth it had measured none of the lines holding nearly all the test
-logic. Of the 1911 bodies under `tests/` the median is 11 lines and the longest is 60, so 60 refuses
+logic. Of the 1995 bodies under `tests/` the median is 11 lines and the longest is 60, so 60 refuses
 what no readable scenario needs while leaving setup-heavy integration cases room.
 
 The test-case-body exemption moves no figure in "Where the count stands". Those count registered
@@ -197,7 +197,7 @@ None.
 
 ## Carried — library files over the 200-line ceiling
 
-11 of 222 units.
+11 of 228 units.
 
 | File | Lines |
 |---|---|
@@ -206,7 +206,7 @@ None.
 | `lib/core/include/nucleus/config.h` | 487 |
 | `lib/core/include/nucleus/schema/converters.h` | 392 |
 | `lib/core/include/nucleus/config_space.h` | 298 |
-| `lib/core/src/nucleus/resolve/chain_walker.h` | 288 |
+| `lib/core/src/nucleus/resolve/chain_walker.h` | 285 |
 | `lib/core/src/nucleus/tokenizer/resolver_scope.cpp` | 285 |
 | `lib/core/src/nucleus/tokenizer/tree_resolver_scope.cpp` | 280 |
 | `lib/core/src/nucleus/tokenizer/token_lexer.cpp` | 276 |
@@ -215,7 +215,7 @@ None.
 
 ## Carried — test files over the 200-line ceiling
 
-33 of 407 units. Test units are held to the same ceiling.
+33 of 425 units. Test units are held to the same ceiling.
 
 Two rows here rose to close the pathname expansion the generated bash completion performed
 over its own candidates, and one of the two rose again for the zsh description escaper.
@@ -333,7 +333,7 @@ sets the decomposition problem.
 
 | File | Functions over ceiling | Longest |
 |---|---|---|
-| `lib/core/src/nucleus/resolve/chain_walker.h` | 2 | 94 |
+| `lib/core/src/nucleus/resolve/chain_walker.h` | 2 | 74 |
 | `lib/core/src/nucleus/tokenizer/resolver_scope.cpp` | 3 | 69 |
 | `lib/core/src/nucleus/tokenizer/tree_resolver_scope.cpp` | 4 | 66 |
 | `lib/core/include/nucleus/schema/converters.h` | 2 | 65 |
