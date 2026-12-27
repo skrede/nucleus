@@ -114,11 +114,12 @@ How it realizes the seams:
   schema declares children beneath it, and the empty string when it is a leaf. On a
   container it is passed on as `value::empty_element()`, which makes the container present
   for [constraint groups](constraint-groups.md#absent-containers). A CDATA section is text
-  even when it is empty, so one on a container is refused like any other value there. An
-  undeclared element is always passed on, also when it is empty or holds only empty
-  containers, so the load refuses it instead of losing it. A repeated container element
-  without an attribute, a child element or character data, such as `<node/>`, is refused
-  with `errc::malformed_source`, in every instance and whatever is selected:
+  even when it is empty, and so is white space written as a reference such as `&#32;`, so
+  either one in a container is refused like any other value there. An undeclared element
+  is always passed on, also when it is empty or holds only empty containers, so the load
+  refuses it instead of losing it. A repeated container element without an attribute, a
+  child element or character data, such as `<node/>`, is refused with
+  `errc::malformed_source`, in every instance and whatever is selected:
   `the repeated element 'cluster/node[0]' is empty, at line 1, column 10`. One that holds
   only empty containers, `<node><tls/></node>`, is an instance, and its required fields are
   judged. A repeated leaf without text is the empty string, and `<server/>` on the
@@ -165,10 +166,13 @@ These edge behaviors are deliberate:
   read a file or a URL through an entity. A DOCTYPE without such a reference loads. Write a
   literal `&` as `&amp;`; in a CDATA section, a comment or a processing instruction it is
   plain text.
-- **White space alone is dropped from a value without an error.** `<host>   </host>` loads
-  as the empty string, and white space alone between two comments inside a value is lost,
-  so `x<!-- c --> <!-- d -->y` loads as `xy`: the value changes and nothing reports it. A
-  CDATA section or a reference such as `&#32;` keeps the white space.
+- **White space alone is part of a value between two of its pieces, and formatting at its
+  ends.** Comments and processing instructions split a value into pieces, and so does a
+  CDATA section. White space alone between two pieces is kept, so `x<!-- c --> <!-- d -->y`
+  loads as `x y`. White space alone before the first and behind the last piece is dropped
+  without an error, so `<host>   </host>` is the empty string and `<host> <!-- c -->x</host>`
+  is `x`. A CDATA section, also an empty one, and a reference such as `&#32;` are pieces,
+  so white space written that way is always kept.
 - **Some departures from XML load.** The reader accepts a raw `<` inside an attribute
   value, `]]>` in text, `--` inside a comment, and a DOCTYPE behind the root element. None
   of them changes a value.

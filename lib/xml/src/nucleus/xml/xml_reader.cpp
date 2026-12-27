@@ -1,6 +1,8 @@
 #include "xml_reader.h"
 #include "references.h"
+#include "formatting.h"
 #include "document_text.h"
+#include "reader_faults.h"
 #include "text_position.h"
 
 #include "nucleus/error.h"
@@ -16,9 +18,9 @@ namespace nucleus::xml {
 
 namespace {
 
-// Without parse_fragment the parser drops text beside the root element and reports success. With parse_escapes it leaves a
-// wrong reference as text, or turns it into broken text, without an error.
-constexpr std::uint32_t parse_options = (pugi::parse_default & ~pugi::parse_escapes) | pugi::parse_fragment;
+// Without parse_fragment the parser drops text beside the root element and reports success, and without parse_ws_pcdata white
+// space inside a value. With parse_escapes it leaves a wrong reference as text, or turns it into broken text, without an error.
+constexpr std::uint32_t parse_options = (pugi::parse_default & ~pugi::parse_escapes) | pugi::parse_fragment | pugi::parse_ws_pcdata;
 
 constexpr std::string_view cdata_start = "<![CDATA[";
 
@@ -58,6 +60,17 @@ expected<void, config_source_error> document_arena::load(std::string bytes)
         parsed = parse(pugi::encoding_utf8);
     if(!parsed)
         return unexpected(malformed(static_cast<std::size_t>(parsed.offset), parsed.description()));
+    // With parse_ws_pcdata the parser takes a '<' at the very end for the end of the white space before it.
+    if(m_text.ends_with('<'))
+        return unexpected(malformed(m_text.size() - 1, "Could not determine tag type"));
+    return check_document();
+}
+
+// White space is formatting only as long as the references are not decoded, and beside the root it is no character data.
+expected<void, config_source_error> document_arena::check_document()
+{
+    for(pugi::xml_node node = m_document.root(); node; node = next_in_document(node))
+        drop_formatting(node);
     if(auto top_level = check_top_level(); !top_level)
         return top_level;
     return decode_values();
@@ -86,7 +99,7 @@ pugi::xml_parse_result document_arena::parse(pugi::xml_encoding encoding)
 }
 
 // XML 1.0, document: https://www.w3.org/TR/xml/#NT-document. The parser keeps no comments, processing instructions,
-// declaration, DOCTYPE or white space, so every node here is an element or character data.
+// declaration or DOCTYPE, and the white space is dropped by now, so every node here is an element or character data.
 expected<void, config_source_error> document_arena::check_top_level() const
 {
     const pugi::xml_node first = root();
@@ -97,18 +110,10 @@ expected<void, config_source_error> document_arena::check_top_level() const
         if(node == first)
             continue;
         if(node.type() == pugi::node_element)
-            return unexpected(second_root(first, node));
+            return unexpected(second_root(first.name(), place(offset_of(first)), node.name(), place(offset_of(node))));
         return unexpected(malformed(offset_of_text(node), nucleus::format("character data outside the root element '{}' is not permitted", detail::displayed_text(first.name()))));
     }
     return {};
-}
-
-config_source_error document_arena::second_root(const pugi::xml_node &first, const pugi::xml_node &second) const
-{
-    return {errc::malformed_source,
-            nucleus::format("xml source: document has more than one root element ('{}' at {} and '{}' at {})",
-                            detail::displayed_text(first.name()), place(offset_of(first)),
-                            detail::displayed_text(second.name()), place(offset_of(second)))};
 }
 
 std::size_t document_arena::offset_of_text(const pugi::xml_node &node) const
@@ -116,7 +121,7 @@ std::size_t document_arena::offset_of_text(const pugi::xml_node &node) const
     const auto offset = static_cast<std::size_t>(node.offset_debug());
     if(node.type() == pugi::node_cdata)
         return offset - cdata_start.size();
-    return m_text.find_first_not_of(" \t\r\n", offset);
+    return m_text.find_first_not_of(white_space, offset);
 }
 
 // The depth of the document is not capped yet, so recursion could exhaust the stack.

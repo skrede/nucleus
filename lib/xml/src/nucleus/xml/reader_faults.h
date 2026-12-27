@@ -52,6 +52,13 @@ inline config_source_error unexpected_root(std::string_view expected_name, std::
     return malformed_at(place, nucleus::format("xml source: expected root element '{}', found '{}'", detail::displayed_text(expected_name), detail::displayed_text(element)));
 }
 
+inline config_source_error second_root(std::string_view first, std::string_view first_place, std::string_view second, std::string_view second_place)
+{
+    return {errc::malformed_source,
+            nucleus::format("xml source: document has more than one root element ('{}' at {} and '{}' at {})",
+                            detail::displayed_text(first), first_place, detail::displayed_text(second), second_place)};
+}
+
 inline config_source_error given_twice(std::string_view path, std::string_view first, std::string_view second)
 {
     return {errc::malformed_source, nucleus::format("'{}' is given twice, at {} and {}", detail::displayed_text(path), first, second)};

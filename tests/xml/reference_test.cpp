@@ -116,10 +116,10 @@ TEST_CASE("the first faulty reference of a document is the one reported", "[xml]
     check_refused("<server><host>&a;</host><host>&b;</host></server>", refused_at(unknown_entity("&a;"), "line 1, column 15"));
 }
 
-TEST_CASE("white space alone is dropped from a value, unless a reference or a CDATA section holds it", "[xml]")
+TEST_CASE("white space alone is kept between two pieces of a value and dropped where there is no other piece", "[xml]")
 {
     check_loaded(server_with("   "), "");
-    check_loaded(server_with("x<!-- c --> <!-- d -->y"), "xy");
+    check_loaded(server_with("x<!-- c --> <!-- d -->y"), "x y");
     check_loaded(server_with("x<!-- c -->&#32;<!-- d -->y"), "x y");
     check_loaded(server_with("x<!-- c --><![CDATA[ ]]><!-- d -->y"), "x y");
 }

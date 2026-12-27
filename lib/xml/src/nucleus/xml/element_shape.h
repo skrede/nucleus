@@ -24,13 +24,11 @@ inline bool has_element_child(const pugi::xml_node &node)
                                { return child.type() == pugi::node_element; });
 }
 
-// A CDATA section counts whatever it holds, because the emitter writes a value of white space alone as CDATA. The parser drops
-// other white space, so only references such as `&#32;` still leave some here.
+// No formatting is left in a loaded document, so a piece counts whatever it holds: white space from a reference, or an empty
+// CDATA section.
 inline bool has_text_content(const pugi::xml_node &node)
 {
-    return std::ranges::any_of(node.children(), [](const pugi::xml_node &child)
-                               { return child.type() == pugi::node_cdata ||
-                                         (child.type() == pugi::node_pcdata && std::string_view(child.value()).find_first_not_of(" \t\r\n") != std::string_view::npos); });
+    return std::ranges::any_of(node.children(), is_value_node);
 }
 
 inline bool is_bare(const pugi::xml_node &node)

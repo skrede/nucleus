@@ -36,9 +36,9 @@ private:
 
     pugi::xml_parse_result parse(pugi::xml_encoding encoding);
 
-    expected<void, config_source_error> check_top_level() const;
+    expected<void, config_source_error> check_document();
 
-    config_source_error second_root(const pugi::xml_node &first, const pugi::xml_node &second) const;
+    expected<void, config_source_error> check_top_level() const;
 
     expected<void, config_source_error> decode_values();
 

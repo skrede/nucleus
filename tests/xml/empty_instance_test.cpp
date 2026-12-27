@@ -60,7 +60,7 @@ void check_loaded(const std::string &content, const std::string &expected)
 TEST_CASE("an empty repeated instance is refused with its ordinal and its place", "[xml][empty_instance]")
 {
     const config_space space = cluster_space();
-    for(const std::string node : {"<node/>", "<node></node>", "<node> \n </node>", "<node><!-- none --></node>", "<node>&#32;</node>"})
+    for(const std::string node : {"<node/>", "<node></node>", "<node> \n </node>", "<node><!-- none --></node>"})
     {
         check_refused(space, in_cluster(node), "the repeated element 'cluster/node[0]' is empty, at line 1, column 10");
         check_refused(space, in_cluster("<node><port>1</port></node>" + node), "the repeated element 'cluster/node[1]' is empty, at line 1, column 37");

@@ -133,13 +133,15 @@ TEST_CASE("a '&' in a CDATA section, a comment and a processing instruction stay
     check_loaded("<!-- & &#0; -->" + server_with("<!-- & &#0; -->a<?p &n; ?>") + "<?p & ?>");
 }
 
-TEST_CASE("a referenced white space beside an element is no mixed content and a referenced letter is", "[xml]")
+TEST_CASE("a referenced white space beside an element is mixed content, as a referenced letter is", "[xml]")
 {
-    CHECK(outcomes(cluster_space(), "<cluster>&#32;<host>a</host></cluster>") == std::vector<std::string>(2, "loaded cluster/host=a"));
-    const load_result mixed = load_document(cluster_space(), "<cluster>&#65;<host>a</host></cluster>");
-    REQUIRE_FALSE(mixed);
-    CHECK(mixed.error().code == errc::malformed_source);
-    CHECK(mixed.error().message.find("mixes character data with child elements") != std::string::npos);
+    const std::string mixed = "element 'cluster' mixes character data with child elements; mixed content is not a supported configuration shape, at line 1, column 1";
+    for(const std::string reference : {"&#32;", "&#65;"})
+    {
+        const std::string text = "<cluster>" + reference + "<host>a</host></cluster>";
+        check_refusal(load_document(cluster_space(), text), mixed);
+        check_refusal(load_file(cluster_space(), text), mixed);
+    }
 }
 
 TEST_CASE("a reference beneath more elements than the cap allows does not exhaust the stack", "[xml]")

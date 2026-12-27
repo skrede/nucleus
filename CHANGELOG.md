@@ -728,6 +728,21 @@ additions. Entries describe behavior, not internals.
   literal text. This turns a previously clean load into a failure. Write the text that the
   entity stands for; if `&n;` itself was meant, write `&amp;n;`, or put it into a CDATA
   section. A DOCTYPE without such a reference loads as before.
+- **White space alone between two parts of a value is now kept.**
+  `<host>x<!-- c --> <!-- d -->y</host>` loads `x y`, where 0.4.2 loaded `xy` &mdash; a silent
+  value change. The same holds beside a processing instruction or a CDATA section, and in a
+  primary key, where it changes the name of the instance:
+  `<name>a<!-- c --> <!-- d -->b</name>` now names `a b`, so a selection of `ab` no longer
+  finds it. Remove the white space, or the comments around it, if it is not part of the value.
+  White space alone before the first and behind the last part is dropped as before, so
+  `<host>   </host>` is still the empty string.
+- **White space written as a reference in a container is now refused.** It counts as text,
+  like a CDATA section. `<tls>&#32;</tls>` on a declared container fails the load with
+  `errc::schema_violation`; 0.4.2 loaded the space as a value of `tls`. Beside a child element
+  or an attribute, as in `<cluster>&#32;<host>a</host></cluster>`, alone in a repeated
+  container, `<node>&#32;</node>`, and alone in the root of a document in a named space, it
+  fails with `errc::malformed_source`; 0.4.2 dropped it without an error. This turns a
+  previously clean load into a failure. Remove the reference.
 - **An element or an attribute given twice in one element is now refused.** Two `<host>` in
   one `<server>`, or two `<server>` where `server` neither repeats nor holds the primary
   key, fail the load with `errc::malformed_source` under every schema, an empty one
