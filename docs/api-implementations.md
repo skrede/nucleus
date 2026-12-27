@@ -82,8 +82,24 @@ How it realizes the seams:
   comments, processing instructions, the declaration, the DOCTYPE and white space.
   Every character is one that [XML 1.0](https://www.w3.org/TR/xml/#charsets) allows,
   judged after decoding, so a NUL character is refused in every encoding. The reader
-  reads UTF-8, UTF-16, UTF-32 and latin1 (`encoding="ISO-8859-1"`); bytes that are
-  not valid in the encoding are refused.
+  reads UTF-8, UTF-16, UTF-32 and latin1; bytes that are not valid in the encoding are
+  refused.
+- **Declared encodings.** UTF-16 and UTF-32 are recognized by the first bytes, whatever the
+  document declares. For any other document the reader knows the names `UTF-8`, `UTF8`,
+  `ISO-8859-1` and `latin1`, in any case. Without a declaration the text is UTF-8, and a
+  UTF-8 byte order mark outweighs a declared latin1. A document that declares another name,
+  `UTF-16` and `US-ASCII` included, loads if all its bytes are ASCII; otherwise it is refused
+  with `errc::malformed_source` at its first byte above 0x7F, even in a comment, because the
+  reader cannot tell which character that byte means. An encoding that writes every character
+  in 7 bits, such as UTF-7, cannot be told from ASCII, so its text loads as it stands:
+  `+AOk-` stays `+AOk-`.
+- **Attribute lists.** An attribute-list declaration (`<!ATTLIST`) in the DOCTYPE is refused
+  with `errc::malformed_source` at its place, because it can give an attribute a default or
+  change its value, and the reader applies neither. The same text in a comment, a processing
+  instruction or a quoted literal does not count. So a declaration that stands in the literal
+  of a parameter entity is not seen, also where the DOCTYPE refers to that entity, and its
+  defaults are missing without an error. An external subset is never read, so one there has no
+  effect either.
 - **View-node model.** Every value is a view into the pugixml document arena
   (zero-copy), and `pull()` pins that arena in the batch's `retained_buffer` —
   the [buffer lifetime contract](api-extending.md#buffer), honored. This is the
@@ -163,9 +179,9 @@ These edge behaviors are deliberate:
   `errc::malformed_source` with the place of the `&`: a bare `&`, `&#;`, `&#0;`, and a
   reference to any other entity, also to one that the document's own DTD declares.
   Entities are never expanded and nothing external is ever fetched, so a document cannot
-  read a file or a URL through an entity. A DOCTYPE without such a reference loads. Write a
-  literal `&` as `&amp;`; in a CDATA section, a comment or a processing instruction it is
-  plain text.
+  read a file or a URL through an entity. A document that declares entities and does not
+  refer to them loads. Write a literal `&` as `&amp;`; in a CDATA section, a comment or a
+  processing instruction it is plain text.
 - **White space alone is part of a value between two of its pieces, and formatting at its
   ends.** Comments and processing instructions split a value into pieces, and so does a
   CDATA section. White space alone between two pieces is kept, so `x<!-- c --> <!-- d -->y`
@@ -173,9 +189,22 @@ These edge behaviors are deliberate:
   without an error, so `<host>   </host>` is the empty string and `<host> <!-- c -->x</host>`
   is `x`. A CDATA section, also an empty one, and a reference such as `&#32;` are pieces,
   so white space written that way is always kept.
-- **Some departures from XML load.** The reader accepts a raw `<` inside an attribute
-  value, `]]>` in text, `--` inside a comment, and a DOCTYPE behind the root element. None
-  of them changes a value.
+- **Some departures from XML load.** The reader accepts:
+  - a raw `<` inside an attribute value, `]]>` in text, and `--` inside a comment;
+  - a malformed declaration or processing instruction, such as `<?xml?>`,
+    `<?xml version="2.0"?>` or `<?p& x?>`;
+  - a declaration behind white space, whose encoding counts;
+  - a second declaration, one behind a comment, a DOCTYPE or an element, one inside an
+    element, and one that starts with `<?XML`, whose encoding is not read;
+  - a DOCTYPE behind the root element, a second one, one without a name, and one with
+    malformed content;
+  - a reference in a literal of a DOCTYPE, such as `<!ENTITY n "&#0;">` or
+    `<!ENTITY n "a & b">`, which is not judged;
+  - a name with a character above U+007F that XML does not allow in names, such as U+00D7.
+
+  Only the declaration whose encoding is not read can change a value: the text is read as
+  UTF-8, so bytes of another encoding are refused or, where they happen to be valid UTF-8,
+  load as other characters. Declare the encoding at the start of the document.
 - **Extension matching is case-sensitive.** A parser registered for `.xml`
   does not match a file named `config.XML`. On case-insensitive filesystems
   (Windows, default macOS) the on-disk name and the registered extension can

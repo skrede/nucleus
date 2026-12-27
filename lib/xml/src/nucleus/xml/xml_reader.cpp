@@ -1,9 +1,11 @@
 #include "xml_reader.h"
+#include "doctype.h"
 #include "references.h"
 #include "formatting.h"
 #include "document_text.h"
 #include "reader_faults.h"
 #include "text_position.h"
+#include "declared_encoding.h"
 
 #include "nucleus/error.h"
 #include "nucleus/format.h"
@@ -20,20 +22,9 @@ namespace {
 
 // Without parse_fragment the parser drops text beside the root element and reports success, and without parse_ws_pcdata white
 // space inside a value. With parse_escapes it leaves a wrong reference as text, or turns it into broken text, without an error.
-constexpr std::uint32_t parse_options = (pugi::parse_default & ~pugi::parse_escapes) | pugi::parse_fragment | pugi::parse_ws_pcdata;
+constexpr std::uint32_t parse_options = (pugi::parse_default & ~pugi::parse_escapes) | pugi::parse_fragment | pugi::parse_doctype | pugi::parse_ws_pcdata;
 
 constexpr std::string_view cdata_start = "<![CDATA[";
-
-std::optional<unit_layout> layout_of(pugi::xml_encoding encoding)
-{
-    if(encoding == pugi::encoding_latin1)
-        return unit_layout{1, false};
-    if(encoding == pugi::encoding_utf16_le || encoding == pugi::encoding_utf16_be)
-        return unit_layout{2, encoding == pugi::encoding_utf16_be};
-    if(encoding == pugi::encoding_utf32_le || encoding == pugi::encoding_utf32_be)
-        return unit_layout{4, encoding == pugi::encoding_utf32_be};
-    return std::nullopt;
-}
 
 pugi::xml_node next_in_document(pugi::xml_node node)
 {
@@ -48,15 +39,18 @@ pugi::xml_node next_in_document(pugi::xml_node node)
 
 expected<void, config_source_error> document_arena::load(std::string bytes)
 {
-    m_text                                  = std::move(bytes);
-    pugi::xml_parse_result           parsed = parse(pugi::encoding_auto);
-    const std::optional<unit_layout> layout = layout_of(parsed.encoding);
+    m_text                        = std::move(bytes);
+    pugi::xml_parse_result parsed = parse(pugi::encoding_auto);
+    const auto             found  = document_layout(m_text, parsed.encoding);
+    if(!found)
+        return unexpected(malformed(found.error().offset, found.error().reason));
+    const std::optional<unit_layout> &layout = *found;
     if(layout)
         m_text = converted_to_utf8(m_text, *layout);
     // The parser stops at a NUL character behind the root element and reports success, so its status proves nothing before this.
     if(const auto fault = character_fault(m_text))
         return unexpected(malformed(fault->offset, fault->reason));
-    if(layout)
+    if(layout || parsed.encoding != pugi::encoding_utf8)
         parsed = parse(pugi::encoding_utf8);
     if(!parsed)
         return unexpected(malformed(static_cast<std::size_t>(parsed.offset), parsed.description()));
@@ -98,8 +92,8 @@ pugi::xml_parse_result document_arena::parse(pugi::xml_encoding encoding)
     return m_document.load_buffer(m_text.data(), m_text.size(), parse_options, encoding);
 }
 
-// XML 1.0, document: https://www.w3.org/TR/xml/#NT-document. The parser keeps no comments, processing instructions,
-// declaration or DOCTYPE, and the white space is dropped by now, so every node here is an element or character data.
+// XML 1.0, document: https://www.w3.org/TR/xml/#NT-document. The parser keeps no comments, processing instructions or
+// declaration, and the white space is dropped by now, so every node here is a DOCTYPE, an element or character data.
 expected<void, config_source_error> document_arena::check_top_level() const
 {
     const pugi::xml_node first = root();
@@ -109,11 +103,26 @@ expected<void, config_source_error> document_arena::check_top_level() const
     {
         if(node == first)
             continue;
+        if(node.type() == pugi::node_doctype)
+        {
+            if(auto doctype = check_doctype(node); !doctype)
+                return doctype;
+            continue;
+        }
         if(node.type() == pugi::node_element)
             return unexpected(second_root(first.name(), place(offset_of(first)), node.name(), place(offset_of(node))));
         return unexpected(malformed(offset_of_text(node), nucleus::format("character data outside the root element '{}' is not permitted", detail::displayed_text(first.name()))));
     }
     return {};
+}
+
+expected<void, config_source_error> document_arena::check_doctype(const pugi::xml_node &doctype) const
+{
+    const std::optional<std::size_t> declaration = attribute_list_declaration(doctype.value());
+    if(!declaration)
+        return {};
+    return unexpected(malformed(static_cast<std::size_t>(doctype.offset_debug()) + *declaration,
+                                "an attribute-list declaration ('<!ATTLIST') is not supported; write each attribute at its element"));
 }
 
 std::size_t document_arena::offset_of_text(const pugi::xml_node &node) const

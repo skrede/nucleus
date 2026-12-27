@@ -700,17 +700,39 @@ additions. Entries describe behavior, not internals.
   the load with `errc::malformed_source` naming the line and column. 0.4.2 dropped plain
   text without a word and refused only a CDATA section with content. This turns a
   previously clean load into a failure. Remove the text, or put it in a comment. Comments,
-  processing instructions, the declaration, a DOCTYPE and white space load there as before.
+  processing instructions, the declaration, a DOCTYPE without an attribute list and white
+  space load there as before.
 - **A NUL character after the root element is now refused.** The load fails with
   `errc::malformed_source`, in UTF-16 and UTF-32 as in UTF-8. 0.4.2 stopped reading there
   and ignored the NUL and everything after it. This turns a previously clean load into a
   failure. Remove the character and what follows it.
 - **Text that is invalid in its encoding, and characters that XML does not allow, are now
-  refused.** A byte 01 in a value, or the accented letters of a file in windows-1252, fail
-  the load with `errc::malformed_source` naming the line and column; so does half a
-  surrogate pair in UTF-16. 0.4.2 loaded the broken text, or dropped the half pair. This
-  turns a previously clean load into a failure. Save the file as UTF-8, or declare
-  `encoding="ISO-8859-1"` if it is latin1. UTF-8, UTF-16, UTF-32 and latin1 load as before.
+  refused.** A byte 01 in a value, or the accented letters of a file in windows-1252 that
+  declares no encoding, fail the load with `errc::malformed_source` naming the line and
+  column; so does half a surrogate pair in UTF-16. 0.4.2 loaded the broken text, or dropped
+  the half pair. This turns a previously clean load into a failure. Save the file as UTF-8, or
+  declare `encoding="ISO-8859-1"` if it is latin1. UTF-8, UTF-16, UTF-32 and latin1 load as
+  before, apart from the next two entries.
+- **A document that declares an encoding the reader does not know is now refused if it holds
+  a byte above 0x7F.** With `encoding="GBK"`, `encoding="windows-1252"` or any other name but
+  `UTF-8`, `UTF8`, `ISO-8859-1` and `latin1`, the load fails with `errc::malformed_source`
+  naming the line and column of the first such byte. This includes `US-ASCII`, and `UTF-16`
+  on 8-bit text. 0.4.2 read the bytes as UTF-8, so two bytes of GBK loaded as a Cyrillic
+  letter and an accented letter of windows-1252 as a broken byte. This turns a previously
+  clean load into a failure. Save the document as UTF-8 and declare that. A document of ASCII
+  alone loads as before, whatever it declares.
+- **A declared latin1 is now also read behind white space, and without quotes.** 0.4.2 ignored
+  a declaration that follows a blank or an empty line, or that says `encoding=latin1`, and
+  read the text as UTF-8. Bytes that are UTF-8 there, contrary to the declaration, now load
+  as latin1, so `é` becomes `Ã©` &mdash; a silent value change. Declare `UTF-8` if that is
+  what the document holds. Text like `encoding='latin1'` inside another quoted value
+  of the declaration no longer counts.
+- **An attribute-list declaration in the DOCTYPE is now refused.**
+  `<!DOCTYPE server [<!ATTLIST server host CDATA "a">]>` fails the load with
+  `errc::malformed_source` naming the line and column of the declaration. 0.4.2 ignored it,
+  so `<server/>` loaded without the `host` that the declaration gives it. This turns a
+  previously clean load into a failure. Remove the declaration, and write each attribute at
+  its element. A DOCTYPE without one loads as before.
 - **A `&` that starts no reference is now refused.** `a & b`, `a&b`, `&foo` without a
   semicolon, `&#;` and `&#X41;` fail the load with `errc::malformed_source` naming the line
   and column, in text and in attribute values, a primary key and `inherit` included. 0.4.2
@@ -727,7 +749,7 @@ additions. Entries describe behavior, not internals.
   document's DTD declares `n`; declared entities are not supported. 0.4.2 loaded `&n;` as
   literal text. This turns a previously clean load into a failure. Write the text that the
   entity stands for; if `&n;` itself was meant, write `&amp;n;`, or put it into a CDATA
-  section. A DOCTYPE without such a reference loads as before.
+  section. A document that declares entities and does not refer to them loads as before.
 - **White space alone between two parts of a value is now kept.**
   `<host>x<!-- c --> <!-- d -->y</host>` loads `x y`, where 0.4.2 loaded `xy` &mdash; a silent
   value change. The same holds beside a processing instruction or a CDATA section, and in a

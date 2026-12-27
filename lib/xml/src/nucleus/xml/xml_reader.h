@@ -40,6 +40,8 @@ private:
 
     expected<void, config_source_error> check_top_level() const;
 
+    expected<void, config_source_error> check_doctype(const pugi::xml_node &doctype) const;
+
     expected<void, config_source_error> decode_values();
 
     expected<void, config_source_error> decode_attributes(const pugi::xml_node &element);

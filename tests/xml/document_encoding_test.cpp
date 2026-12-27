@@ -77,7 +77,8 @@ TEST_CASE("an accented letter loads from latin1 and is refused from windows-1252
 {
     const std::string document = server_with(byte(0xE9));
     check_loaded(declared("ISO-8859-1", document), utf8(u8"\u00E9"));
-    check_refused(declared("windows-1252", document), undecodable + "line 2, column 15");
+    check_refused(declared("windows-1252", document),
+                  "a byte above 0x7F cannot be read in the declared encoding 'windows-1252'; save the document as UTF-8, at line 2, column 15");
     check_refused(document, undecodable + "line 1, column 15");
 }
 
