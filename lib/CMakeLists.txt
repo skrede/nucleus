@@ -17,7 +17,6 @@ function(nucleus_add_module name)
     set(include_root ${CMAKE_CURRENT_SOURCE_DIR}/${name}/include)
 
     if(ARG_TYPE STREQUAL "INTERFACE")
-        # Header-only module: no compiled objects, only an include root.
         add_library(${target} INTERFACE)
         target_compile_features(${target} INTERFACE cxx_std_20)
         target_include_directories(${target} INTERFACE
@@ -234,6 +233,7 @@ if(NUCLEUS_BUILD_SOURCE_XML)
         EXPORT_NAME xml
         ALIASES nucleus::xml
         SOURCES
+            xml/src/nucleus/xml/xml_reader.cpp
             xml/src/nucleus/xml/xml_source.cpp
             xml/src/nucleus/xml/xml_emitter.cpp
             xml/src/nucleus/xml/xml_compatibility.cpp

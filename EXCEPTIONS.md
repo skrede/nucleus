@@ -201,7 +201,7 @@ None.
 | File | Lines |
 |---|---|
 | `lib/core/src/nucleus/resolve/configuration_space.cpp` | 661 |
-| `lib/xml/src/nucleus/xml/xml_source.cpp` | 603 |
+| `lib/xml/src/nucleus/xml/xml_source.cpp` | 566 |
 | `lib/core/include/nucleus/detail/expected.h` | 543 |
 | `lib/core/include/nucleus/config.h` | 487 |
 | `lib/core/include/nucleus/schema/converters.h` | 392 |

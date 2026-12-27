@@ -27,7 +27,7 @@ config_space server_space()
 
 }
 
-TEST_CASE("text outside the root element is refused", "[known_failing][xml][!shouldfail]")
+TEST_CASE("text outside the root element is refused", "[xml]")
 {
     REQUIRE(accepted(server_space(), {"text" + server_document, server_document + "text"}) == std::vector<std::string>{});
 }
@@ -38,7 +38,7 @@ TEST_CASE("comments and processing instructions outside the root element load", 
     REQUIRE(outcomes(server_space(), outside + server_document + outside) == std::vector<std::string>(2, "loaded server/host=a"));
 }
 
-TEST_CASE("a raw NUL byte after the root element is refused", "[known_failing][xml][!shouldfail]")
+TEST_CASE("a raw NUL byte after the root element is refused", "[xml]")
 {
     const std::vector<std::vector<std::string>> refusals{outcomes(server_space(), server_document + "\0<server><host>b</host></server>"s),
                                                          outcomes(server_space(), server_document + "\0"s)};

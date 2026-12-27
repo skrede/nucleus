@@ -68,8 +68,16 @@ How it realizes the seams:
   malformed.
 - **Errors.** A failed `pull()` distinguishes an unreadable file
   (`errc::unreadable_source`) from a malformed document
-  (`errc::malformed_source`), carrying pugixml's parse description — and, for a
-  malformed document, the byte offset — in the message.
+  (`errc::malformed_source`). For a malformed document the message holds the
+  reason and the line and column, counted in characters from 1 in the original
+  text, so the place is the same in every encoding.
+- **Document checks.** Before the walk the reader checks what no schema can change.
+  The document has exactly one root element, and nothing stands beside it but
+  comments, processing instructions, the declaration, the DOCTYPE and white space.
+  Every character is one that [XML 1.0](https://www.w3.org/TR/xml/#charsets) allows,
+  judged after decoding, so a NUL character is refused in every encoding. The reader
+  reads UTF-8, UTF-16, UTF-32 and latin1 (`encoding="ISO-8859-1"`); bytes that are
+  not valid in the encoding are refused.
 - **View-node model.** Every value is a view into the pugixml document arena
   (zero-copy), and `pull()` pins that arena in the batch's `retained_buffer` —
   the [buffer lifetime contract](api-extending.md#buffer), honored. This is the

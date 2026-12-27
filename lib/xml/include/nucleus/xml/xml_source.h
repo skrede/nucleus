@@ -6,6 +6,7 @@
 
 #include "nucleus/schema/projection.h"
 
+#include "nucleus/expected.h"
 #include "nucleus/capability.h"
 
 #include <memory>
@@ -36,7 +37,7 @@ struct xml_source_options
     };
 
     input_kind  kind = input_kind::string;
-    std::string data;  // XML text when kind==string; file path when kind==file
+    std::string data; // XML text when kind==string; file path when kind==file
 
     static xml_source_options of_string(std::string text)
     {
@@ -69,11 +70,12 @@ public:
     static xml_source from(xml_source_options options)
     {
         const kind k = options.kind == xml_source_options::input_kind::file
-                           ? kind::file : kind::string;
+                ? kind::file
+                : kind::string;
         return {k, std::move(options.data)};
     }
 
-    static capability_descriptor capabilities() ;
+    static capability_descriptor capabilities();
 
     config_source_result pull();
 
@@ -107,17 +109,20 @@ private:
     };
 
     xml_source(kind source_kind, std::string input)
-        : m_kind(source_kind), m_input(std::move(input))
+            : m_kind(source_kind)
+            , m_input(std::move(input))
     {
     }
 
-    kind m_kind;
-    std::string m_input;
-    std::string m_space_name;
+    kind              m_kind;
+    std::string       m_input;
+    std::string       m_space_name;
     schema_projection m_projection;
     // Set during pull(); shared_ptr so inheritance() can read the root after
     // pull() returns without copying the arena.
     std::shared_ptr<xml::document_arena> m_arena;
+
+    expected<void, config_source_error> read_once();
 };
 
 }

@@ -697,6 +697,33 @@ additions. Entries describe behavior, not internals.
   clean load. To have the value compared, give it in the layer that introduces the
   instance.
 
+### XML reader
+
+- **Text outside the root element is now refused.** Plain text, a character reference such
+  as `&#32;` or a CDATA section, even an empty one, before or after the root element fails
+  the load with `errc::malformed_source` naming the line and column. 0.4.2 dropped plain
+  text without a word and refused only a CDATA section with content. This turns a
+  previously clean load into a failure. Remove the text, or put it in a comment. Comments,
+  processing instructions, the declaration, a DOCTYPE and white space load there as before.
+- **A NUL character after the root element is now refused.** The load fails with
+  `errc::malformed_source`, in UTF-16 and UTF-32 as in UTF-8. 0.4.2 stopped reading there
+  and ignored the NUL and everything after it. This turns a previously clean load into a
+  failure. Remove the character and what follows it.
+- **Text that is invalid in its encoding, and characters that XML does not allow, are now
+  refused.** A byte 01 in a value, or the accented letters of a file in windows-1252, fail
+  the load with `errc::malformed_source` naming the line and column; so does half a
+  surrogate pair in UTF-16. 0.4.2 loaded the broken text, or dropped the half pair. This
+  turns a previously clean load into a failure. Save the file as UTF-8, or declare
+  `encoding="ISO-8859-1"` if it is latin1. UTF-8, UTF-16, UTF-32 and latin1 load as before.
+- **Errors about a malformed document give line and column in place of a byte offset.** Both
+  count characters from 1 in the original text. A document without an element now says
+  `document has no root element`, and one with a second root element names the place of
+  both. The error codes are unchanged; code that reads the offset from the message has to
+  change.
+- **A FIFO given as a document is now refused at once.** The load fails with
+  `errc::unreadable_source`, as for a directory. 0.4.2 waited until something opened the
+  FIFO for writing, and then refused it. This turns a hang into a failure.
+
 ### Keyed-merge collections
 
 - **An entry that names the selected instance now obeys the scope policy in a collection merged

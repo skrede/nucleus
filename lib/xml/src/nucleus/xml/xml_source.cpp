@@ -26,6 +26,7 @@
 #include <string>
 #include <vector>
 #include <cstddef>
+#include <utility>
 #include <optional>
 #include <string_view>
 
@@ -458,64 +459,26 @@ capability_descriptor xml_source::capabilities()
                                  capability::comments, capability::ordering};
 }
 
+// The projection can change between pulls, the document cannot: it is read once, and again only after a refusal.
+expected<void, config_source_error> xml_source::read_once()
+{
+    if(m_arena)
+        return {};
+    expected<std::string, config_source_error> bytes = m_kind == kind::file ? xml::read_document_file(m_input) : expected<std::string, config_source_error>(m_input);
+    if(!bytes)
+        return unexpected(bytes.error());
+    auto arena = std::make_shared<document_arena>();
+    if(auto r = arena->load(std::move(bytes).value()); !r)
+        return r;
+    m_arena = std::move(arena);
+    return {};
+}
+
 config_source_result xml_source::pull()
 {
-    // Parse the document at most once: if the arena is already populated from a
-    // prior pull() (e.g., a chain-walk discovery pull followed by a fold pull),
-    // skip the file-read/parse step and re-walk the cached DOM. The projection can
-    // change between pulls (the fold hands the schema projection in via
-    // apply_projection() before each pull); only the parse result is cached.
-    if(!m_arena)
-    {
-        m_arena = std::make_shared<document_arena>();
-        const pugi::xml_parse_result parsed =
-                m_kind == kind::file ? m_arena->load_file(m_input)
-                                     : m_arena->load_string(m_input);
-        if(parsed.status != pugi::status_ok)
-        {
-            m_arena.reset();
-            if(parsed.status == pugi::status_file_not_found || parsed.status == pugi::status_io_error)
-                return unexpected(config_source_error{errc::unreadable_source,
-                                                      nucleus::format(
-                                                              "xml source: cannot read file '{}': {}", m_input,
-                                                              parsed.description())});
-            return unexpected(config_source_error{errc::malformed_source,
-                                                  nucleus::format(
-                                                          "xml source: failed to parse input: {} (at offset {})",
-                                                          parsed.description(), parsed.offset)});
-        }
-    }
-
+    if(auto r = read_once(); !r)
+        return unexpected(r.error());
     pugi::xml_node const root = m_arena->root();
-    if(!root)
-        return unexpected(config_source_error{errc::malformed_source,
-                                              std::string("xml source: document has no root element")});
-
-    // XML 1.0 permits exactly one root element and no character data on either
-    // side of it. pugixml is lenient: it parses sibling elements into the document
-    // (a hidden second root) and retains top-level CDATA before or after the root.
-    // Scan every top-level node (the root's siblings in both directions) so the
-    // named-space and unnamed walks below are covered. (Plain top-level text is
-    // discarded by pugixml before it reaches the tree, so it cannot enter the
-    // keyspace; only retained CDATA/element nodes are observable here.)
-    const pugi::xml_node document_node = root.parent();
-    for(pugi::xml_node sib = document_node.first_child(); sib; sib = sib.next_sibling())
-    {
-        if(sib == root)
-            continue;
-        if(sib.type() == pugi::node_element)
-            return unexpected(config_source_error{errc::malformed_source,
-                                                  nucleus::format(
-                                                          "xml source: document has more than one root element "
-                                                          "(a second root element '{}' follows the root element '{}')",
-                                                          sib.name(), root.name())});
-        if(is_value_node(sib) && std::string_view(sib.value()).find_first_not_of(" \t\r\n") != std::string_view::npos)
-            return unexpected(config_source_error{errc::malformed_source,
-                                                  nucleus::format(
-                                                          "xml source: character data outside the root element '{}' "
-                                                          "is not permitted",
-                                                          root.name())});
-    }
 
     config_source_batch                          batch;
     std::map<std::string, std::set<std::string>> seen_keys;

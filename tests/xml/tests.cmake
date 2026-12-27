@@ -14,6 +14,16 @@ nucleus_add_test(buffer_lifetime_test LINK nucleus::xml)
 nucleus_add_test(robustness_test
     SOURCES robustness_test.cpp pull_failure_test.cpp
     LINK nucleus::xml)
+nucleus_add_test(xml_document_checks_test
+    SOURCES document_checks_test.cpp document_encoding_test.cpp
+    LINK nucleus::xml nucleus::runtime)
+
+# Links no pugixml, so it reaches the private headers that are free of it.
+nucleus_add_test(xml_reader_unit_test
+    SOURCES text_position_test.cpp document_text_test.cpp
+    LINK nucleus::xml
+    INCLUDE ${CMAKE_SOURCE_DIR}/lib/xml/src)
+
 nucleus_add_test(keyed_projection_test LINK nucleus::xml)
 nucleus_add_test(keyed_selection_test LINK nucleus::xml)
 nucleus_add_test(instance_key_test LINK nucleus::xml nucleus::runtime)
