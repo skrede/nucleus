@@ -1,6 +1,7 @@
 #include "fuzz/xml_case.h"
 #include "fuzz/xml_scan.h"
-#include "fuzz/reference_scan.h"
+#include "fuzz/declared_oracle.h"
+#include "fuzz/scanned_document.h"
 #include "fuzz/xml_document_oracle.h"
 
 #include "nucleus/capability.h"
@@ -12,7 +13,6 @@
 
 #include <string>
 #include <vector>
-#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string_view>
@@ -20,12 +20,15 @@
 using nucleus::keyspace_entry;
 using nucleus::fuzz::case_of;
 using nucleus::fuzz::conservation_violation;
-using nucleus::fuzz::is_ascii;
+using nucleus::fuzz::declared_violation;
 using nucleus::fuzz::loaded;
 using nucleus::fuzz::outcome;
+using nucleus::fuzz::path_rule;
+using nucleus::fuzz::read_value;
 using nucleus::fuzz::refusal_violation;
-using nucleus::fuzz::starts_reference;
+using nucleus::fuzz::scanned_value;
 using nucleus::fuzz::well_formedness_violation;
+using nucleus::fuzz::without_ordinals;
 using nucleus::fuzz::xml_document_violation;
 using nucleus::fuzz::xml_scan;
 using nucleus::fuzz::xml_scanner;
@@ -34,19 +37,23 @@ using namespace std::string_view_literals;
 
 namespace {
 
-xml_scan scanned(std::string_view document)
+constexpr bool mark = true;
+
+xml_scan scanned(std::string_view document, const path_rule &rule = {false, {}})
 {
-    const std::optional<xml_scan> seen = xml_scanner(document).scan();
-    REQUIRE(seen);
-    CHECK_FALSE(seen->broken);
-    return *seen;
+    return xml_scanner(document, rule).scan();
 }
 
-std::vector<keyspace_entry> entries_at(const std::vector<std::string> &paths)
+xml_scan scanned_cluster(std::string_view document)
+{
+    return scanned(document, {false, "cluster/server"});
+}
+
+std::vector<keyspace_entry> entries_of(const std::vector<scanned_value> &values)
 {
     std::vector<keyspace_entry> entries;
-    for(const std::string &path : paths)
-        entries.push_back(nucleus::make_entry(path, nucleus::value::owned("v"), nucleus::capability_descriptor{}));
+    for(const scanned_value &value : values)
+        entries.push_back(nucleus::make_entry(value.path, nucleus::value::owned(value.text), nucleus::capability_descriptor{}));
     return entries;
 }
 
@@ -59,101 +66,62 @@ struct document_pair
 
 }
 
-TEST_CASE("the scanner counts attributes and bare elements", "[fuzz]")
+TEST_CASE("a refusal without a reason and an accepted document that is no XML are reported", "[fuzz]")
 {
-    for(const std::string_view document : {R"(<a b="1"><c/><d>x</d></a>)", R"(<a b='>"'><c/><d>x</d></a>)", R"(<a b = "/>" ><c /><d>x</d ></a >)",
-                                           R"(<a b="1"><!-- <e f="2"/> & --><c/><d>x</d></a>)", R"(<a b="1"><c/><d><![CDATA[<e/> & x]]></d></a>)",
-                                           R"(<?xml version="1.0"?><a b="1"><?p <e/> & ?><c/><d>x</d></a>)", R"(<a inherit="none" b="1"><c/><d/></a>)"})
-    {
-        CAPTURE(document);
-        const xml_scan seen = scanned(document);
-        CHECK(seen.values == 3);
-        CHECK(seen.roots == 1);
-        CHECK(seen.outside == 0);
-        CHECK(seen.bad_references == 0);
-        CHECK_FALSE(seen.bare_root);
-    }
-}
-
-TEST_CASE("the scanner tells a bare root and an `inherit` that is no value", "[fuzz]")
-{
-    CHECK(scanned("<a/>").bare_root);
-    CHECK(scanned("<a>x</a>").values == 1);
-    CHECK(scanned(R"(<a inherit="none"/>)").values == 0);
-    CHECK_FALSE(scanned(R"(<a inherit="none"/>)").bare_root);
-    CHECK(scanned(R"(<a><b inherit="none"/></a>)").values == 1);
-}
-
-TEST_CASE("a reference names a predefined entity or a character that XML allows", "[fuzz]")
-{
-    for(const std::string_view text : {"&#13;", "&#xA;", "&amp;", "&lt;", "&gt;", "&quot;", "&apos;", "&#x10FFFF;", "&#0000000000065;"})
-    {
-        CAPTURE(text);
-        CHECK(starts_reference(text));
-        CHECK(scanned("<a>" + std::string(text) + "</a>").bad_references == 0);
-    }
-    for(const std::string_view text : {"& b", "&foo ", "&", "&;", "&#;", "&#x;", "&foo;", "&#0;", "&#1;", "&#xD800;", "&#xFFFE;", "&#x110000;", "&#99999999999;", "&#+65;", "&#X41;"})
-    {
-        CAPTURE(text);
-        CHECK_FALSE(starts_reference(text));
-        CHECK(scanned("<a>" + std::string(text) + "</a>").bad_references == 1);
-        CHECK(scanned("<a b='" + std::string(text) + "'/>").bad_references == 1);
-    }
-}
-
-TEST_CASE("the scanner finds character data outside the root", "[fuzz]")
-{
-    for(const std::string_view document : {"<a/>x", "<a/>&#32;", "<a/><![CDATA[]]>", "x<a/>"})
-    {
-        CAPTURE(document);
-        CHECK(scanned(document).outside == 1);
-    }
-    CHECK(scanned(" <a/>\t\r\n<!-- x --><?p x?>").outside == 0);
-}
-
-TEST_CASE("the scanner reads no DOCTYPE and reports broken markup", "[fuzz]")
-{
-    CHECK_FALSE(xml_scanner("<!DOCTYPE a><a/>").scan());
-    for(const std::string_view document : {"<a>", "</a>", "<a></b>", "<a b/>", "<a b=1/>", "<a b=\"1/>", "<a / >", "<!-- x", "<a><![CDATA[x</a>"})
-    {
-        CAPTURE(document);
-        CHECK(xml_scanner(document).scan().value_or(xml_scan{}).broken);
-    }
-}
-
-TEST_CASE("each oracle reports a fault of its kind", "[fuzz]")
-{
-    for(const std::string_view document : {"<a/>x"sv, "<a/><b/>"sv, ""sv, "<a>&x</a>"sv, "<a>\x01</a>"sv, "<a/>\0"sv, "<a></b>"sv})
-    {
-        CAPTURE(document);
-        CHECK(well_formedness_violation(document));
-    }
     CHECK(refusal_violation(""));
     CHECK(refusal_violation("source 'x': "));
-    CHECK(conservation_violation("<a><b/><b/></a>", entries_at({"a/b"}), false));
-    CHECK(conservation_violation("<a><b/><b/></a>", entries_at({"a/b", "a/b"}), false));
-    CHECK(conservation_violation("<site zone='z'/>", entries_at({}), true));
-    CHECK(conservation_violation("<a><b/><c/></a>", entries_at({"a/b", "a/c"}), false) == std::nullopt);
-    CHECK(conservation_violation("<site/>", entries_at({}), true) == std::nullopt);
+    CHECK(refusal_violation("source 'x': a reason") == std::nullopt);
+    for(const std::string_view document : {"<a/>x"sv, "<a/><b/>"sv, ""sv, "<a>&x</a>"sv, "<a>\x01</a>"sv, "<a>\xEF\xBF\xBE</a>"sv, "<a/>\0"sv, "<a></b>"sv})
+    {
+        CAPTURE(document);
+        CHECK(well_formedness_violation(std::string(document), scanned(document)));
+    }
+    CHECK(well_formedness_violation("<a>x</a>", scanned("<a>x</a>")) == std::nullopt);
+    CHECK(well_formedness_violation("<a/><b/>", scanned("<a/><b/>")) == "a document with a second root element was accepted");
 }
 
-TEST_CASE("a NUL among the first two bytes marks a wider encoding", "[fuzz]")
+TEST_CASE("without a schema each value is read once, at its path and with its text", "[fuzz]")
 {
-    CHECK(is_ascii("<a/>\0"sv));
-    CHECK_FALSE(is_ascii("<\0a\0"sv));
-    CHECK_FALSE(is_ascii("\0<"sv));
-    CHECK_FALSE(is_ascii("h\xc3\xb6st"));
-    CHECK_FALSE(is_ascii(""));
+    const xml_scan seen = scanned("<a><b>x<!-- c -->y</b><c/></a>");
+    CHECK(conservation_violation(seen, entries_of({{"a/c", ""}, {"a/b", "xy"}})) == std::nullopt);
+    CHECK(conservation_violation(seen, entries_of({{"a/b", "xy"}})) == "the document gives a/b='xy' a/c='' and the reader a/b='xy'");
+    CHECK(conservation_violation(seen, entries_of({{"a/b", "xy"}, {"a/c", ""}, {"a/d", ""}})));
+    CHECK(conservation_violation(seen, entries_of({{"a/b", "x"}, {"a/c", ""}})) == "the document gives a/b='xy' a/c='' and the reader a/b='x' a/c=''");
+    CHECK(conservation_violation(scanned("<a><b/><b/></a>"), entries_of({{"a/b", ""}, {"a/b", ""}})) == "'a/b' was read twice");
+    CHECK(conservation_violation(scanned("<site zone='z'/>", {true, {}}), entries_of({})));
+    CHECK(conservation_violation(scanned("<site/>", {true, {}}), entries_of({})) == std::nullopt);
+}
+
+TEST_CASE("under the schema a path that two instances give is reported", "[fuzz]")
+{
+    const xml_scan anonymous = scanned_cluster("<cluster><server><port>1</port></server><server><port>2</port></server></cluster>");
+    CHECK(declared_violation(anonymous, {{{"cluster/server/port", "1"}, !mark}, {{"cluster/server/port", "2"}, !mark}}) == "'cluster/server/port' was read twice under the schema");
+    const xml_scan beside_named = scanned_cluster("<cluster><server name='a'><port>1</port></server><server><a><port>2</port></a></server></cluster>");
+    CHECK(declared_violation(beside_named, {{{"cluster/server/a/name", "a"}, !mark}, {{"cluster/server/a/port", "1"}, !mark}, {{"cluster/server/a/port", "2"}, !mark}}) ==
+          "'cluster/server/a/port' was read twice under the schema");
+}
+
+TEST_CASE("under the schema a repeated value and the mark of an empty container may share a path", "[fuzz]")
+{
+    CHECK(without_ordinals("a[0]/b[12]/c") == "a/b/c");
+    CHECK(without_ordinals("a[0") == "a");
+    const xml_scan marks = scanned_cluster("<cluster><server><tls/></server><server><tls/></server></cluster>");
+    CHECK(declared_violation(marks, {{{"cluster/server/tls", ""}, mark}, {{"cluster/server/tls", ""}, mark}}) == std::nullopt);
+    const xml_scan repeated = scanned_cluster("<cluster><tag>x</tag><tag>y</tag><node port='1'/><node port='2'/></cluster>");
+    CHECK(declared_violation(repeated, {{{"cluster/tag", "x"}, !mark}, {{"cluster/tag", "y"}, !mark}, {{"cluster/node[0]/port", "1"}, !mark}, {{"cluster/node[1]/port", "2"}, !mark}}) == std::nullopt);
+    CHECK(declared_violation(repeated, {{{"cluster/tag", "x"}, !mark}, {{"cluster/node[0]/port", "1"}, !mark}, {{"cluster/node[1]/port", "2"}, !mark}}));
 }
 
 TEST_CASE("the oracle passes an accepted and a refused document in every case", "[fuzz]")
 {
-    constexpr std::string_view port    = "<cluster><server name='a' port='1'/></cluster>";
-    constexpr std::string_view twice   = "<cluster><host>a</host><host>b</host></cluster>";
-    constexpr std::string_view in_site = "<site><cluster><server name='a' port='1'/></cluster></site>";
+    constexpr std::string_view port       = "<cluster><server name='a' port='1'/></cluster>";
+    constexpr std::string_view twice      = "<cluster><host>a</host><host>b</host></cluster>";
+    constexpr std::string_view in_site    = "<site><cluster><server name='a' port='1'/></cluster></site>";
+    constexpr std::string_view keyed_root = "<server port='1'><name>a</name><tag/><tag>x</tag></server>";
     for(const document_pair &documents : {document_pair{'0', port, twice}, document_pair{'1', "<a b='1'/>", twice}, document_pair{'2', in_site, port},
                                           document_pair{'3', "<site b='1'/>", port}, document_pair{'4', port, twice}, document_pair{'5', "<a b='1'/>", twice},
-                                          document_pair{'6', in_site, port}, document_pair{'7', "<site b='1'/>", port}})
+                                          document_pair{'6', in_site, port}, document_pair{'7', "<site b='1'/>", port},
+                                          document_pair{'8', keyed_root, port}})
     {
         CAPTURE(documents.options);
         CHECK(loaded(documents.accepted, case_of(documents.options)));
@@ -169,4 +137,15 @@ TEST_CASE("the oracle passes a configuration without a key", "[fuzz]")
     CHECK(xml_document_violation("<cluster/>", '0') == std::nullopt);
     CHECK(outcome(loaded("<site/>", case_of('2'))) == "loaded:");
     CHECK(xml_document_violation("<site/>", '2') == std::nullopt);
+}
+
+TEST_CASE("the oracle judges a document that is not ASCII and one with a DOCTYPE", "[fuzz]")
+{
+    for(const std::string_view document : {"<a b='\xC3\xB6'>\r\n<c>\xF0\x9F\x98\x80\ty</c></a>"sv, "<?xml version='1.0' encoding='latin1'?><a>\xF6</a>"sv, "<?xml encoding='GBK'?><a>\xF6</a>"sv, "\xEF\xBB\xBF<a/>"sv,
+                                           "<a>\xF6</a>"sv, "<!DOCTYPE a [<!ENTITY e 'x'>]><a>y</a>"sv, "<!DOCTYPE a [<!ATTLIST a b CDATA 'x'>]><a/>"sv, "\0<a/>"sv, "a\0<a/>"sv, ""sv, "\xEF\xBB\xBF"sv, "\xEF\xBB\xBF\0"sv})
+    {
+        CAPTURE(document);
+        CHECK(xml_document_violation(document, '0') == std::nullopt);
+        CHECK(xml_document_violation(document, '1') == std::nullopt);
+    }
 }

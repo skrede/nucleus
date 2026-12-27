@@ -1,38 +1,19 @@
 #ifndef HPP_GUARD_NUCLEUS_TESTS_FUZZ_XML_SCAN_H
 #define HPP_GUARD_NUCLEUS_TESTS_FUZZ_XML_SCAN_H
 
+#include "fuzz/value_text.h"
+#include "fuzz/doctype_scan.h"
+#include "fuzz/markup_cursor.h"
 #include "fuzz/reference_scan.h"
+#include "fuzz/scanned_document.h"
 
+#include <string>
 #include <vector>
 #include <cstddef>
-#include <optional>
 #include <algorithm>
 #include <string_view>
 
 namespace nucleus::fuzz {
-
-inline constexpr std::string_view xml_space = " \t\r\n";
-
-struct xml_scan
-{
-    xml_scan()
-            : values(0)
-            , roots(0)
-            , outside(0)
-            , bad_references(0)
-            , bare_root(false)
-            , broken(false)
-    {
-    }
-
-    // The attributes and the bare elements, but for an `inherit` on the root.
-    std::size_t values;
-    std::size_t roots;
-    std::size_t outside;
-    std::size_t bad_references;
-    bool        bare_root;
-    bool        broken;
-};
 
 // Written from the grammar and without the reader's own helpers or its parser, so the two can disagree.
 class xml_scanner
@@ -40,141 +21,148 @@ class xml_scanner
     struct open_element
     {
         std::string_view name;
+        std::string      path;
+        value_text       text;
+        std::size_t      first_value;
         bool             bare;
     };
 
 public:
-    explicit xml_scanner(std::string_view text)
+    xml_scanner(std::string_view text, const path_rule &rule)
             : m_seen()
+            , m_rule(rule)
             , m_rest(text)
             , m_open()
+            , m_has_root(false)
     {
     }
 
-    std::optional<xml_scan> scan()
+    xml_scan scan()
     {
-        while(!m_rest.empty() && !m_seen.broken)
-        {
-            if(m_rest.starts_with("<!") && !m_rest.starts_with("<!--") && !m_rest.starts_with("<![CDATA["))
-                return std::nullopt;
+        m_rest.skip_space();
+        if(m_rest.at("<?xml") && m_rest.at_declaration())
+            m_rest.take_between("<?", "?>");
+        while(!m_rest.at_end() && !m_rest.broken())
             read_markup_or_text();
-        }
-        m_seen.broken = m_seen.broken || !m_open.empty();
+        note(m_rest.broken() || !m_open.empty(), fault::markup);
+        note(!m_has_root, fault::no_root);
+        note(std::ranges::any_of(m_seen.values, is_long_path, &scanned_value::path), fault::long_path);
         return m_seen;
     }
 
 private:
     xml_scan                  m_seen;
-    std::string_view          m_rest;
+    path_rule                 m_rule;
+    markup_cursor             m_rest;
     std::vector<open_element> m_open;
+    bool                      m_has_root;
+
+    void note(bool found, std::string_view what)
+    {
+        if(found)
+            m_seen.faults.insert(what);
+    }
 
     void read_markup_or_text()
     {
-        if(m_rest.starts_with("<!--"))
-            take_between("<!--", "-->");
-        else if(m_rest.starts_with("<?"))
-            take_between("<?", "?>");
-        else if(m_rest.starts_with("<![CDATA["))
+        if(m_rest.at("<!--"))
+            m_rest.take_between("<!--", "-->");
+        else if(m_rest.at("<?"))
+            read_instruction();
+        else if(m_rest.at("<![CDATA["))
             read_cdata();
-        else if(m_rest.starts_with("</"))
+        else if(m_rest.at("<!DOCTYPE") && m_open.empty())
+            scan_doctype(m_rest, m_seen.faults);
+        else if(m_rest.at("</"))
             read_end_tag();
-        else if(m_rest.starts_with('<'))
+        else if(m_rest.at("<"))
             read_start_tag();
         else
             read_text();
     }
 
+    void read_instruction()
+    {
+        note(m_rest.at_declaration(), fault::misplaced_declaration);
+        m_rest.take_between("<?", "?>");
+    }
+
     void read_cdata()
     {
-        take_between("<![CDATA[", "]]>");
-        if(m_open.empty())
-            ++m_seen.outside;
+        const std::string_view text = m_rest.take_between("<![CDATA[", "]]>");
+        note(m_open.empty(), fault::text_outside);
+        if(!m_open.empty())
+            m_open.back().text.add_cdata(text);
     }
 
     void read_text()
     {
-        const std::string_view text = take_until("<");
-        m_seen.bad_references += count_bad_references(text);
-        if(m_open.empty() && text.find_first_not_of(xml_space) != std::string_view::npos)
-            ++m_seen.outside;
+        const std::string_view text = m_rest.take_until("<");
+        note(count_bad_references(text) != 0, fault::reference);
+        note(m_open.empty() && text.find_first_not_of(xml_space) != std::string_view::npos, fault::text_outside);
+        if(!m_open.empty())
+            m_open.back().text.add_characters(text);
     }
 
     void read_start_tag()
     {
-        take("<");
-        const bool root = m_open.empty();
+        m_rest.take("<");
+        const bool             root = m_open.empty();
+        const std::string_view name = m_rest.take_until(" \t\r\n/>");
+        note(root && m_has_root, fault::second_root);
+        m_has_root = true;
         if(!root)
             m_open.back().bare = false;
-        const std::string_view name   = take_until(" \t\r\n/>");
-        const bool             bare   = read_attributes(root) == 0;
-        const bool             closed = m_rest.starts_with('/');
-        take(closed ? "/>" : ">");
-        m_seen.roots += root ? 1 : 0;
-        m_open.push_back({name, bare});
+        m_open.push_back({name, root && m_rule.named ? std::string() : beneath(name), {}, m_seen.values.size(), true});
+        note(is_long_path(m_open.back().path), fault::long_path);
+        read_attributes(root);
+        const bool closed = m_rest.at("/");
+        m_rest.take(closed ? "/>" : ">");
         if(closed)
             close_element();
     }
 
+    std::string beneath(std::string_view name) const
+    {
+        const std::string above = m_open.empty() ? std::string() : m_open.back().path;
+        return above.empty() ? std::string(name) : above + "/" + std::string(name);
+    }
+
+    void read_attributes(bool root)
+    {
+        for(m_rest.skip_space(); !m_rest.broken() && !m_rest.at("/") && !m_rest.at(">"); m_rest.skip_space())
+        {
+            const std::string_view name = m_rest.take_until(" \t\r\n=/>");
+            m_rest.skip_space();
+            m_rest.take("=");
+            m_rest.skip_space();
+            const std::string_view raw = m_rest.take_quoted();
+            note(count_bad_references(raw) != 0, fault::reference);
+            if(!root || name != "inherit")
+                m_seen.values.push_back({beneath(name), attribute_text(raw)});
+            m_open.back().bare = false;
+        }
+    }
+
     void read_end_tag()
     {
-        const std::string_view body = take_between("</", ">");
-        const std::string_view name = body.substr(0, body.find_first_of(xml_space));
-        m_seen.broken               = m_seen.broken || m_open.empty() || m_open.back().name != name;
-        if(!m_seen.broken)
+        const std::string_view body = m_rest.take_between("</", ">");
+        if(m_open.empty() || m_open.back().name != body.substr(0, body.find_last_not_of(xml_space) + 1))
+            m_rest.break_off();
+        else
             close_element();
     }
 
     void close_element()
     {
-        const bool bare = m_open.back().bare;
+        const open_element closed = m_open.back();
         m_open.pop_back();
-        m_seen.values += bare ? 1 : 0;
-        if(m_open.empty())
-            m_seen.bare_root = bare;
-    }
-
-    std::size_t read_attributes(bool root)
-    {
-        std::size_t count = 0;
-        for(skip_space(); !m_seen.broken && !m_rest.starts_with('/') && !m_rest.starts_with('>'); skip_space())
-        {
-            const std::string_view name = take_until(" \t\r\n=/>");
-            skip_space();
-            take("=");
-            skip_space();
-            const std::string_view quote = m_rest.starts_with('\'') ? "'" : "\"";
-            m_seen.bad_references += count_bad_references(take_between(quote, quote));
-            if(!root || name != "inherit")
-                ++m_seen.values;
-            ++count;
-        }
-        return count;
-    }
-
-    void skip_space() { m_rest.remove_prefix(std::min(m_rest.find_first_not_of(xml_space), m_rest.size())); }
-
-    void take(std::string_view expected)
-    {
-        if(m_rest.starts_with(expected))
-            m_rest.remove_prefix(expected.size());
+        if(closed.bare && !closed.path.empty())
+            m_seen.values.push_back({closed.path, closed.text.text()});
         else
-            m_seen.broken = true;
-    }
-
-    std::string_view take_until(std::string_view stops)
-    {
-        const std::string_view taken = m_rest.substr(0, m_rest.find_first_of(stops));
-        m_rest.remove_prefix(taken.size());
-        return taken;
-    }
-
-    std::string_view take_between(std::string_view start, std::string_view end)
-    {
-        take(start);
-        const std::string_view taken = m_rest.substr(0, m_rest.find(end));
-        m_rest.remove_prefix(taken.size());
-        take(end);
-        return taken;
+            note(closed.text.begun(), fault::mixed_content);
+        if(!m_rule.keyed.empty() && closed.path == m_rule.keyed)
+            insert_key(m_seen.values, closed.first_value, closed.path);
     }
 };
 

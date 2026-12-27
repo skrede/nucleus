@@ -40,6 +40,13 @@ inline config_space cluster_space()
                    element("cert", anchor::keyspace("cluster/server/route/tls"))});
 }
 
+inline config_space server_space()
+{
+    const anchor server = anchor::keyspace("server");
+    return sealed({element("server", anchor::root()), primary_key_element("name", server), element("port", server), element("tls", server),
+                   element("cert", anchor::keyspace("server/tls")), repeated_element("tag", server)});
+}
+
 }
 
 #endif

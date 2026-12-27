@@ -25,18 +25,21 @@ struct xml_case
     bool open;
     bool named;
     bool selects;
+    bool keyed_root;
 };
 
-// The digits '0' to '7' name the eight cases, so a corpus file can be read and written by hand.
+// The digits '0' to '7' name the cases of the first three bits, and '8' names the keyed root, so a corpus file can be written by hand.
 inline xml_case case_of(std::uint8_t options)
 {
-    return xml_case{(options & 1U) != 0, (options & 2U) != 0, (options & 4U) != 0};
+    return xml_case{(options & 1U) != 0, (options & 2U) != 0, (options & 4U) != 0, (options & 8U) != 0};
 }
 
 inline const config_space &space_of(const xml_case &at)
 {
-    static const config_space open = sealed({}), declared = cluster_space();
-    return at.open ? open : declared;
+    static const config_space open = sealed({}), declared = cluster_space(), keyed_root = server_space();
+    if(at.open)
+        return open;
+    return at.keyed_root ? keyed_root : declared;
 }
 
 inline xml_source source_of(std::string_view document, const xml_case &at)

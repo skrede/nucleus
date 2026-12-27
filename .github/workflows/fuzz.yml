@@ -8,7 +8,7 @@ on:
       - "cmake/fuzzing.cmake"
       - "tests/fuzz/**"
       - "scripts/run_fuzz_target.sh"
-      - "lib/core/include/nucleus/keyspace/**"
+      - "lib/core/**"
       - "lib/xml/**"
       - ".github/workflows/fuzz.yml"
   workflow_dispatch:

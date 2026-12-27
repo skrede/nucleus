@@ -7,7 +7,9 @@ if(NUCLEUS_BUILD_FUZZERS)
 endif()
 
 if(NUCLEUS_BUILD_SOURCE_XML)
-    nucleus_add_test(xml_document_oracle_test LINK nucleus::xml)
+    nucleus_add_test(xml_document_oracle_test
+        SOURCES xml_document_oracle_test.cpp xml_scan_test.cpp narrow_text_test.cpp
+        LINK nucleus::xml)
     nucleus_add_test(xml_corpus_replay_test
         LINK nucleus::xml
         DEFINES NUCLEUS_FUZZ_CORPUS_DIR="${CMAKE_CURRENT_LIST_DIR}/corpus")
