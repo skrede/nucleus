@@ -1,6 +1,9 @@
 #ifndef HPP_GUARD_NUCLEUS_XML_DOCUMENT_WALK_H
 #define HPP_GUARD_NUCLEUS_XML_DOCUMENT_WALK_H
 
+#include "xml_reader.h"
+#include "sibling_ledger.h"
+
 #include "nucleus/expected.h"
 #include "nucleus/capability.h"
 
@@ -36,7 +39,7 @@ class document_walk
     };
 
 public:
-    document_walk(const schema_projection &projection, const capability_descriptor &caps, config_source_batch &batch);
+    document_walk(const document_arena &arena, const schema_projection &projection, const capability_descriptor &caps, config_source_batch &batch);
 
     // An empty path keeps the name of the root out of every key.
     expected<void, config_source_error> run(const pugi::xml_node &root, const std::string &path);
@@ -44,6 +47,7 @@ public:
 private:
     config_source_batch                         &m_batch;
     capability_descriptor                        m_caps;
+    const document_arena                        &m_arena;
     const schema_projection                     &m_projection;
     std::map<std::string, std::size_t>           m_ordinals;
     std::map<std::string, std::set<std::string>> m_keys;
@@ -54,11 +58,13 @@ private:
 
     static expected<void, config_source_error> check_shape(const site &at);
 
-    expected<void, config_source_error> visit_attributes(const site &at);
+    expected<void, config_source_error> visit_attributes(const site &at, sibling_ledger &given);
 
     expected<void, config_source_error> visit_attribute(const site &at, const pugi::xml_attribute &attribute);
 
-    expected<void, config_source_error> visit_child(const site &parent, const pugi::xml_node &child);
+    expected<void, config_source_error> visit_child(const site &parent, const pugi::xml_node &child, sibling_ledger &given);
+
+    expected<void, config_source_error> admit_child(const site &at, sibling_ledger &given) const;
 
     void visit_leaf(const site &at);
 

@@ -21,8 +21,13 @@ nucleus_add_test(xml_document_checks_test
 # Links no pugixml, so it reaches the private headers that are free of it.
 nucleus_add_test(xml_reader_unit_test
     SOURCES text_position_test.cpp document_text_test.cpp reference_decoding_test.cpp
+            sibling_ledger_test.cpp
     LINK nucleus::xml
     INCLUDE ${CMAKE_SOURCE_DIR}/lib/xml/src)
+
+nucleus_add_test(xml_sibling_test
+    SOURCES sibling_test.cpp sibling_pull_test.cpp
+    LINK nucleus::xml nucleus::runtime)
 
 nucleus_add_test(keyed_projection_test LINK nucleus::xml)
 nucleus_add_test(keyed_selection_test LINK nucleus::xml)

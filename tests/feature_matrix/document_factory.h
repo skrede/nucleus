@@ -94,7 +94,11 @@ inline document derived_document(const cell &at)
     document made = document_of(at, "derived", "primary", {"c"});
     made.reopens  = true;
     if(at.strain == strain_kind::until_next)
-        made.values.insert(made.values.end(), {{"cluster/server[1]/name", "rival"}, {"cluster/server[1]/limit", "rival-limit"}});
+    {
+        const auto outside = std::ranges::find_if(made.values, [](const auto &value)
+                                                  { return !value.first.starts_with("cluster/"); });
+        made.values.insert(outside, {{"cluster/server[1]/name", "rival"}, {"cluster/server[1]/limit", "rival-limit"}});
+    }
     return made;
 }
 

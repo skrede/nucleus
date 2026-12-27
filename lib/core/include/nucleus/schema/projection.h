@@ -17,12 +17,11 @@
 namespace nucleus {
 
 // A schema-derived view the load fold hands a source (via apply_projection) just
-// before pulling, so a document source can distinguish container instances instead
-// of collapsing repeated siblings last-wins. Beside the declared nodes it carries one
-// fact per container path: the name of its PRIMARY KEY field, so a source emits cluster/server/<name>/... per
-// instance rather than overwriting one cluster/server/.... Domain-neutral: only
-// keyspace paths and declared field names; an empty projection leaves the default
-// structural walk unchanged.
+// before pulling, so a document source can tell the instances of a container apart, and
+// the siblings of a repeated element from a value given twice. Beside the declared nodes it
+// carries which elements repeat and, for a keyed container, the name of its PRIMARY KEY
+// field, so a source emits cluster/server/<name>/... per instance. Domain-neutral: only
+// keyspace paths and declared field names. Under an empty projection nothing repeats.
 class schema_projection
 {
 public:
@@ -54,11 +53,25 @@ public:
         return it == m_keys.end() ? nullptr : &it->second;
     }
 
+    // Marks an element as repeated, be it a leaf or a container: a source may give several
+    // siblings at this path. The path counts as declared from then on.
+    void set_repeated(std::string path)
+    {
+        m_declared.insert(path);
+        m_repeated.insert(std::move(path));
+    }
+
+    // True for a repeated leaf and for a repeated container.
+    bool is_repeated(std::string_view path) const
+    {
+        return m_repeated.contains(std::string(path));
+    }
+
     // Marks a container path as repeated; a source's walk assigns ordinals to
     // sibling elements at this path. The path counts as declared from then on.
     void set_repeated_container(std::string container_path)
     {
-        m_declared.insert(container_path);
+        set_repeated(container_path);
         m_repeated_containers.insert(std::move(container_path));
     }
 
@@ -87,14 +100,15 @@ public:
     }
 
     // Declared nodes alone leave a projection empty: without a key or a repeated
-    // container there is nothing for a source to tell apart.
-    bool empty() const { return m_keys.empty() && m_repeated_containers.empty(); }
+    // element there is nothing for a source to tell apart.
+    bool empty() const { return m_keys.empty() && m_repeated.empty(); }
 
     std::size_t size() const { return m_keys.size(); }
 
 private:
     schema_defined_nodes               m_declared;
     std::map<std::string, std::string> m_keys;
+    std::set<std::string>              m_repeated;
     std::set<std::string>              m_repeated_containers;
 };
 

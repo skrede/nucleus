@@ -89,8 +89,8 @@ public:
     }
 
     // Retains the schema-derived projection the resolve fold hands over before
-    // pull(), so the walk can render repeatable keyed containers (one instance
-    // per primary-key value) instead of collapsing repeated siblings last-wins.
+    // pull(). It says which elements repeat and which container has a primary key;
+    // without it the walk refuses every second sibling of one name.
     void apply_projection(const schema_projection &projection)
     {
         m_projection = projection;

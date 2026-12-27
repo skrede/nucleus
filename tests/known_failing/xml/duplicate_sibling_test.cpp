@@ -36,7 +36,7 @@ std::vector<std::vector<std::string>> accepted_by_schema(const std::string &text
 
 }
 
-TEST_CASE("duplicate non-repeated leaves are refused", "[known_failing][xml][!shouldfail]")
+TEST_CASE("duplicate non-repeated leaves are refused", "[xml]")
 {
     REQUIRE(accepted_by_schema("<cluster><host>a</host><host>b</host></cluster>") == std::vector<std::vector<std::string>>(2));
 }
@@ -47,7 +47,7 @@ TEST_CASE("every sibling of a repeated leaf loads", "[xml]")
             std::vector<std::string>(2, "loaded cluster/host=a cluster/tag[0]=b cluster/tag[1]=c"));
 }
 
-TEST_CASE("an attribute and a child of one name are refused", "[known_failing][xml][!shouldfail]")
+TEST_CASE("an attribute and a child of one name are refused", "[xml]")
 {
     REQUIRE(accepted_by_schema("<cluster host=\"a\"><host>b</host></cluster>") == std::vector<std::vector<std::string>>(2));
 }
@@ -59,7 +59,7 @@ TEST_CASE("an attribute and a child of different names load", "[xml]")
     REQUIRE(outcomes(sealed_space({}), text) == std::vector<std::string>(2, "loaded cluster/host=a cluster/server/port=1"));
 }
 
-TEST_CASE("duplicate non-repeated containers are refused", "[known_failing][xml][!shouldfail]")
+TEST_CASE("duplicate non-repeated containers are refused", "[xml]")
 {
     REQUIRE(accepted_by_schema("<cluster><server><port>1</port></server><server><port>2</port></server></cluster>") ==
             std::vector<std::vector<std::string>>(2));

@@ -64,7 +64,7 @@ inline std::set<std::string> repeated_containers(std::span<const schema_element>
 
 // The projection a source consults to render repeatable keyed containers: for
 // every primary-key element, its parent container path mapped to the key field
-// name; and for every repeated container, its declared path. Built from the
+// name; and for every repeated element, its declared path. Built from the
 // declared elements so the source need never see the registry -- the fold hands it
 // across at resolve time.
 inline schema_projection projection_of(std::span<const schema_element> declared, const schema_defined_nodes &defined)
@@ -74,6 +74,8 @@ inline schema_projection projection_of(std::span<const schema_element> declared,
     {
         if(el.identity)
             proj.set_key(el.container().str(), el.name);
+        if(el.repeated)
+            proj.set_repeated(el.declared_path().str());
     }
     for(const std::string &path : repeated_containers(declared, defined))
         proj.set_repeated_container(path);

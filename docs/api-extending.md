@@ -104,17 +104,22 @@ concept inheriting_source =
 ```
 
 - `apply_projection(const schema_projection &)` — the load fold hands a
-  document source the schema's keyed-container map
-  (`"nucleus/schema/projection.h"`: container path → primary-key field name) just
-  before `pull()`, so the source can emit one sub-tree per named instance
-  instead of collapsing repeated siblings last-wins. Flat sources ignore it.
+  document source the schema's projection (`"nucleus/schema/projection.h"`) just
+  before `pull()`. It tells the source which elements repeat (`is_repeated` for a leaf
+  or a container, `is_repeated_container` for a container alone) and which container has
+  a primary key (`key_of`: container path → name of the key field), so the source can
+  emit one sub-tree per named instance. Without it a document source has to refuse a
+  second sibling of one name, because it cannot tell a list from a value given twice.
+  Flat sources ignore it.
   `schema_projection::canonical(path)` answers where a path the source is about to
   emit belongs in the schema: `declared` is the path without ordinals and without
   the key segment, `unified` drops the key segment alone, `key` is that segment,
   and `ends_in_key` says that the path stops at it. Look a path up in the
-  projection by its `declared` form. `set_key` and `set_repeated_container` declare
-  the paths they name, so a projection built by hand canonicalizes too; hand any
-  other declared path to its constructor, or it is read as a key.
+  projection by its `declared` form. `set_key`, `set_repeated` and
+  `set_repeated_container` declare the paths they name, so a projection built by hand
+  canonicalizes too; hand any other declared path to its constructor, or it is read as a
+  key. Name a repeated leaf with `set_repeated`; `set_repeated_container` marks its path
+  as repeated as well.
   A source that puts a primary-key value into a path has to refuse a value that
   would become path structure itself: the core sees only the joined path and cannot tell
   a forged one from a genuine child. Ask `schema_projection::key_fault(container, key)`
@@ -238,7 +243,7 @@ provides. It drives the automatic capability gate every load runs.
 ```cpp
 enum class capability : std::uint8_t {
     nesting,         // a/b/c hierarchy is possible
-    duplicate_keys,  // one scope can hold repeated keys
+    duplicate_keys,  // a repeated element can have several instances
     typed_scalars,   // the source distinguishes int/bool/... from plain text
     comments,        // comments are preserved
     ordering,        // entry order is meaningful
@@ -249,6 +254,10 @@ constexpr capability_descriptor(std::initializer_list<capability>);  // from a l
 constexpr bool supports(capability cap) const;
 constexpr capability_descriptor &with(capability cap);               // fluent
 ```
+
+`duplicate_keys` says that the source can carry several instances of a **repeated**
+element. It never permits two values of an element that does not repeat: a document
+source refuses those and names both places.
 
 A descriptor that claims everything is a red flag: it never exercises
 degradation. An honest, narrow descriptor (env's is empty) is what proves the

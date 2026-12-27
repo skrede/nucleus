@@ -19,8 +19,9 @@ enum class capability : std::uint8_t
     // Hierarchical structure: a value can nest under another (a/b/c). A
     // map-shaped source (env) cannot; a path-addressed one (argv, runtime) can.
     nesting,
-    // Two entries may share a key path within the same scope (repeated keys).
-    // A map-shaped source collapses repeats to last-wins.
+    // Several instances of a repeated element: their entries may share a key path within
+    // the same scope. It never permits two values of an element that does not repeat. A
+    // map-shaped source holds one value for each name.
     duplicate_keys,
     // The source distinguishes typed scalars (int/bool/...) rather than handing
     // everything back as text.

@@ -6,6 +6,8 @@
 
 #include "nucleus/config_source/config_source.h"
 
+#include "nucleus/utility/display_controls.h"
+
 #include <cstddef>
 #include <string_view>
 
@@ -28,11 +30,9 @@ inline config_source_error text_in_container(std::string_view path)
     return {errc::malformed_source, nucleus::format("element '{}' is a declared container but carries only character data", path)};
 }
 
-inline config_source_error duplicate_attribute(std::string_view name, std::string_view element)
+inline config_source_error given_twice(std::string_view path, std::string_view first, std::string_view second)
 {
-    return {errc::malformed_source, nucleus::format("duplicate attribute '{}' on element '{}': "
-                                                    "the same attribute appears more than once on this element",
-                                                    name, element)};
+    return {errc::malformed_source, nucleus::format("'{}' is given twice, at {} and {}", detail::displayed_text(path), first, second)};
 }
 
 inline config_source_error misplaced_inherit(std::string_view element)

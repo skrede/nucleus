@@ -83,12 +83,20 @@ How it realizes the seams:
   the [buffer lifetime contract](api-extending.md#buffer), honored. This is the
   model to copy for any arena-backed parser.
 - **Capabilities:** `{ nesting, duplicate_keys, comments, ordering }`. Not
-  `typed_scalars` — XML text is untyped until a schema interprets it.
-- **Projection.** `apply_projection` retains the schema's keyed and repeated
-  containers so the walk renders one instance per primary-key value instead of
-  collapsing repeated siblings last-wins. The projection carries the declared nodes
-  too, which is how the walk tells a declared child of an anonymous instance from a
-  key segment.
+  `typed_scalars` — XML text is untyped until a schema interprets it. `duplicate_keys`
+  says that a document can carry several instances of a repeated element. It never
+  permits two values of an element that does not repeat.
+- **Projection.** `apply_projection` retains what the schema says about siblings: which
+  elements repeat, and which container has a primary key, so the walk renders one
+  instance per key value. Without a projection every second sibling of one name is
+  refused. The projection carries the declared nodes too, which is how the walk tells a
+  declared child of an anonymous instance from a key segment.
+- **Names given twice.** An element gives each name once, by an attribute or by a child,
+  unless the name is that of a repeated element or of a keyed container, whose children
+  may occur any number of times. An attribute beside a child of its name is refused even
+  there. The refusal holds under every schema, an empty one included, and names both
+  places: `'server/host' is given twice, at line 3, column 5 and line 9, column 5`, with
+  `errc::malformed_source`.
 - **Primary keys.** The reader refuses a key that cannot name an instance before it
   emits an entry, and stops at the first such key: one that holds a `/`, equals a
   declared child, is shaped like an ordinal, or is empty is an `errc::schema_violation`,

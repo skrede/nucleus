@@ -54,7 +54,7 @@ TEST_CASE("xml_source: a duplicate attribute on a named-space root is rejected",
     const load_result result = load_config(space, source_stack{}, options);
     REQUIRE_FALSE(result);
     REQUIRE(result.error().code == errc::malformed_source);
-    REQUIRE(result.error().message.find("duplicate attribute") != std::string::npos);
+    REQUIRE(result.error().message.find("'a' is given twice, at line 1, column 9 and line 1, column 15") != std::string::npos);
 }
 
 TEST_CASE("xml_source: inherit= on transparent root is accepted",

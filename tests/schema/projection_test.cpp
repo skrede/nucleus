@@ -104,6 +104,51 @@ TEST_CASE("declared nodes alone leave a projection empty", "[schema][projection]
     CHECK(projection.canonical("cluster/server/port").declared == "cluster/server/port");
 }
 
+TEST_CASE("a projection says which elements repeat, leaves and containers alike", "[schema][projection]")
+{
+    schema_projection projection;
+    projection.set_key("cluster/server", "name");
+    projection.set_repeated("cluster/tag");
+    projection.set_repeated_container("cluster/node");
+
+    CHECK(projection.is_repeated("cluster/tag"));
+    CHECK(projection.is_repeated("cluster/node"));
+    CHECK_FALSE(projection.is_repeated_container("cluster/tag"));
+    CHECK(projection.is_repeated_container("cluster/node"));
+    CHECK_FALSE(projection.is_repeated("cluster/server"));
+    CHECK_FALSE(projection.is_repeated("cluster/server/name"));
+    CHECK_FALSE(projection.is_repeated("cluster/tag/label"));
+}
+
+TEST_CASE("a repeated leaf counts as declared and fills a projection", "[schema][projection]")
+{
+    schema_projection projection;
+    projection.set_repeated("cluster/server/tag");
+
+    CHECK_FALSE(projection.empty());
+    CHECK(projection.size() == 0);
+
+    projection.set_key("cluster/server", "name");
+    CHECK_FALSE(projection.canonical("cluster/server/tag").ends_in_key);
+}
+
+TEST_CASE("the projection of a schema marks its repeated elements", "[schema][projection]")
+{
+    std::vector<schema_element> elements = keyed_server();
+    elements.push_back(repeated_element("tag", anchor::keyspace("cluster/server")));
+    const schema_projection projection = registry_of(elements).projection();
+
+    CHECK(projection.is_repeated("cluster/server/tag"));
+    CHECK_FALSE(projection.is_repeated_container("cluster/server/tag"));
+    CHECK(projection.is_repeated("cluster/server/route"));
+    CHECK(projection.is_repeated_container("cluster/server/route"));
+    for(const std::string path : {"cluster", "cluster/server", "cluster/server/name", "cluster/server/port", "cluster/server/route/port", "cluster/server/meta"})
+    {
+        CAPTURE(path);
+        CHECK_FALSE(projection.is_repeated(path));
+    }
+}
+
 TEST_CASE("the registry, its projection and the query context canonicalize alike", "[schema][projection]")
 {
     struct expected_path
