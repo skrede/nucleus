@@ -183,7 +183,7 @@ example grant reaches line counts and nothing else.
 
 It exists because ctags emits no function tag for a macro-introduced body, so until the gate was
 taught to walk them by brace depth it had measured none of the lines holding nearly all the test
-logic. Of the 1462 bodies under `tests/` the median is 13 lines and the longest is 60, so 60 refuses
+logic. Of the 1911 bodies under `tests/` the median is 11 lines and the longest is 60, so 60 refuses
 what no readable scenario needs while leaving setup-heavy integration cases room.
 
 The test-case-body exemption moves no figure in "Where the count stands". Those count registered
@@ -197,7 +197,7 @@ None.
 
 ## Carried — library files over the 200-line ceiling
 
-11 of 220 units.
+11 of 222 units.
 
 | File | Lines |
 |---|---|
@@ -215,7 +215,7 @@ None.
 
 ## Carried — test files over the 200-line ceiling
 
-33 of 336 units. Test units are held to the same ceiling.
+33 of 407 units. Test units are held to the same ceiling.
 
 Two rows here rose to close the pathname expansion the generated bash completion performed
 over its own candidates, and one of the two rose again for the zsh description escaper.

@@ -782,11 +782,15 @@ additions. Entries describe behavior, not internals.
   `port=1` alone &mdash; a silent value change. Without a schema every attribute of the root
   loads this way. Remove an attribute whose value was not meant to take effect. A document
   read without a space name loads as before.
-- **A name given twice is reported before the schema is asked.** A document that 0.4.2
-  refused with `errc::schema_violation` returns `errc::malformed_source` when it also gives a
-  name twice: an undeclared `<zzz/>` that stands twice in `<cluster>`, or
-  `<server name="a"><name><x/></name></server>`. Code that tells the two codes apart has to
-  expect the other one.
+- **The XML reader reports a name given twice, or an empty repeated instance, before the
+  schema is asked.** Such a document returns `errc::malformed_source` also when the element
+  concerned is undeclared. 0.4.2 refused an undeclared `<zzz/>` that stands twice in
+  `<cluster>`, and `<server name="a"><name><x/></name></server>`, with
+  `errc::schema_violation`, so for them the error code changes, and code that tells the two
+  codes apart has to expect the other one. 0.4.2 loaded a misspelled field that two
+  anonymous instances give, and `<server><prot><node/></prot></server>` with an undeclared
+  `prot`. This turns a previously clean load into a failure. Correct the undeclared name as
+  well, since the schema refuses it once the reader's fault is gone.
 - **`schema_projection` now says which elements repeat, and a pull without it refuses
   repeated siblings.** `set_repeated` and `is_repeated` are new and cover leaves and
   containers. A projection that you build by hand has to name its repeated leaves with
