@@ -53,9 +53,9 @@ TEST_CASE("a repeated instance that holds only empty container elements replaces
     { return stacked(space, two, in_cluster(above)); };
     CHECK(over("<node><auth/></node>") == "loaded cluster/node[0]/port=1 cluster/node[1]/port=2");
     CHECK(over("<node><auth></auth></node>") == "loaded cluster/node[0]/port=1 cluster/node[1]/port=2");
-    CHECK(over("<node></node>") == "loaded cluster/node[0]/port=1 cluster/node[1]/port=2");
     CHECK(over("<node><auth><user>u</user></auth></node>") == "loaded cluster/node[0]/auth/user=u cluster/node[1]/port=2");
-    CHECK(over("<node/><node><auth/></node>") == "loaded cluster/node[0]/port=1 cluster/node[1]/port=2");
+    for(const std::string empty : {"<node></node>", "<node/><node><auth/></node>"})
+        CHECK(over(empty) == "malformed_source: source 'stack[1]': the repeated element 'cluster/node[0]' is empty, at line 1, column 10");
     CHECK(stacked(space, in_cluster("<node><port>1</port></node>"), in_cluster("<node><auth/></node><node><port>7</port></node>")) ==
           "loaded cluster/node[0]/port=1 cluster/node[1]/port=7");
 }

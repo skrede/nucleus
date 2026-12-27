@@ -67,7 +67,7 @@ public:
 
         const schema_validation             checked = m_schema.surface().empty()
                             ? schema_validation{}
-                            : schema_enforcer::validate(m_schema, m_building, m_keyed_satisfied);
+                            : schema_enforcer::validate(m_schema, m_building, m_keyed_satisfied, m_marks.withdrawn());
         const std::vector<schema_violation> grouped = group_violations(has_groups);
         if(checked && grouped.empty())
             return {};

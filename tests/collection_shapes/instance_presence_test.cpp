@@ -16,10 +16,10 @@
 #include <algorithm>
 
 using nucleus::anchor;
-using nucleus::keyspace;
 using nucleus::key_path;
-using nucleus::schema_registry;
+using nucleus::keyspace;
 using nucleus::schema_enforcer;
+using nucleus::schema_registry;
 using nucleus::schema_violation;
 
 namespace {
@@ -29,7 +29,8 @@ key_path kp(const char *text) { return key_path::parse(text).value(); }
 bool names(const std::vector<schema_violation> &vs, const char *path)
 {
     return std::any_of(vs.begin(), vs.end(),
-                       [&](const schema_violation &v) { return v.path == path; });
+                       [&](const schema_violation &v)
+                       { return v.path == path; });
 }
 
 // cluster / node[] / { port (required), label }.
@@ -58,8 +59,21 @@ TEST_CASE("a required child missing from one instance is reported for that insta
     REQUIRE_FALSE(v);
     REQUIRE(names(v.error(), "cluster/node[1]/port"));
     REQUIRE_FALSE(names(v.error(), "cluster/node[0]/port"));
-    REQUIRE(v.error().front().reason
-            == "required field 'cluster/node[1]/port' is missing");
+    REQUIRE(v.error().front().reason == "required field 'cluster/node[1]/port' is missing");
+}
+
+TEST_CASE("a required child is reported for an instance that only a mark names", "[collection_shapes][presence]")
+{
+    const schema_registry reg = required_port_under_nodes();
+
+    keyspace ks;
+    ks.set(kp("cluster/node[0]/port"), nucleus::value::owned("80"));
+
+    REQUIRE(schema_enforcer::validate(reg, ks, {}, {"cluster/node[0]"}));
+    const auto v = schema_enforcer::validate(reg, ks, {}, {"cluster/node[1]"});
+    REQUIRE_FALSE(v);
+    REQUIRE(v.error().size() == 1);
+    REQUIRE(v.error().front().reason == "required field 'cluster/node[1]/port' is missing");
 }
 
 TEST_CASE("three instances with two missing the required child yield two violations",
@@ -89,7 +103,7 @@ TEST_CASE("a required child under nested repetition is checked per innermost ins
     REQUIRE(reg.attach(nucleus::repeated_element("node", anchor::keyspace(kp("cluster")))));
     REQUIRE(reg.attach(nucleus::repeated_element("tags", anchor::keyspace(kp("cluster/node")))));
     REQUIRE(reg.attach(
-        nucleus::required_element("name", anchor::keyspace(kp("cluster/node/tags")))));
+            nucleus::required_element("name", anchor::keyspace(kp("cluster/node/tags")))));
     REQUIRE(reg.attach(nucleus::element("kind", anchor::keyspace(kp("cluster/node/tags")))));
 
     keyspace ks;
@@ -136,12 +150,12 @@ TEST_CASE("a child cannot be declared under a required element",
 {
     schema_registry reg;
     REQUIRE(reg.attach(nucleus::element("cluster", anchor::root())));
-    auto node = nucleus::repeated_element("node", anchor::keyspace(kp("cluster")));
+    auto node     = nucleus::repeated_element("node", anchor::keyspace(kp("cluster")));
     node.required = true;
     REQUIRE(reg.attach(std::move(node)));
 
     const auto refused =
-        reg.attach(nucleus::required_element("port", anchor::keyspace(kp("cluster/node"))));
+            reg.attach(nucleus::required_element("port", anchor::keyspace(kp("cluster/node"))));
     REQUIRE_FALSE(refused);
     REQUIRE(refused.error().find("'port'") != std::string::npos);
     REQUIRE(refused.error().find("'cluster/node'") != std::string::npos);
@@ -156,7 +170,7 @@ TEST_CASE("a primary key cannot be declared under a repeated container",
     schema_registry reg;
     REQUIRE(reg.attach(nucleus::element("cluster", anchor::root())));
     REQUIRE(reg.attach(nucleus::repeated_element("node", anchor::keyspace(kp("cluster")))));
-    auto id = nucleus::identity_element("name", anchor::keyspace(kp("cluster/node")));
+    auto id     = nucleus::identity_element("name", anchor::keyspace(kp("cluster/node")));
     id.required = true;
     REQUIRE_FALSE(reg.attach(std::move(id)));
 }
@@ -167,7 +181,7 @@ TEST_CASE("a required identity on a plain container is satisfied by a sliced str
     schema_registry reg;
     REQUIRE(reg.attach(nucleus::element("cluster", anchor::root())));
     REQUIRE(reg.attach(nucleus::element("node", anchor::keyspace(kp("cluster")))));
-    auto id = nucleus::identity_element("name", anchor::keyspace(kp("cluster/node")));
+    auto id     = nucleus::identity_element("name", anchor::keyspace(kp("cluster/node")));
     id.required = true;
     REQUIRE(reg.attach(std::move(id)));
     REQUIRE(reg.attach(nucleus::element("port", anchor::keyspace(kp("cluster/node")))));

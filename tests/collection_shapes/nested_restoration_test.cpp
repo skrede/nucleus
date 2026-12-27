@@ -39,6 +39,8 @@ nucleus::config_space nested_space()
     REQUIRE(builder.register_element(nucleus::element("port", anchor::keyspace("cluster/server/node/route"))));
     REQUIRE(builder.register_element(nucleus::element("method", anchor::keyspace("cluster/server/node/route"))));
     REQUIRE(builder.register_element(nucleus::repeated_element("tag", anchor::keyspace("cluster/server/node/route"))));
+    REQUIRE(builder.register_element(nucleus::element("tls", anchor::keyspace("cluster/server/node/route"))));
+    REQUIRE(builder.register_element(nucleus::element("cert", anchor::keyspace("cluster/server/node/route/tls"))));
     return nucleus::builder_result_test::built(builder);
 }
 
@@ -130,7 +132,7 @@ TEST_CASE("a wide re-open supplying one inner field keeps the base's other field
 TEST_CASE("a wide re-open adding an inner instance after an excluded layer emptied the outer one keeps the base's first instance whole",
           "[collection_shapes][keyed][restoration][nested]")
 {
-    const chain documents = emptied_chain("</route><route><port>301</port>");
+    const chain documents = emptied_chain("<tls/></route><route><port>301</port>");
     for(const policy scope : {policy::file_level, policy::space_open_container_closed})
     {
         CAPTURE(scope);

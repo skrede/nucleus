@@ -33,6 +33,8 @@ struct validation_input
     const keyspace          &resolved;
     std::vector<key_path>    paths;
     std::vector<std::string> keys;
+    // The keys and the containers reported as present and empty. A mark makes an instance known but is no value.
+    std::vector<std::string> occupied;
     const schema_registry   &schema;
 };
 

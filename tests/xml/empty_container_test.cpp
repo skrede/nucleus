@@ -109,7 +109,8 @@ TEST_CASE("text on a container in a document is refused", "[xml][structural]")
 TEST_CASE("an empty leaf in a document is still the empty string", "[xml][structural]")
 {
     CHECK(outcome_of(plain_servers(), "<server><port></port><tag/><tag>b</tag></server>") == "loaded cluster/server/port= cluster/server/tag[0]= cluster/server/tag[1]=b");
-    CHECK(outcome_of(plain_servers(), "<server><node/><node><port>1</port></node></server>") == "loaded cluster/server/node[1]/port=1");
+    check_refused(load_document(plain_servers(), in_cluster("<server><node/><node><port>1</port></node></server>")), errc::malformed_source,
+                  "the repeated element 'cluster/server/node[0]' is empty, at line 1, column 18");
 }
 
 TEST_CASE("an empty undeclared element beneath an anonymous instance is refused", "[xml][structural]")
@@ -125,7 +126,7 @@ TEST_CASE("an undeclared element that holds only empty containers is refused", "
 {
     const config_space space = keyed_servers();
     check_undeclared(load_document(space, in_cluster("<server><prot><auth/></prot></server>")), "cluster/server/prot", suggests_port);
-    check_undeclared(load_document(space, in_cluster("<server><prot><auth/><node/></prot><port>1</port></server>")), "cluster/server/prot", suggests_port);
+    check_undeclared(load_document(space, in_cluster("<server><prot><auth/></prot><port>1</port></server>")), "cluster/server/prot", suggests_port);
     check_undeclared(load_document(space, in_cluster("<server name=\"a\"><port>1</port></server><server><prot><auth/></prot></server>"), select_a), "cluster/server/prot", suggests_port);
     CHECK(outcome_of(space, "<server><prot><port>1</port></prot></server>") == "loaded cluster/server/port=1");
 }

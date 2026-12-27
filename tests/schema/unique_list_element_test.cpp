@@ -68,7 +68,7 @@ TEST_CASE("a unique field reads a later element of a plain list where a flag giv
 
 TEST_CASE("a unique field reads a later element of a list from a document", "[schema][unique][leaf_list][xml]")
 {
-    const std::string document = "<cluster><node/><node><tag>p</tag><tag>q</tag></node></cluster>";
+    const std::string document = "<cluster><node><tag>x</tag></node><node><tag>p</tag><tag>q</tag></node></cluster>";
     check_compared_as(second, "q", values{{"node[0]/tag[0]", "x"}}, document);
 }
 

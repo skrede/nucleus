@@ -28,12 +28,14 @@ public:
     // the resolve boundary already sliced onto the unified hierarchy: their
     // identity field was consumed (its value named the instance, then the
     // transient segment was stripped), so it is satisfied without appearing as a
-    // leaf. Callers validating a raw keyspace pass nothing.
+    // leaf. `marks` carries the containers that a source reported as present and
+    // empty. Callers validating a raw keyspace pass neither.
     static schema_validation
     validate(const schema_registry &schema, const keyspace &resolved,
-             const std::vector<std::string> &keyed_satisfied = {})
+             const std::vector<std::string> &keyed_satisfied = {},
+             const std::vector<std::string> &marks           = {})
     {
-        const validation_input in = materialize(schema, resolved);
+        const validation_input in = materialize(schema, resolved, marks);
 
         std::vector<schema_violation> violations;
         presence_pass::check_unknown_paths(in, violations);
@@ -51,15 +53,18 @@ public:
     }
 
 private:
-    static validation_input materialize(const schema_registry &schema,
-                                        const keyspace        &resolved)
+    static validation_input materialize(const schema_registry          &schema,
+                                        const keyspace                 &resolved,
+                                        const std::vector<std::string> &marks)
     {
         std::vector<key_path>    paths = resolved.paths();
         std::vector<std::string> keys;
         keys.reserve(paths.size());
         for(const key_path &path : paths)
             keys.push_back(path.str());
-        return {resolved, std::move(paths), std::move(keys), schema};
+        std::vector<std::string> occupied = keys;
+        occupied.insert(occupied.end(), marks.begin(), marks.end());
+        return {resolved, std::move(paths), std::move(keys), std::move(occupied), schema};
     }
 };
 

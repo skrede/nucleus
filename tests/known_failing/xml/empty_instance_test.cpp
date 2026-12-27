@@ -43,7 +43,7 @@ std::string in_server(const std::string &content)
 
 }
 
-TEST_CASE("an empty repeated instance is refused at load", "[known_failing][xml][!shouldfail]")
+TEST_CASE("an empty repeated instance is refused at load", "[xml]")
 {
     REQUIRE(accepted(cluster_space(), {in_cluster("<node/><node><port>1</port></node>"), in_cluster("<node><port>1</port></node><node/>")}) ==
             std::vector<std::string>{});
@@ -56,7 +56,7 @@ TEST_CASE("an empty repeated leaf and an instance with an empty child load as em
             std::vector<std::string>(2, "loaded cluster/node[0]/port= cluster/node[1]/port=1"));
 }
 
-TEST_CASE("an empty repeated instance in a selected strain is refused", "[known_failing][xml][!shouldfail]")
+TEST_CASE("an empty repeated instance in a selected strain is refused", "[xml]")
 {
     REQUIRE(accepted(cluster_space(), {in_server("<route/><route><port>1</port></route>"), in_server("<route><port>1</port></route><route/>")},
                      selected_server) == std::vector<std::string>{});

@@ -70,13 +70,20 @@ expected<void, config_source_error> document_walk::check_shape(const site &at) c
 {
     const bool too_deep = at.depth > max_element_depth;
     if(!too_deep && !has_text_content(at.node))
-        return {};
+        return refuse_bare_instance(at);
     const std::string place = m_arena.place(document_arena::offset_of(at.node));
     if(too_deep)
         return unexpected(nested_too_deep(max_element_depth, at.path, place));
     if(!is_bare(at.node))
         return unexpected(mixed_content(at.node.name(), has_element_child(at.node) ? "child elements" : "attributes", place));
     return unexpected(at.path.empty() ? text_in_named_root(at.node.name(), place) : text_in_container(at.path, place));
+}
+
+expected<void, config_source_error> document_walk::refuse_bare_instance(const site &at) const
+{
+    if(!is_bare(at.node) || !m_projection.is_repeated_container(m_projection.canonical(at.path).declared))
+        return {};
+    return unexpected(empty_repeated_element(at.path, m_arena.place(document_arena::offset_of(at.node))));
 }
 
 expected<void, config_source_error> document_walk::visit_attributes(const site &at, sibling_ledger &given)

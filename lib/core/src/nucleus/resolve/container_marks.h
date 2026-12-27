@@ -17,9 +17,9 @@
 namespace nucleus {
 
 // An empty container element is folded as an empty value at the container's path, so that layers, selection and scope treat it
-// as they treat any entry. It leaves before references resolve, and only constraint groups see it again. No other value can be
-// there, since the admission refuses a value on a container. The admission counts each mark it stores, so a load without one
-// skips the scan.
+// as they treat any entry. It leaves before references resolve, and only constraint groups and the check for required fields see
+// it again. No other value can be there, since the admission refuses a value on a container. The admission counts each mark it
+// stores, so a load without one skips the scan.
 class container_marks
 {
 public:
@@ -34,6 +34,8 @@ public:
     void withdraw(keyspace &building, provenance &prov) { m_marks = withdrawn_from(building, prov); }
 
     bool withdrew_any() const { return !m_marks.empty(); }
+
+    const std::vector<std::string> &withdrawn() const { return m_marks; }
 
     // The fold stores a mark as an owned empty string, so its text, not its tag, tells it apart.
     std::vector<std::string> withdrawn_from(keyspace &building, provenance &prov) const

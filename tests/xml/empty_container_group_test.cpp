@@ -16,6 +16,8 @@
 #include "nucleus/schema/schema.h"
 #include "nucleus/schema/constraint_group.h"
 
+#include "nucleus/runtime/runtime_source.h"
+
 #include "nucleus/keyspace/entry.h"
 #include "nucleus/keyspace/value.h"
 
@@ -115,7 +117,7 @@ TEST_CASE("an empty container element belongs to its instance", "[xml][structura
           both_active);
 }
 
-TEST_CASE("an empty container element is seen by no other check and is not emitted", "[xml][structural][group]")
+TEST_CASE("an empty container element is seen by constraint groups and the check for required fields alone and is not emitted", "[xml][structural][group]")
 {
     const config_space space  = servers(bounded(group_bound::exactly, 1));
     const load_result  result = load_document(space, in_server("<auth><tls/><mode>${rel:tls ?? none}</mode></auth>"));
@@ -138,8 +140,8 @@ TEST_CASE("an empty container element is seen by no other check and is not emitt
 
     const config_space hosts = servers([](config_space_builder &builder)
                                        { REQUIRE(builder.register_element(required_element("h", anchor::keyspace("cluster/server/node")))); });
-    CHECK(loaded(hosts, in_server("<node><tls/></node>")) == "loaded");
-    CHECK(loaded(hosts, in_server("<node><tls/></node><node><h>1</h></node>")) == "loaded cluster/server/node[1]/h=1");
+    CHECK(loaded(hosts, in_server("<node><tls/></node>")) == refused("required field 'cluster/server/node[0]/h' is missing"));
+    CHECK(loaded(hosts, in_server("<node><tls/></node><node><h>1</h></node>")) == refused("required field 'cluster/server/node[0]/h' is missing"));
     CHECK(loaded(hosts, in_server("<node><tls><ca>c</ca></tls></node>")) == refused("required field 'cluster/server/node[0]/h' is missing"));
 }
 
@@ -154,4 +156,17 @@ TEST_CASE("a source of its own reports an empty container element as an empty el
     CHECK(marked(servers(bounded(group_bound::exactly, 1, anchor::keyspace("cluster/server/node"))), {"cluster/server/node[0]"}) == "loaded");
     CHECK(marked(servers([](config_space_builder &) {}, true), {"cluster/server"}) == "loaded");
     CHECK(outcome_with_reason(load_values(space, {{"cluster/server/auth/tls", ""}})) == refused("path 'cluster/server/auth/tls' names a container, which carries no value of its own"));
+}
+
+TEST_CASE("the required fields of a server that a source names by an empty container alone are judged", "[xml][structural][required]")
+{
+    const config_space hosts = servers([](config_space_builder &builder)
+                                       { REQUIRE(builder.register_element(required_element("host", anchor::keyspace("cluster/server")))); }, true);
+    CHECK(marked(hosts, {"cluster/server[0]/auth"}) == refused("required field 'cluster/server[0]/host' is missing"));
+
+    const auto beside = [&hosts](const std::string &path)
+    { return outcome_with_reason(load_config(hosts, source_stack{runtime_source({{path, "h"}}), marking_source{{"cluster/server[0]/auth"}}})); };
+    CHECK(beside("cluster/server[1]/host") == refused("required field 'cluster/server[0]/host' is missing"));
+    CHECK(beside("cluster/server/host") == "loaded cluster/server[0]/host=h");
+    CHECK(beside("cluster/server[0]/host") == "loaded cluster/server[0]/host=h");
 }

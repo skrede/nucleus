@@ -116,7 +116,13 @@ How it realizes the seams:
   for [constraint groups](constraint-groups.md#absent-containers). A CDATA section is text
   even when it is empty, so one on a container is refused like any other value there. An
   undeclared element is always passed on, also when it is empty or holds only empty
-  containers, so the load refuses it instead of losing it.
+  containers, so the load refuses it instead of losing it. A repeated container element
+  without an attribute, a child element or character data, such as `<node/>`, is refused
+  with `errc::malformed_source`, in every instance and whatever is selected:
+  `the repeated element 'cluster/node[0]' is empty, at line 1, column 10`. One that holds
+  only empty containers, `<node><tls/></node>`, is an instance, and its required fields are
+  judged. A repeated leaf without text is the empty string, and `<server/>` on the
+  container that holds the primary key adds nothing.
 - **Inheritance.** It is the only shipped source that participates in
   inheritance chains, via two grammar attributes:
   - `inherit=` on the **document root** populates `inheritance()`:

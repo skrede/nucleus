@@ -62,6 +62,8 @@ private:
 
     expected<void, config_source_error> check_shape(const site &at) const;
 
+    expected<void, config_source_error> refuse_bare_instance(const site &at) const;
+
     expected<void, config_source_error> visit_attributes(const site &at, sibling_ledger &given);
 
     expected<void, config_source_error> visit_attribute(const site &at, const pugi::xml_attribute &attribute, sibling_ledger &given);

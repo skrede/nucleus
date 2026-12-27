@@ -35,6 +35,11 @@ inline config_source_error text_in_container(std::string_view path, std::string_
     return malformed_at(place, nucleus::format("element '{}' is a declared container but carries only character data", detail::displayed_text(path)));
 }
 
+inline config_source_error empty_repeated_element(std::string_view path, std::string_view place)
+{
+    return malformed_at(place, nucleus::format("the repeated element '{}' is empty", detail::displayed_text(path)));
+}
+
 inline config_source_error text_in_named_root(std::string_view element, std::string_view place)
 {
     return malformed_at(place, nucleus::format("xml source: named-space root element '{}' carries character "

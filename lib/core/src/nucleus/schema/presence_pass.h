@@ -57,10 +57,10 @@ public:
         const std::optional<key_path> scope    = multiplying_scope(in.schema.elements(), container);
         if(scope && !has_primary_key(in.schema.elements(), scope->str()))
             require_per_instance(in, declared.str(), scope->str(), out);
-        else if(!scope || ordinal_named_container(in.schema, in.keys).empty())
+        else if(!scope || ordinal_named_container(in.schema, in.occupied).empty())
             require_once(in, declared.str(), out);
         else
-            for(const std::string &instance : lacking_instances(in.schema, in.keys, *scope, declared))
+            for(const std::string &instance : lacking_instances(in.schema, in.occupied, *scope, declared))
                 out.push_back(missing(join_segment(instance, declared.relative_to(*scope).str())));
     }
 
@@ -101,7 +101,7 @@ private:
         if(!scope_path)
             return;
         const std::string relative = declared.substr(scope.size() + 1);
-        for(const std::string &instance : instances_of(in.schema, in.keys, *scope_path))
+        for(const std::string &instance : instances_of(in.schema, in.occupied, *scope_path))
         {
             const std::string member  = join_segment(instance, relative);
             const bool        carried = std::ranges::any_of(in.keys,

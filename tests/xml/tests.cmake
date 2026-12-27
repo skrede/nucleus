@@ -33,6 +33,10 @@ nucleus_add_test(xml_root_attribute_test
     SOURCES root_attribute_test.cpp
     LINK nucleus::xml nucleus::runtime)
 
+nucleus_add_test(xml_empty_instance_test
+    SOURCES empty_instance_test.cpp required_in_marked_instance_test.cpp
+    LINK nucleus::xml nucleus::runtime)
+
 nucleus_add_test(keyed_projection_test LINK nucleus::xml)
 nucleus_add_test(keyed_selection_test LINK nucleus::xml)
 nucleus_add_test(instance_key_test LINK nucleus::xml nucleus::runtime)

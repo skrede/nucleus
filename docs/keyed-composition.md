@@ -64,12 +64,14 @@ writes into closes up. With `cluster/server/a/node[5]/port=1`, an inherited
 `cluster/server/node[3]/label=L` moves to `node[0]` and the instance's own node to `node[1]`; where
 `a` gives no node, the inherited one stays at `node[3]`. An instance that a
 [command-line override](cli-grammar.md#ordinal-segment-rule--repeated-containers) adds closes up with
-the others there, but an override alone makes no container close up. Layering does not reorder surviving
-instances, and an instance that resolves no value leaves no gap in a container that closes up: a
-selected strain holding `<route/><route>…</route>` resolves the second element's content at
-`route[0]`. A repeated container outside any selected strain keeps the gap: `<node/><node>…</node>`
-resolves the second element's content at `node[1]`. Every moved value retains its recorded
-provenance at the new ordinal. See the
+the others there, but an override alone makes no container close up. Layering does not reorder
+surviving instances, and an instance whose values the scope policy all keeps out leaves no gap in a
+container that closes up. One that a document gives with an empty container alone is an instance
+like any other and keeps its ordinal: a selected strain holding
+`<route><tls/></route><route><port>1</port></route>` resolves the second element's content at
+`route[1]`, as a repeated container outside a selected strain does. A document with an empty
+repeated element, such as `<route/>`, is refused. Every moved value retains its recorded provenance
+at the new ordinal. See the
 [constraint-group error channels](constraint-groups.md#error-channels) for the public codes used by
 duplicate-identifier and uniqueness failures.
 

@@ -129,24 +129,21 @@ additions. Entries describe behavior, not internals.
   an empty one, and is refused. An empty element on a leaf still stores the empty string.
   Constraint groups count the container as present, as under 0.4.2: a `validate_group` on
   it runs, and it is an active member of `mutually_exclusive`, `at_most`, `exactly`,
-  `at_least` and a `choice`, so `<tls/>` still chooses a mode. Nothing else sees it. A tree
-  reference to it finds no target, where 0.4.2 read the empty string, and an identity group
-  no longer counts `<r><tls/></r>` as a member that lacks its identifier; each can turn a
-  clean load into a failure or the reverse. A repeated instance that holds only empty
-  container elements is no instance for `required`: with `h` required in the repeated
-  `node`, `<node><tls/></node>` loads, where 0.4.2 refused it with "required field
-  'cluster/server/node[0]/h' is missing", which turns a failure into a clean load. A later
-  instance keeps its ordinal, so `<node><tls/></node><node><h>1</h></node>` loads
-  `cluster/server/node[1]/h=1`. A repeated instance of a later source that holds only
-  empty container elements replaces no instance of an earlier source at its ordinal, and
-  its elements join that instance: `<node><auth/></node>` above
+  `at_least` and a `choice`, so `<tls/>` still chooses a mode. The repeated instance that
+  holds it still has its required fields checked. Nothing else sees it. A tree reference
+  to it finds no target, where 0.4.2 read the empty string, and an identity group no
+  longer counts `<r><tls/></r>` as a member that lacks its identifier; each can turn a
+  clean load into a failure or the reverse. A repeated instance of a later source that
+  holds only empty container elements replaces no instance of an earlier source at its
+  ordinal, and its elements join that instance: `<node><auth/></node>` above
   `<node><port>1</port></node><node><port>2</port></node>` loads `cluster/node[0]/port=1`
   and `cluster/node[1]/port=2`, where 0.4.2 replaced the first instance with
-  `cluster/node[0]/auth` as the empty string &mdash; a silent value change. An instance
-  that holds a value beside such an element still replaces the earlier one whole. A group
-  therefore sees the elements of both: with `exactly(1)` over `tls` and `plain` on the
-  repeated `node`, `<node><plain/></node>` above `<node><tls><ca>c</ca></tls></node>` is
-  refused for two active members in `cluster/server/node[0]`, where 0.4.2 loaded
+  `cluster/node[0]/auth` as the empty string &mdash; a silent value change. With `port`
+  required in `node`, 0.4.2 refused that load, which turns a failure into a clean load. An
+  instance that holds a value beside such an element still replaces the earlier one whole.
+  A group therefore sees the elements of both: with `exactly(1)` over `tls` and `plain` on
+  the repeated `node`, `<node><plain/></node>` above `<node><tls><ca>c</ca></tls></node>`
+  is refused for two active members in `cluster/server/node[0]`, where 0.4.2 loaded
   `cluster/server/node[0]/plain` as the empty string, which turns a previously clean load
   into a failure. An empty element that the strain scope admits no longer hides what a
   source the scope keeps out displaced beneath it, on a container that does not repeat as
@@ -155,14 +152,13 @@ additions. Entries describe behavior, not internals.
   server `b` and holds `<tls><ca>d</ca></tls>` in `a`, the load gives
   `cluster/server/tls/ca=c`, where 0.4.2 loaded `cluster/server/tls` as the empty string
   and no `cluster/server/tls/ca` &mdash; a silent value change. An emitted document leaves
-  the element out, where 0.4.2
-  refused to emit the configuration, so a group that only the element satisfied refuses the
-  document when it is loaded again. A document source of your own reports such a node with
-  the new `value::empty_element()`; an empty string on a container is refused, where 0.4.2
-  stored it. An empty element on the container that holds the primary key, such as
-  `<server/>`, names no instance and is not present for a group, where 0.4.2 stored the
-  empty string and counted it; this can turn a clean load into a failure. One on a repeated
-  container, such as `<node/>`, adds nothing, as under 0.4.2.
+  the element out, where 0.4.2 refused to emit the configuration, so a group that only the
+  element satisfied refuses the document when it is loaded again. A document source of
+  your own reports such a node with the new `value::empty_element()`; an empty string on a
+  container is refused, where 0.4.2 stored it. An empty element on the container that
+  holds the primary key, such as `<server/>`, names no instance and is not present for a
+  group, where 0.4.2 stored the empty string and counted it; this can turn a clean load
+  into a failure.
 - **An XML child element named `extend` of a repeated instance is now read like any other
   element.** Under 0.4.2 `<node><extend>x</extend></node>` dropped it without an error;
   only the attribute `extend=` is grammar. It is refused with `errc::schema_violation` when
@@ -758,6 +754,17 @@ additions. Entries describe behavior, not internals.
   Keep one of the two values, or give each instance its key. Anonymous instances that share
   no value still give one template, and the ordinals of repeated elements still continue
   from one instance to the next.
+- **An empty repeated instance is now refused.** `<node/>` on a repeated container, also with
+  white space or comments in it, fails the load with `errc::malformed_source` naming its
+  ordinal and its place: `the repeated element 'cluster/node[0]' is empty, at line 1,
+  column 10`. The check covers every instance, selected or not. 0.4.2 loaded
+  `<node/><node><port>1</port></node>` as `cluster/node[1]/port=1`, with a gap, and inside a
+  named instance `<route/><route><port>1</port></route>` as `cluster/server/route[0]/port=1`,
+  without one. This turns a previously clean load into a failure. Remove the element or give
+  it content. An instance with an attribute or a child element is not empty:
+  `<node port=""/>` and `<node><tls/></node>` load, the second if `node` requires no field.
+  Where `<node/>` only skipped an instance of an earlier source, `<node><tls/></node>` does so
+  too. A repeated leaf `<tag/>` still loads as the empty string.
 - **A key given twice in one instance is now refused.**
   `<server name="a"><name>b</name></server>` and a second `<name>` fail the load with
   `errc::malformed_source` naming both places, also where the two values are equal. 0.4.2
