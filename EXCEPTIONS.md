@@ -94,7 +94,7 @@ current working branch.
 | | Over the line ceiling | Over the function ceiling |
 |---|---|---|
 | Before the resolution-context and schema-registry decomposition | 46 units | 62 functions in 25 files |
-| Now | 47 units | 34 functions in 19 files |
+| Now | 46 units | 32 functions in 18 files |
 
 Two units left the register: `resolution_context.h` fell from 1890 lines to 196, and
 `schema_registry.h` from 534 to 178. The twenty-nine units split out of them are all inside both
@@ -133,7 +133,8 @@ Three over-ceiling functions have since gone, one each from `xml_source.cpp`,
 `schema_query_context.h` and `configuration_space.cpp`, when every path came to be canonicalized
 by one rule. The units split out are inside both ceilings. `schema_query_context.h` has since
 left the function table: it now asks the schema's projection for a node's role instead of deriving
-it. The other two files keep a row.
+it. `xml_source.cpp` has since left both tables, because the walk over the elements of a document
+became a class of small functions in a unit of its own. `configuration_space.cpp` keeps a row.
 
 The "before" figures needed a correction before they could be compared against. The earlier
 tables covered C++ files only, while the gate has always measured CMake units by name as well;
@@ -196,12 +197,11 @@ None.
 
 ## Carried — library files over the 200-line ceiling
 
-12 of 192 units.
+11 of 220 units.
 
 | File | Lines |
 |---|---|
 | `lib/core/src/nucleus/resolve/configuration_space.cpp` | 661 |
-| `lib/xml/src/nucleus/xml/xml_source.cpp` | 566 |
 | `lib/core/include/nucleus/detail/expected.h` | 543 |
 | `lib/core/include/nucleus/config.h` | 487 |
 | `lib/core/include/nucleus/schema/converters.h` | 392 |
@@ -328,12 +328,11 @@ example's output, so a shorter walkthrough would mean editing the gate that chec
 
 ## Carried — library functions over the 25-line ceiling
 
-34 functions across 19 files. Listed per file, since a file's largest function is the one that
+32 functions across 18 files. Listed per file, since a file's largest function is the one that
 sets the decomposition problem.
 
 | File | Functions over ceiling | Longest |
 |---|---|---|
-| `lib/xml/src/nucleus/xml/xml_source.cpp` | 2 | 189 |
 | `lib/core/src/nucleus/resolve/chain_walker.h` | 2 | 94 |
 | `lib/core/src/nucleus/tokenizer/resolver_scope.cpp` | 3 | 69 |
 | `lib/core/src/nucleus/tokenizer/tree_resolver_scope.cpp` | 4 | 66 |

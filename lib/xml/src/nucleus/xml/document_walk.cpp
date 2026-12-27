@@ -1,0 +1,166 @@
+#include "document_walk.h"
+#include "instance_key.h"
+#include "element_shape.h"
+#include "reader_faults.h"
+#include "declared_shape.h"
+#include "empty_instance.h"
+#include "extend_attr_rule.h"
+#include "inherit_attr_rule.h"
+
+#include "nucleus/format.h"
+
+#include "nucleus/keyspace/entry.h"
+#include "nucleus/keyspace/canonical_path.h"
+
+#include <optional>
+
+namespace nucleus::xml {
+
+namespace {
+
+// The walk recurses once for each level, so without a cap the document would choose the depth of the stack.
+constexpr std::size_t max_element_depth = 64;
+
+}
+
+document_walk::document_walk(const schema_projection &projection, const capability_descriptor &caps, config_source_batch &batch)
+        : m_batch(batch)
+        , m_caps(caps)
+        , m_projection(projection)
+        , m_ordinals()
+        , m_keys()
+{
+}
+
+expected<void, config_source_error> document_walk::run(const pugi::xml_node &root, const std::string &path)
+{
+    const site at{root, path, {}, 0, true, false};
+    if(path.empty())
+        return walk(at);
+    if(!is_leaf_element(root, path, m_projection))
+        return walk_undropped(at);
+    visit_leaf(at);
+    return {};
+}
+
+expected<void, config_source_error> document_walk::walk(const site &at)
+{
+    if(auto r = check_shape(at); !r)
+        return r;
+    if(auto r = visit_attributes(at); !r)
+        return r;
+    for(const pugi::xml_node &child : at.node.children())
+        if(child.type() == pugi::node_element)
+            if(auto r = visit_child(at, child); !r)
+                return r;
+    return {};
+}
+
+expected<void, config_source_error> document_walk::walk_undropped(const site &at)
+{
+    const std::size_t before = m_batch.entries.size();
+    if(auto r = walk(at); !r)
+        return r;
+    refuse_empty_instance(m_batch.entries, before, at.path, m_caps, m_projection);
+    return {};
+}
+
+// The walk reads the attributes and the children of an element, never its own text, so text here would be lost.
+expected<void, config_source_error> document_walk::check_shape(const site &at)
+{
+    if(at.depth > max_element_depth)
+        return unexpected(nested_too_deep(max_element_depth, at.path));
+    if(!has_text_content(at.node))
+        return {};
+    if(!is_bare(at.node))
+        return unexpected(mixed_content(at.node.name(), has_element_child(at.node) ? "child elements" : "attributes"));
+    return unexpected(text_in_container(at.path));
+}
+
+expected<void, config_source_error> document_walk::visit_attributes(const site &at)
+{
+    std::set<std::string_view> seen;
+    for(const pugi::xml_attribute &attribute : at.node.attributes())
+    {
+        if(!seen.insert(attribute.name()).second)
+            return unexpected(duplicate_attribute(attribute.name(), at.node.name()));
+        if(auto r = visit_attribute(at, attribute); !r)
+            return r;
+    }
+    return {};
+}
+
+expected<void, config_source_error> document_walk::visit_attribute(const site &at, const pugi::xml_attribute &attribute)
+{
+    const std::string_view name = attribute.name();
+    if(name == "inherit" && !at.is_root)
+        return unexpected(misplaced_inherit(at.node.name()));
+    if(name == "inherit")
+        return check_inherit_attr(name, attribute.value(), at.node.name());
+    if(name == "extend" && !at.may_extend)
+        return unexpected(misplaced_extend(at.node.name()));
+    // Under an empty path an attribute would become a top-level key, so those of a named root are dropped.
+    if(name == "extend" || name == at.key_field || at.path.empty())
+        return {};
+    m_batch.entries.push_back(make_entry(extended_path(at.path, name), value::view(std::string_view(attribute.value())), m_caps));
+    return {};
+}
+
+expected<void, config_source_error> document_walk::visit_child(const site &parent, const pugi::xml_node &child)
+{
+    const site at{child, extended_path(parent.path, child.name()), {}, parent.depth + 1, false, false};
+    if(is_leaf_element(child, at.path, m_projection))
+    {
+        if(parent.key_field != child.name())
+            visit_leaf(at);
+        return {};
+    }
+    if(const std::string *const field = m_projection.key_of(at.path))
+        if(const std::optional<value> key = keyed_value(child, *field))
+            return visit_keyed(at, *field, *key);
+    if(m_projection.is_repeated_container(m_projection.canonical(at.path).declared))
+        return visit_repeated(at);
+    return walk_undropped(at);
+}
+
+void document_walk::visit_leaf(const site &at)
+{
+    const bool empty = holds_nothing(at.node, at.path, m_projection);
+    m_batch.entries.push_back(make_entry(at.path, empty ? value::empty_element() : read_leaf_value(at.node), m_caps));
+}
+
+expected<void, config_source_error> document_walk::visit_keyed(const site &at, const std::string &field, const value &key)
+{
+    if(auto r = check_instance_key(m_projection, at.path, key.text()); !r)
+        return r;
+    if(!m_keys[at.path].emplace(key.text()).second)
+        return unexpected(duplicate_key(key.text(), at.path));
+    if(auto r = record_extend(at, key.text()); !r)
+        return r;
+    const site instance{at.node, extended_path(at.path, key.text()), field, at.depth, false, true};
+    m_batch.entries.push_back(make_entry(extended_path(instance.path, field), key, m_caps));
+    return walk(instance);
+}
+
+expected<void, config_source_error> document_walk::visit_repeated(const site &at)
+{
+    // The fold refuses this disposition for every repeated container, whatever the attribute says.
+    if(at.node.attribute("extend"))
+        m_batch.dispositions.push_back({m_projection.canonical(at.path).declared, {}, extend_strength::narrow});
+    const std::size_t ordinal = m_ordinals[at.path]++;
+    return walk(site{at.node, nucleus::format("{}[{}]", at.path, ordinal), {}, at.depth, false, true});
+}
+
+expected<void, config_source_error> document_walk::record_extend(const site &at, std::string_view key)
+{
+    const pugi::xml_attribute attribute = at.node.attribute("extend");
+    if(!attribute)
+        return {};
+    const expected<extend_strength, config_source_error> strength = extend_strength_of(attribute.value(), at.node.name());
+    if(!strength)
+        return unexpected(strength.error());
+    m_batch.dispositions.push_back({at.path, std::string(key), strength.value()});
+    return {};
+}
+
+}

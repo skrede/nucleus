@@ -198,9 +198,8 @@ if(NOT NUCLEUS_HAVE_STD_FORMAT_FLOAT)
     target_link_libraries(nucleus_core PUBLIC fmt::fmt)
 endif()
 
-# xml: a format module that wraps pugixml. pugixml is PRIVATE-linked and reachable
-# only inside lib/xml/src, so core (which cannot even see this target) never pulls
-# it. Public adapter headers live under nucleus/xml/. Built on demand.
+# xml: a format module, built on demand. pugixml is PRIVATE-linked and reachable only
+# inside lib/xml/src, so core never pulls it; the public headers are in nucleus/xml/.
 if(NUCLEUS_BUILD_SOURCE_XML)
     include(FetchContent)
     FetchContent_Declare(
@@ -236,6 +235,7 @@ if(NUCLEUS_BUILD_SOURCE_XML)
             xml/src/nucleus/xml/xml_reader.cpp
             xml/src/nucleus/xml/xml_source.cpp
             xml/src/nucleus/xml/xml_emitter.cpp
+            xml/src/nucleus/xml/document_walk.cpp
             xml/src/nucleus/xml/xml_compatibility.cpp
             xml/src/nucleus/xml/xml_template_renderer.cpp
             xml/src/nucleus/xml/xml_document_renderer.cpp
