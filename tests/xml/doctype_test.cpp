@@ -20,6 +20,11 @@ std::string not_expanded(const std::string &place)
     return "xml source: failed to parse input: a reference to a parameter entity is not expanded, so its declarations would be lost; write them out in its place, at " + place;
 }
 
+std::string not_allowed(const std::string &place)
+{
+    return "xml source: failed to parse input: a conditional section ('<![') is not allowed in the DOCTYPE of a document; remove it, at " + place;
+}
+
 std::string with_subset(const std::string &subset)
 {
     return "<!DOCTYPE server [" + subset + "]>";
@@ -89,6 +94,27 @@ TEST_CASE("of an attribute-list declaration and a reference to a parameter entit
 {
     check_refused(with_subset(attribute_list + "%n;") + server_text, not_supported("line 1, column 19"));
     check_refused(with_subset("%n;" + attribute_list) + server_text, not_expanded("line 1, column 19"));
+}
+
+// XML allows one in an external subset alone: https://www.w3.org/TR/xml/#NT-conditionalSect
+TEST_CASE("a conditional section in a DOCTYPE is refused at its place", "[xml]")
+{
+    check_refused(with_subset("<![IGNORE[\"]]>" + attribute_list + "<!--\"-->") + "<server/>", not_allowed("line 1, column 19"));
+    check_refused(with_subset("<![IGNORE[\"]]>%d;<!--\"-->") + server_text, not_allowed("line 1, column 19"));
+    check_refused(with_subset("<!ELEMENT server ANY>\n <![INCLUDE[ ]]>") + server_text, not_allowed("line 2, column 2"));
+    check_refused(with_subset("<!-- <![ --><?p <![?><!ENTITY n '<!['><![CDATA[a]]>") + server_text, not_allowed("line 1, column 57"));
+    check_refused("<!DOCTYPE server <![IGNORE[ ]]>>" + server_text, not_allowed("line 1, column 18"));
+    check_refused(server_text + "\n" + with_subset("<![INCLUDE[ ]]>"), not_allowed("line 2, column 19"));
+    check_refused(with_subset("<![INCLUDE[" + attribute_list + "]]>") + server_text, not_allowed("line 1, column 19"));
+    check_refused(with_subset(attribute_list + "<![INCLUDE[ ]]>") + server_text, not_supported("line 1, column 19"));
+}
+
+TEST_CASE("text that only looks like a conditional section loads", "[xml]")
+{
+    for(const std::string subset : {"<!-- <![IGNORE[\" ]]> -->", "<?p <![INCLUDE[ ]]>?>", "<!ENTITY n '<![IGNORE[ ]]>'>", "<!ENTITY n \"<![\">", "<! [IGNORE[ ]]>"})
+        check_loaded(with_subset(subset) + server_text);
+    check_loaded("<!DOCTYPE server SYSTEM '<!['>" + server_text);
+    check_loaded(with_subset("") + server_with("<![CDATA[<![IGNORE[]]>"), "<![IGNORE[");
 }
 
 TEST_CASE("a percent sign that refers to no parameter entity loads", "[xml]")

@@ -701,7 +701,7 @@ additions. Entries describe behavior, not internals.
   text without a word and refused only a CDATA section with content. This turns a
   previously clean load into a failure. Remove the text, or put it in a comment. Comments,
   processing instructions, white space, a declaration at the start and a DOCTYPE load there as
-  before, apart from what the entries on the DOCTYPE and on a misplaced declaration name.
+  before, apart from what the entries on the DOCTYPE and on the declaration name.
 - **A NUL character after the root element is now refused.** The load fails with
   `errc::malformed_source`, in UTF-16 and UTF-32 as in UTF-8. 0.4.2 stopped reading there
   and ignored the NUL and everything after it. This turns a previously clean load into a
@@ -712,7 +712,7 @@ additions. Entries describe behavior, not internals.
   column; so does half a surrogate pair in UTF-16. 0.4.2 loaded the broken text, or dropped
   the half pair. This turns a previously clean load into a failure. Save the file as UTF-8, or
   declare `encoding="ISO-8859-1"` if it is latin1. UTF-8, UTF-16, UTF-32 and latin1 load as
-  before, apart from the next two entries.
+  before, apart from the next three entries.
 - **A document that declares an encoding the reader does not know is now refused if it holds
   a byte above 0x7F.** With `encoding="GBK"`, `encoding="windows-1252"` or any other name but
   `UTF-8`, `UTF8`, `ISO-8859-1` and `latin1`, the load fails with `errc::malformed_source`
@@ -721,6 +721,15 @@ additions. Entries describe behavior, not internals.
   letter and an accented letter of windows-1252 as a broken byte. This turns a previously
   clean load into a failure. Save the document as UTF-8 and declare that. A document of ASCII
   alone loads as before, whatever it declares.
+- **A malformed XML declaration at the start is now refused in a document that holds a byte
+  above 0x7F.** A declaration may hold only `version`, `encoding` and `standalone`, each at most
+  once. With anything else in it, as in `<?xml version="1.0" Encoding="GBK"?>` or
+  `<?xml/ encoding="GBK"?>`, the load fails with `errc::malformed_source` naming the line and
+  column of the first such byte. 0.4.2 ignored what it did not know and read the text as UTF-8, so
+  two bytes of GBK loaded as a Cyrillic letter. This turns a previously clean load into a
+  failure, also where the text is UTF-8, as behind `<?xml version="1.0" foo="1"?>`. Correct the
+  declaration, or remove it if the document is UTF-8. A document of ASCII alone loads as before,
+  and so do `<?xml?>` and `<?xml version="2.0"?>`.
 - **A declared latin1 is now also read behind white space, and without quotes.** 0.4.2 ignored
   a declaration that follows a blank or an empty line, or that says `encoding=latin1`, and
   read the text as UTF-8. Bytes that are UTF-8 there, contrary to the declaration, now load
@@ -732,7 +741,7 @@ additions. Entries describe behavior, not internals.
   `errc::malformed_source` naming the line and column of the declaration. 0.4.2 ignored it,
   so `<server/>` loaded without the `host` that the declaration gives it. This turns a
   previously clean load into a failure. Remove the declaration, and write each attribute at
-  its element. A DOCTYPE without one loads as before, apart from the next entry.
+  its element. A DOCTYPE without one loads as before, apart from the next two entries.
 - **A reference to a parameter entity in the DOCTYPE is now refused.**
   `<!DOCTYPE server [<!ENTITY % d "<!ATTLIST server host CDATA 'a'>"> %d;]>` fails the load with
   `errc::malformed_source` naming the line and column of `%d;`, whatever the entity holds and
@@ -741,6 +750,13 @@ additions. Entries describe behavior, not internals.
   declarations out in place of the reference, or remove it. A parameter entity that nothing
   refers to loads as before, and so does `%d;` in a comment, a processing instruction or a
   quoted literal.
+- **A conditional section in the DOCTYPE is now refused.** `<![IGNORE[` and `<![INCLUDE[`, which
+  XML does not allow in the DOCTYPE of a document, fail the load with `errc::malformed_source`
+  naming the line and column. 0.4.2 ignored the section and every attribute list, so
+  `<!DOCTYPE server [<![IGNORE["]]><!ATTLIST server host CDATA "a"><!--"-->]><server/>` loaded
+  without `host`. This turns a previously clean load into a failure. Remove the section, and
+  write what it held at its place. The same text in a comment, a processing instruction or a
+  quoted literal loads as before, and so does a CDATA section in the content.
 - **An XML declaration that is not at the start of the document is now refused.** Behind a
   comment, a processing instruction, a DOCTYPE, an element or a first declaration, and inside an
   element or a DOCTYPE, `<?xml version="1.0"?>` fails the load with `errc::malformed_source`

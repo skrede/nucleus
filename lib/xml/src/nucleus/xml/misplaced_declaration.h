@@ -3,29 +3,16 @@
 
 #include "doctype.h"
 #include "formatting.h"
-#include "xml_grammar.h"
 #include "text_position.h"
 #include "declared_encoding.h"
 
 #include <pugixml.hpp>
 
 #include <cstddef>
-#include <cstdint>
 #include <optional>
 #include <string_view>
 
 namespace nucleus::xml {
-
-// XML 1.0, PITarget: https://www.w3.org/TR/xml/#NT-PITarget. The name `xml` is reserved in any case. Like the parser, this
-// takes every character above U+007F for a part of the name.
-inline bool is_declaration(std::string_view markup)
-{
-    constexpr std::string_view start = "<?xml";
-    if(!equal_in_any_case(markup.substr(0, start.size()), start))
-        return false;
-    const std::uint32_t next = markup.size() == start.size() ? 0 : static_cast<std::uint8_t>(markup[start.size()]);
-    return next <= 0x7F && !in_ranges(xml_name_start_ranges, next) && !in_ranges(xml_name_extra_ranges, next);
-}
 
 // `text` starts with a '<' outside a DOCTYPE. In a tag a '>' inside a quoted value ends nothing.
 inline std::size_t length_of_markup(std::string_view text)

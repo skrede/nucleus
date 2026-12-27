@@ -44,12 +44,15 @@ inline bool is_parameter_entity_reference(std::string_view text)
     return first > 0x7F || in_ranges(xml_name_start_ranges, first);
 }
 
-// The first declaration or reference in a DOCTYPE by which a document would lose a value without an error.
+// The first markup in a DOCTYPE by which a document would lose a value without an error.
 inline std::optional<text_fault> doctype_fault(std::string_view doctype)
 {
     for(std::size_t offset = 0; offset < doctype.size(); offset += length_of_part(doctype.substr(offset)))
     {
         const std::string_view rest = doctype.substr(offset);
+        // XML 1.0, conditionalSect: https://www.w3.org/TR/xml/#NT-conditionalSect. Only an external subset may hold one.
+        if(rest.starts_with("<!["))
+            return text_fault{offset, "a conditional section ('<![') is not allowed in the DOCTYPE of a document; remove it"};
         // XML 1.0, AttlistDecl: https://www.w3.org/TR/xml/#NT-AttlistDecl
         if(rest.starts_with("<!ATTLIST"))
             return text_fault{offset, "an attribute-list declaration ('<!ATTLIST') is not supported; write each attribute at its element"};

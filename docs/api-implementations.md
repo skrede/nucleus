@@ -102,14 +102,21 @@ How it realizes the seams:
   byte order mark or white space before it does no harm. Anywhere else, behind a comment, a
   DOCTYPE or an element, inside either of the last two, or behind a first declaration, it is
   refused with `errc::malformed_source` at its place, whether it names an encoding or not. So
-  is one that writes the name in capital letters, `<?XML`, at the start too.
+  is one that writes the name in capital letters, `<?XML`, at the start too. A declaration at
+  the start may hold only `version`, `encoding` and `standalone`, each at most once. With
+  anything else in it, such as `Encoding="GBK"`, the `/` of `<?xml/ encoding="GBK"?>`, or a
+  quotation mark or a `=` that belongs to no value, the reader cannot tell the encoding, so a
+  document that also holds a byte above 0x7F is refused in the same way at the first such
+  byte.
 - **Attribute lists.** An attribute-list declaration (`<!ATTLIST`) in the DOCTYPE is refused
   with `errc::malformed_source` at its place, because it can give an attribute a default or
   change its value, and the reader applies neither. The same text in a comment, a processing
   instruction or a quoted literal does not count. A reference to a parameter entity, such as
   `%d;`, is refused in the same way: the reader never expands it, so an attribute list in the
   text of the entity would be lost without an error. Write the declarations out in its place.
-  A parameter entity that is declared and not referred to does no harm. An external subset is
+  A parameter entity that is declared and not referred to does no harm. A conditional section
+  (`<![IGNORE[` or `<![INCLUDE[`) is refused at its place too: XML allows none in the DOCTYPE of
+  a document, and a quotation mark in it could hide an attribute list. An external subset is
   never read, so an attribute list there has no effect either.
 - **View-node model.** Every value is a view into the pugixml document arena
   (zero-copy), and `pull()` pins that arena in the batch's `retained_buffer` —
@@ -211,8 +218,10 @@ These edge behaviors are deliberate:
   so white space written that way is always kept.
 - **Some departures from XML load.** The reader accepts:
   - a raw `<` inside an attribute value, `]]>` in text, and `--` inside a comment;
-  - a malformed declaration at the start, or a malformed processing instruction, such as
-    `<?xml?>`, `<?xml version="2.0"?>` or `<?p& x?>`;
+  - a declaration that lacks a part or a quotation mark, or gives an unknown version, such as
+    `<?xml?>`, `<?xml version="2.0"?>` or `<?xml encoding=latin1?>`, and in a document of ASCII
+    alone any malformed one at the start;
+  - a malformed processing instruction, such as `<?p& x?>`;
   - a declaration behind white space, whose encoding counts;
   - a DOCTYPE behind the root element, a second one, one without a name, and one with
     malformed content;
@@ -220,11 +229,16 @@ These edge behaviors are deliberate:
     `<!ENTITY n "a & b">` or `<!ENTITY n "%d;">`, which is not judged;
   - a name with a character above U+007F that XML does not allow in names, such as U+00D7.
 
-  Two of these can change or lose a value without an error, both in markup so malformed that
-  no XML parser may read it. A declaration at the start in which the reader finds no
-  `encoding`, such as `<?xml version="1.0" Encoding="GBK"?>` or `<?xml/ encoding="GBK"?>`,
-  leaves the text to be read as UTF-8. And in a DOCTYPE, a quotation mark inside a conditional
-  section (`<![IGNORE[`), which XML does not allow there, can hide an attribute list behind it.
+  The reader takes such markup as it is written, so a slip in it can still hide something
+  without an error:
+  - `<?xmlversion="1.0" encoding="GBK"?>`, without white space behind `xml`, is a processing
+    instruction and no declaration, so the text is read as UTF-8. The same holds for an encoding
+    inside the quoted value of `version`.
+  - In a DOCTYPE, a quotation mark that is one too many, as in `<!ENTITY n "a"">`, reaches to
+    the next one, and an attribute list or a reference between the two is not seen. Neither is
+    one that is misspelled, such as `<!attlist`.
+  - A comment that lacks its `-->` ends with the next comment, and the elements between are part
+    of it. An attribute value that lacks its closing quotation mark reaches to the next one.
 - **Extension matching is case-sensitive.** A parser registered for `.xml`
   does not match a file named `config.XML`. On case-insensitive filesystems
   (Windows, default macOS) the on-disk name and the registered extension can
