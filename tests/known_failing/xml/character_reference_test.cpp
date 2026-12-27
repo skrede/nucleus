@@ -36,7 +36,7 @@ std::string host_attribute(const std::string &content)
 
 }
 
-TEST_CASE("a reference to a non-XML character is refused", "[known_failing][xml][!shouldfail]")
+TEST_CASE("a reference to a non-XML character is refused", "[xml]")
 {
     const std::vector<std::string> texts{host_element("a&#0;b"), host_attribute("&#0;b"), host_element("a&#1;b"),
                                          host_element("a&#xFFFE;b"), host_element("a&#xD800;b"), host_element("a&#x110000;b")};
@@ -50,7 +50,7 @@ TEST_CASE("a reference to an XML character loads and a reference in CDATA stays 
     REQUIRE(outcomes(server_space(), host_element("<![CDATA[a&#0;b]]>")) == std::vector<std::string>(2, "loaded server/host=a&#0;b"));
 }
 
-TEST_CASE("a reference to an unknown entity is refused", "[known_failing][xml][!shouldfail]")
+TEST_CASE("a reference to an unknown entity is refused", "[xml]")
 {
     REQUIRE(accepted(server_space(), {host_element("&name;"), host_attribute("&name;")}) == std::vector<std::string>{});
 }

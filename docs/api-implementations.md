@@ -133,15 +133,25 @@ See [`examples/xml/xml.cpp`](../examples/xml/xml.cpp),
 
 ### Well-formedness and discovery stances
 
-Three edge behaviors are deliberate and documented rather than defended against
-in code:
+These edge behaviors are deliberate:
 
-- **Undeclared XML entities load as literal text.** pugixml does not expand
-  entity references, so an undeclared `&foo;` reaches the keyspace as the
-  literal characters `&foo;` rather than being expanded or rejected. This is
-  XXE-safe by construction — no external entity is ever fetched — which is the
-  right posture for hostile input; it is imperfect for honest input that meant a
-  declared entity, and dedicated detection is deferred.
+- **A reference names a character, or the document is refused.** In text and in attribute
+  values every `&` starts one of the five entities that XML predefines (`&amp;`, `&lt;`,
+  `&gt;`, `&quot;`, `&apos;`) or a numeric reference to a character that
+  [XML 1.0](https://www.w3.org/TR/xml/#charsets) allows. Anything else returns
+  `errc::malformed_source` with the place of the `&`: a bare `&`, `&#;`, `&#0;`, and a
+  reference to any other entity, also to one that the document's own DTD declares.
+  Entities are never expanded and nothing external is ever fetched, so a document cannot
+  read a file or a URL through an entity. A DOCTYPE without such a reference loads. Write a
+  literal `&` as `&amp;`; in a CDATA section, a comment or a processing instruction it is
+  plain text.
+- **White space alone is dropped from a value without an error.** `<host>   </host>` loads
+  as the empty string, and white space alone between two comments inside a value is lost,
+  so `x<!-- c --> <!-- d -->y` loads as `xy`: the value changes and nothing reports it. A
+  CDATA section or a reference such as `&#32;` keeps the white space.
+- **Some departures from XML load.** The reader accepts a raw `<` inside an attribute
+  value, `]]>` in text, `--` inside a comment, and a DOCTYPE behind the root element. None
+  of them changes a value.
 - **Extension matching is case-sensitive.** A parser registered for `.xml`
   does not match a file named `config.XML`. On case-insensitive filesystems
   (Windows, default macOS) the on-disk name and the registered extension can

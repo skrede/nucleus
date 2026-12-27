@@ -1,6 +1,8 @@
 #ifndef HPP_GUARD_NUCLEUS_XML_XML_READER_H
 #define HPP_GUARD_NUCLEUS_XML_XML_READER_H
 
+#include "document_text.h"
+
 #include "nucleus/expected.h"
 
 #include "nucleus/config_source/config_source.h"
@@ -12,8 +14,6 @@
 #include <string_view>
 
 namespace nucleus::xml {
-
-expected<std::string, config_source_error> read_document_file(const std::string &path);
 
 // Owns a parsed document and the UTF-8 text it was parsed from. The text is kept for positions only: every string a view
 // points to lives in the document, so this object must outlive every such view.
@@ -39,6 +39,16 @@ private:
     expected<void, config_source_error> check_top_level() const;
 
     config_source_error second_root(const pugi::xml_node &first, const pugi::xml_node &second) const;
+
+    expected<void, config_source_error> decode_values();
+
+    expected<void, config_source_error> decode_attributes(const pugi::xml_node &element);
+
+    // `holder` is a text node or an attribute; its value starts at `value_offset` of the text.
+    template<typename Holder>
+    expected<void, config_source_error> decode_value(Holder holder, std::size_t value_offset);
+
+    config_source_error reference_error(std::size_t value_offset, std::string_view value, const text_fault &fault) const;
 
     std::size_t offset_of_text(const pugi::xml_node &node) const;
 

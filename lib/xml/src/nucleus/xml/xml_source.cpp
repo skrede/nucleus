@@ -2,6 +2,7 @@
 
 #include "xml_reader.h"
 #include "instance_key.h"
+#include "document_file.h"
 #include "empty_instance.h"
 #include "inherit_attr_rule.h"
 
@@ -69,9 +70,8 @@ bool has_element_child(const pugi::xml_node &node)
 // True when a text/CDATA child carries content that must not be silently dropped.
 // A CDATA section always counts: it is an explicit, retained value carrier -- the
 // emitter writes a whitespace-only value as CDATA precisely so it survives the
-// round-trip. Plain pcdata counts only when it holds a non-whitespace byte, because
-// pugixml's default parse flags discard whitespace-only pcdata before it reaches the
-// tree, so any whitespace-only pcdata still present is incidental and carries no value.
+// round-trip. Plain pcdata counts only when it holds a non-whitespace byte: the parser
+// drops white space alone, so only references such as `&#32;` still leave some here.
 bool is_content_node(const pugi::xml_node &node)
 {
     if(node.type() == pugi::node_cdata)

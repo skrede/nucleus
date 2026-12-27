@@ -715,6 +715,23 @@ additions. Entries describe behavior, not internals.
   surrogate pair in UTF-16. 0.4.2 loaded the broken text, or dropped the half pair. This
   turns a previously clean load into a failure. Save the file as UTF-8, or declare
   `encoding="ISO-8859-1"` if it is latin1. UTF-8, UTF-16, UTF-32 and latin1 load as before.
+- **A `&` that starts no reference is now refused.** `a & b`, `a&b`, `&foo` without a
+  semicolon, `&#;` and `&#X41;` fail the load with `errc::malformed_source` naming the line
+  and column, in text and in attribute values, a primary key and `inherit` included. 0.4.2
+  loaded each of them as literal text. This turns a previously clean load into a failure.
+  Write `&amp;`, or put the text into a CDATA section, where a `&` is plain text as before.
+- **A reference to a character that XML does not allow is now refused.** `&#0;`, `&#xD800;`
+  and `&#x110000;` fail the load with `errc::malformed_source` naming the line and column.
+  0.4.2 loaded `a&#0;b` as `a`, `&#x110000;` as invalid UTF-8, and a number of twenty digits
+  as some other character. This turns a previously clean load into a failure. Remove the
+  reference; if its text was meant, write `&amp;#0;`, or put it into a CDATA section.
+  `&#13;` loads as a carriage return as before.
+- **A reference to an entity that XML does not predefine is now refused.** `&n;` fails the
+  load with `errc::malformed_source` naming the line and column, whether or not the
+  document's DTD declares `n`; declared entities are not supported. 0.4.2 loaded `&n;` as
+  literal text. This turns a previously clean load into a failure. Write the text that the
+  entity stands for; if `&n;` itself was meant, write `&amp;n;`, or put it into a CDATA
+  section. A DOCTYPE without such a reference loads as before.
 - **Errors about a malformed document give line and column in place of a byte offset.** Both
   count characters from 1 in the original text. A document without an element now says
   `document has no root element`, and one with a second root element names the place of

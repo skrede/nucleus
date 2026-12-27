@@ -1,4 +1,5 @@
 #include "xml_reader.h"
+#include "references.h"
 #include "document_text.h"
 #include "text_position.h"
 
@@ -7,54 +8,19 @@
 
 #include "nucleus/utility/display_controls.h"
 
-#include <array>
 #include <cstdint>
-#include <fstream>
-#include <istream>
 #include <utility>
 #include <optional>
-#include <filesystem>
-#include <system_error>
 
 namespace nucleus::xml {
 
 namespace {
 
-// Without parse_fragment the parser drops text beside the root element and reports success.
-constexpr std::uint32_t parse_options = pugi::parse_default | pugi::parse_fragment;
+// Without parse_fragment the parser drops text beside the root element and reports success. With parse_escapes it leaves a
+// wrong reference as text, or turns it into broken text, without an error.
+constexpr std::uint32_t parse_options = (pugi::parse_default & ~pugi::parse_escapes) | pugi::parse_fragment;
 
 constexpr std::string_view cdata_start = "<![CDATA[";
-
-config_source_error unreadable(const std::string &path, std::string_view reason)
-{
-    return {errc::unreadable_source, nucleus::format("xml source: cannot read file '{}': {}", detail::displayed_text(path), reason)};
-}
-
-// Opening a FIFO would wait for a writer, so the kind of the file is judged first.
-expected<void, config_source_error> check_regular_file(const std::string &path)
-{
-    std::error_code                    code;
-    const std::filesystem::file_status status = std::filesystem::status(path, code);
-    if(status.type() == std::filesystem::file_type::not_found)
-        return unexpected(unreadable(path, "the file was not found"));
-    if(status.type() == std::filesystem::file_type::none)
-        return unexpected(unreadable(path, code.message()));
-    if(!std::filesystem::is_regular_file(status))
-        return unexpected(unreadable(path, "it is not a regular file"));
-    return {};
-}
-
-std::string read_to_end(std::istream &in)
-{
-    std::string            bytes;
-    std::array<char, 8192> chunk{};
-    while(in)
-    {
-        in.read(chunk.data(), static_cast<std::streamsize>(chunk.size()));
-        bytes.append(chunk.data(), static_cast<std::size_t>(in.gcount()));
-    }
-    return bytes;
-}
 
 std::optional<unit_layout> layout_of(pugi::xml_encoding encoding)
 {
@@ -67,22 +33,15 @@ std::optional<unit_layout> layout_of(pugi::xml_encoding encoding)
     return std::nullopt;
 }
 
+pugi::xml_node next_in_document(pugi::xml_node node)
+{
+    if(const pugi::xml_node child = node.first_child())
+        return child;
+    while(node && !node.next_sibling())
+        node = node.parent();
+    return node.next_sibling();
 }
 
-expected<std::string, config_source_error> read_document_file(const std::string &path)
-{
-    if(auto regular = check_regular_file(path); !regular)
-        return unexpected(regular.error());
-    std::ifstream in(path, std::ios::binary);
-    if(!in)
-        return unexpected(unreadable(path, "the file cannot be opened"));
-    std::string bytes = read_to_end(in);
-    // Not every standard library reports a read error on the stream; a text shorter than its file shows it too.
-    std::error_code      code;
-    const std::uintmax_t size = std::filesystem::file_size(path, code);
-    if(in.bad() || code || bytes.size() < size)
-        return unexpected(unreadable(path, "the file could not be read to its end"));
-    return bytes;
 }
 
 expected<void, config_source_error> document_arena::load(std::string bytes)
@@ -99,7 +58,9 @@ expected<void, config_source_error> document_arena::load(std::string bytes)
         parsed = parse(pugi::encoding_utf8);
     if(!parsed)
         return unexpected(malformed(static_cast<std::size_t>(parsed.offset), parsed.description()));
-    return check_top_level();
+    if(auto top_level = check_top_level(); !top_level)
+        return top_level;
+    return decode_values();
 }
 
 std::string document_arena::place(std::size_t offset) const
@@ -156,6 +117,51 @@ std::size_t document_arena::offset_of_text(const pugi::xml_node &node) const
     if(node.type() == pugi::node_cdata)
         return offset - cdata_start.size();
     return m_text.find_first_not_of(" \t\r\n", offset);
+}
+
+// The depth of the document is not capped yet, so recursion could exhaust the stack.
+expected<void, config_source_error> document_arena::decode_values()
+{
+    for(pugi::xml_node node = m_document.first_child(); node; node = next_in_document(node))
+    {
+        if(auto attributes = decode_attributes(node); !attributes)
+            return attributes;
+        if(node.type() != pugi::node_pcdata)
+            continue;
+        if(auto text = decode_value(node, static_cast<std::size_t>(node.offset_debug())); !text)
+            return text;
+    }
+    return {};
+}
+
+expected<void, config_source_error> document_arena::decode_attributes(const pugi::xml_node &element)
+{
+    for(const pugi::xml_attribute &attribute : element.attributes())
+    {
+        const auto from_name = static_cast<std::size_t>(attribute.value() - attribute.name());
+        if(auto value = decode_value(attribute, offset_of(element, attribute) + from_name); !value)
+            return value;
+    }
+    return {};
+}
+
+template<typename Holder>
+expected<void, config_source_error> document_arena::decode_value(Holder holder, std::size_t value_offset)
+{
+    const std::string_view value = holder.value();
+    if(value.find('&') == std::string_view::npos)
+        return {};
+    const auto decoded = decoded_references(value);
+    if(!decoded)
+        return unexpected(reference_error(value_offset, value, decoded.error()));
+    if(!holder.set_value(decoded->c_str()))
+        return unexpected(config_source_error{errc::malformed_source, "xml source: the document does not fit into memory"});
+    return {};
+}
+
+config_source_error document_arena::reference_error(std::size_t value_offset, std::string_view value, const text_fault &fault) const
+{
+    return malformed(offset_in_source(m_text, value_offset, value, fault.offset), fault.reason);
 }
 
 config_source_error document_arena::malformed(std::size_t offset, std::string_view reason) const
