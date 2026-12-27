@@ -700,8 +700,8 @@ additions. Entries describe behavior, not internals.
   the load with `errc::malformed_source` naming the line and column. 0.4.2 dropped plain
   text without a word and refused only a CDATA section with content. This turns a
   previously clean load into a failure. Remove the text, or put it in a comment. Comments,
-  processing instructions, the declaration, a DOCTYPE without an attribute list and white
-  space load there as before.
+  processing instructions, white space, a declaration at the start and a DOCTYPE load there as
+  before, apart from what the entries on the DOCTYPE and on a misplaced declaration name.
 - **A NUL character after the root element is now refused.** The load fails with
   `errc::malformed_source`, in UTF-16 and UTF-32 as in UTF-8. 0.4.2 stopped reading there
   and ignored the NUL and everything after it. This turns a previously clean load into a
@@ -732,7 +732,24 @@ additions. Entries describe behavior, not internals.
   `errc::malformed_source` naming the line and column of the declaration. 0.4.2 ignored it,
   so `<server/>` loaded without the `host` that the declaration gives it. This turns a
   previously clean load into a failure. Remove the declaration, and write each attribute at
-  its element. A DOCTYPE without one loads as before.
+  its element. A DOCTYPE without one loads as before, apart from the next entry.
+- **A reference to a parameter entity in the DOCTYPE is now refused.**
+  `<!DOCTYPE server [<!ENTITY % d "<!ATTLIST server host CDATA 'a'>"> %d;]>` fails the load with
+  `errc::malformed_source` naming the line and column of `%d;`, whatever the entity holds and
+  whether or not it is declared. 0.4.2 ignored the reference, so `<server/>` loaded without the
+  `host` that the entity gives it. This turns a previously clean load into a failure. Write the
+  declarations out in place of the reference, or remove it. A parameter entity that nothing
+  refers to loads as before, and so does `%d;` in a comment, a processing instruction or a
+  quoted literal.
+- **An XML declaration that is not at the start of the document is now refused.** Behind a
+  comment, a processing instruction, a DOCTYPE, an element or a first declaration, and inside an
+  element or a DOCTYPE, `<?xml version="1.0"?>` fails the load with `errc::malformed_source`
+  naming its line and column. So does one written `<?XML`, at the start too. 0.4.2 ignored such a
+  declaration with its encoding, so two bytes of GBK behind `<!-- c --><?xml version="1.0"
+  encoding="GBK"?>` loaded as a Cyrillic letter. This turns a previously clean load into a
+  failure. Move the declaration to the start, write it in lower case, or remove it. One behind
+  white space or a byte order mark still loads, and so do processing instructions such as
+  `<?xml-stylesheet?>`.
 - **A `&` that starts no reference is now refused.** `a & b`, `a&b`, `&foo` without a
   semicolon, `&#;` and `&#X41;` fail the load with `errc::malformed_source` naming the line
   and column, in text and in attribute values, a primary key and `inherit` included. 0.4.2
@@ -894,6 +911,11 @@ additions. Entries describe behavior, not internals.
 - **A FIFO given as a document is now refused at once.** The load fails with
   `errc::unreadable_source`, as for a directory. 0.4.2 waited until something opened the
   FIFO for writing, and then refused it. This turns a hang into a failure.
+- **A document path that Windows cannot convert is now an unreadable file.** A path in
+  `load_options::document_paths`, or one that a document inherits, whose bytes are not valid in
+  the active code page fails the load with `errc::unreadable_source` and quotes the path. 0.4.2
+  let an exception out of `load_config`. Give the path in the encoding of that code page. On
+  other systems nothing changes.
 
 ### Keyed-merge collections
 

@@ -15,6 +15,11 @@ std::string not_supported(const std::string &place)
     return "xml source: failed to parse input: an attribute-list declaration ('<!ATTLIST') is not supported; write each attribute at its element, at " + place;
 }
 
+std::string not_expanded(const std::string &place)
+{
+    return "xml source: failed to parse input: a reference to a parameter entity is not expanded, so its declarations would be lost; write them out in its place, at " + place;
+}
+
 std::string with_subset(const std::string &subset)
 {
     return "<!DOCTYPE server [" + subset + "]>";
@@ -63,9 +68,41 @@ TEST_CASE("the text of an attribute-list declaration is no declaration in a comm
     check_loaded("<!DOCTYPE server SYSTEM \"<!ATTLIST\">" + server_text);
 }
 
+// XML 1.0 Fifth Edition, PEReference: https://www.w3.org/TR/xml/#NT-PEReference
+TEST_CASE("a reference to a parameter entity in a DOCTYPE is refused at its place", "[xml]")
+{
+    check_refused(with_subset("<!ENTITY % d \"<!ATTLIST server host CDATA 'dflt'>\"> %d;") + "<server/>", not_expanded("line 1, column 71"));
+    check_refused(with_subset("<!ENTITY % d SYSTEM \"d.ent\">\n%d;") + server_text, not_expanded("line 2, column 1"));
+    check_refused(with_subset("%n;") + server_text, not_expanded("line 1, column 19"));
+    check_refused(with_subset("<!-- %a; --><?p %b;?>%_c;") + server_text, not_expanded("line 1, column 40"));
+    check_refused(with_subset("%\xC3\xA9;") + server_text, not_expanded("line 1, column 19"));
+    check_refused(server_text + "\n" + with_subset("%n;"), not_expanded("line 2, column 19"));
+}
+
+// XML allows no reference there: https://www.w3.org/TR/xml/#wfc-PEinInternalSubset
+TEST_CASE("a reference to a parameter entity inside a declaration is refused too", "[xml]")
+{
+    check_refused(with_subset("<!ELEMENT server %content;>") + server_text, not_expanded("line 1, column 36"));
+}
+
+TEST_CASE("of an attribute-list declaration and a reference to a parameter entity the first is reported", "[xml]")
+{
+    check_refused(with_subset(attribute_list + "%n;") + server_text, not_supported("line 1, column 19"));
+    check_refused(with_subset("%n;" + attribute_list) + server_text, not_expanded("line 1, column 19"));
+}
+
+TEST_CASE("a percent sign that refers to no parameter entity loads", "[xml]")
+{
+    for(const std::string subset : {"<!ENTITY % d \"<!ELEMENT server ANY>\">", "<!ENTITY\n%\td SYSTEM 'd.ent'>", "<!-- %d; -->", "<?p %d;?>", "<!ENTITY n \"%d;\">", "<!ENTITY % d '%e;'>", "%", "% d;"})
+        check_loaded(with_subset(subset) + server_text);
+    check_loaded("<!DOCTYPE server SYSTEM \"a%20b.dtd\">" + server_text);
+    check_loaded("<!DOCTYPE server PUBLIC \"%p;\" '%b.dtd'>" + server_text);
+    check_loaded("<server><host>%d;</host></server>", "%d;");
+}
+
 TEST_CASE("a DOCTYPE without an attribute-list declaration loads", "[xml]")
 {
-    for(const std::string subset : {"", " ", "<!ELEMENT server ANY>", "<!ENTITY n \"b\">", "<!NOTATION n SYSTEM \"n\">", "%n;", "<!attlist server host CDATA \"d\">"})
+    for(const std::string subset : {"", " ", "<!ELEMENT server ANY>", "<!ENTITY n \"b\">", "<!NOTATION n SYSTEM \"n\">", "<!attlist server host CDATA \"d\">"})
         check_loaded(with_subset(subset) + server_text);
     for(const std::string doctype : {"<!DOCTYPE>", "<!DOCTYPE server>", "<!DOCTYPE server PUBLIC \"p\" 's'>", "<!DOCTYPE server><!DOCTYPE server>"})
         check_loaded(doctype + server_text + doctype);

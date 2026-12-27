@@ -80,8 +80,7 @@ TEST_CASE("what only looks like a declared encoding declares none", "[xml]")
     for(const std::string start : {"<?xml version=\"encoding='GBK'\"?>", "<?xml version=\"encoding='latin1'\"?>", "<?xml version=\"1.0\" my-encoding=\"GBK\"?>",
                                    "<?xml version=\"1.0\"?><!-- encoding=\"GBK\" -->", "<?xml-stylesheet encoding=\"GBK\"?>"})
         check_loaded(start + document, e_acute_in_utf8);
-    check_loaded("<!-- c -->" + declaration + document, e_acute_in_utf8);
-    check_loaded(document + declaration, e_acute_in_utf8);
+    check_loaded("<!-- " + declaration + " -->" + document, e_acute_in_utf8);
 }
 
 TEST_CASE("the encoding that a document in UTF-16 or UTF-32 declares is not judged", "[xml]")

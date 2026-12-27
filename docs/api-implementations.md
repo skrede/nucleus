@@ -98,14 +98,19 @@ How it realizes the seams:
   with `errc::malformed_source` at its first byte above 0x7F, even in a comment, because the
   reader cannot tell which character that byte means. An encoding that writes every character
   in 7 bits, such as UTF-7, cannot be told from ASCII, so its text loads as it stands:
-  `+AOk-` stays `+AOk-`.
+  `+AOk-` stays `+AOk-`. The declaration may stand only at the start of the document, where a
+  byte order mark or white space before it does no harm. Anywhere else, behind a comment, a
+  DOCTYPE or an element, inside either of the last two, or behind a first declaration, it is
+  refused with `errc::malformed_source` at its place, whether it names an encoding or not. So
+  is one that writes the name in capital letters, `<?XML`, at the start too.
 - **Attribute lists.** An attribute-list declaration (`<!ATTLIST`) in the DOCTYPE is refused
   with `errc::malformed_source` at its place, because it can give an attribute a default or
   change its value, and the reader applies neither. The same text in a comment, a processing
-  instruction or a quoted literal does not count. So a declaration that stands in the literal
-  of a parameter entity is not seen, also where the DOCTYPE refers to that entity, and its
-  defaults are missing without an error. An external subset is never read, so one there has no
-  effect either.
+  instruction or a quoted literal does not count. A reference to a parameter entity, such as
+  `%d;`, is refused in the same way: the reader never expands it, so an attribute list in the
+  text of the entity would be lost without an error. Write the declarations out in its place.
+  A parameter entity that is declared and not referred to does no harm. An external subset is
+  never read, so an attribute list there has no effect either.
 - **View-node model.** Every value is a view into the pugixml document arena
   (zero-copy), and `pull()` pins that arena in the batch's `retained_buffer` —
   the [buffer lifetime contract](api-extending.md#buffer), honored. This is the
@@ -206,20 +211,20 @@ These edge behaviors are deliberate:
   so white space written that way is always kept.
 - **Some departures from XML load.** The reader accepts:
   - a raw `<` inside an attribute value, `]]>` in text, and `--` inside a comment;
-  - a malformed declaration or processing instruction, such as `<?xml?>`,
-    `<?xml version="2.0"?>` or `<?p& x?>`;
+  - a malformed declaration at the start, or a malformed processing instruction, such as
+    `<?xml?>`, `<?xml version="2.0"?>` or `<?p& x?>`;
   - a declaration behind white space, whose encoding counts;
-  - a second declaration, one behind a comment, a DOCTYPE or an element, one inside an
-    element, and one that starts with `<?XML`, whose encoding is not read;
   - a DOCTYPE behind the root element, a second one, one without a name, and one with
     malformed content;
-  - a reference in a literal of a DOCTYPE, such as `<!ENTITY n "&#0;">` or
-    `<!ENTITY n "a & b">`, which is not judged;
+  - a reference in a literal of a DOCTYPE, such as `<!ENTITY n "&#0;">`,
+    `<!ENTITY n "a & b">` or `<!ENTITY n "%d;">`, which is not judged;
   - a name with a character above U+007F that XML does not allow in names, such as U+00D7.
 
-  Only the declaration whose encoding is not read can change a value: the text is read as
-  UTF-8, so bytes of another encoding are refused or, where they happen to be valid UTF-8,
-  load as other characters. Declare the encoding at the start of the document.
+  Two of these can change or lose a value without an error, both in markup so malformed that
+  no XML parser may read it. A declaration at the start in which the reader finds no
+  `encoding`, such as `<?xml version="1.0" Encoding="GBK"?>` or `<?xml/ encoding="GBK"?>`,
+  leaves the text to be read as UTF-8. And in a DOCTYPE, a quotation mark inside a conditional
+  section (`<![IGNORE[`), which XML does not allow there, can hide an attribute list behind it.
 - **Extension matching is case-sensitive.** A parser registered for `.xml`
   does not match a file named `config.XML`. On case-insensitive filesystems
   (Windows, default macOS) the on-disk name and the registered extension can

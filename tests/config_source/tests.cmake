@@ -10,5 +10,7 @@ nucleus_add_test(path_text_test)
 # The inherit declaration is only observable through a source that carries one, so the chain is
 # exercised against a real XML document layered over env.
 if(NUCLEUS_BUILD_SOURCE_XML)
-    nucleus_add_test(inherit_chain_test LINK nucleus::xml nucleus::env)
+    nucleus_add_test(inherit_chain_test
+        SOURCES inherit_chain_test.cpp unconvertible_path_test.cpp
+        LINK nucleus::xml nucleus::env)
 endif()

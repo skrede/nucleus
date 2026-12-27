@@ -6,6 +6,7 @@
 #include "reader_faults.h"
 #include "text_position.h"
 #include "declared_encoding.h"
+#include "misplaced_declaration.h"
 
 #include "nucleus/error.h"
 #include "nucleus/format.h"
@@ -63,6 +64,8 @@ expected<void, config_source_error> document_arena::load(std::string bytes)
 // White space is formatting only as long as the references are not decoded, and beside the root it is no character data.
 expected<void, config_source_error> document_arena::check_document()
 {
+    if(const auto declaration = misplaced_declaration(m_text, m_document))
+        return unexpected(malformed(*declaration, "an XML declaration may stand only at the start of the document, as '<?xml' in lower case"));
     for(pugi::xml_node node = m_document.root(); node; node = next_in_document(node))
         drop_formatting(node);
     if(auto top_level = check_top_level(); !top_level)
@@ -118,11 +121,10 @@ expected<void, config_source_error> document_arena::check_top_level() const
 
 expected<void, config_source_error> document_arena::check_doctype(const pugi::xml_node &doctype) const
 {
-    const std::optional<std::size_t> declaration = attribute_list_declaration(doctype.value());
-    if(!declaration)
+    const std::optional<text_fault> fault = doctype_fault(doctype.value());
+    if(!fault)
         return {};
-    return unexpected(malformed(static_cast<std::size_t>(doctype.offset_debug()) + *declaration,
-                                "an attribute-list declaration ('<!ATTLIST') is not supported; write each attribute at its element"));
+    return unexpected(malformed(static_cast<std::size_t>(doctype.offset_debug()) + fault->offset, fault->reason));
 }
 
 std::size_t document_arena::offset_of_text(const pugi::xml_node &node) const
