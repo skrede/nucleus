@@ -458,6 +458,14 @@ them, and the message names both places:
 `'cluster/server/port' is given twice, at line 2, column 9 and line 3, column 9`. The
 ordinals of repeated elements continue from one anonymous instance to the next.
 
+An undeclared element beneath an anonymous instance is read as a key, so
+`<server><a><port>2</port></a></server>` gives the port of the instance `a`. Beside a
+`<server name="a">` that gives no port, both load as one instance. If it gives one too, the
+value stands twice, and the document is refused in the same way, whichever of the two comes
+first: `'cluster/server/a/port' is given twice, at line 1, column 27 and line 1, column 61`.
+A field of the template is not such a value: `<server><port>1</port></server>` beside it still
+loads.
+
 A plain field of the named instance wins over the inherited one. Of a repeated container,
 inheritance fills in whole instances, never fields within one, and of a repeated leaf the
 whole list. If the instance gives [single elements](keyed-composition.md#the-three-modes)

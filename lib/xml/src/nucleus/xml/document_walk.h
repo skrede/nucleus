@@ -37,7 +37,7 @@ class document_walk
         std::size_t      depth;
         bool             is_root;
         bool             may_extend;
-        // Beneath an instance without a key, so another one may give the same path.
+        // Beneath an instance of a keyed container, so another instance may give the same path.
         bool shared;
     };
 
@@ -60,9 +60,7 @@ private:
 
     expected<void, config_source_error> walk_undropped(const site &at);
 
-    expected<void, config_source_error> check_shape(const site &at) const;
-
-    expected<void, config_source_error> refuse_bare_instance(const site &at) const;
+    expected<void, config_source_error> visit_container(site at);
 
     expected<void, config_source_error> visit_attributes(const site &at, sibling_ledger &given);
 

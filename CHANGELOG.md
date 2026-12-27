@@ -791,6 +791,16 @@ additions. Entries describe behavior, not internals.
   Keep one of the two values, or give each instance its key. Anonymous instances that share
   no value still give one template, and the ordinals of repeated elements still continue
   from one instance to the next.
+- **A value given by a named instance and by an undeclared element that is read as its key
+  is now refused.** An element beneath an anonymous instance is read so:
+  `<server name="a"><port>1</port></server><server><a><port>2</port></a></server>` fails the
+  load with `errc::malformed_source` naming both places, in either order, at any depth, with
+  equal values, and whatever is selected. 0.4.2 loaded the value that stands last, here
+  `port=2`, without an error. This turns a previously clean load into a failure. Keep one of
+  the two values, or remove the undeclared element. The two instances still load together if
+  they share no value, and a named instance may still give a value of the template again. The
+  key counts as a value, so `<server name="a"/><server><a><name>b</name></a></server>`, which
+  0.4.2 loaded as `name=b`, is refused with the same code.
 - **An empty repeated instance is now refused.** `<node/>` on a repeated container, also with
   white space or comments in it, fails the load with `errc::malformed_source` naming its
   ordinal and its place: `the repeated element 'cluster/node[0]' is empty, at line 1,
@@ -817,8 +827,35 @@ additions. Entries describe behavior, not internals.
   `<engine host="h"><port>1</port></engine>` loads `host=h` and `port=1`, and a primary key
   written there loads, or is refused, as it does when written as a child. 0.4.2 loaded
   `port=1` alone &mdash; a silent value change. Without a schema every attribute of the root
-  loads this way. Remove an attribute whose value was not meant to take effect. A document
-  read without a space name loads as before.
+  loads this way. Remove an attribute whose value was not meant to take effect. In a document
+  read without a space name the attributes of the root gave their values before; what changes
+  there is the next entry.
+- **A later document whose root is the same keyed instance no longer changes that instance
+  under the default scope policy** &mdash; a silent value change. Without a space name, a root
+  that is the container with the primary key and gives its key is now read as that instance,
+  as it was inside another root such as `<cluster>`. Of
+  `<server name="a"><port>1</port></server>` and a later
+  `<server name="a"><port>2</port></server>` the stack loads `port=1`, where 0.4.2 loaded
+  `port=2`; a `host` that only the later document gives is left out as well. To keep the later
+  values, leave the key out of the later document, load with the scope policy
+  `container_open_until_next_strain`, or make the documents an inheritance chain in which the
+  derived root says `extend="wide"`.
+  - Documents for two instances, `<server name="a">` and `<server name="b">`, fail the load
+    with `errc::invalid_selection` unless one is selected, in a stack and in an inheritance
+    chain. 0.4.2 mixed both into one server, with the key `b` and every value that only the
+    document for `a` gives. This turns a previously clean load into a failure. Select an
+    instance.
+  - In an inheritance chain, a derived root `<server name="a">` over a base of the same key
+    fails the load with `errc::layering_violation`; 0.4.2 loaded it, with the values of the
+    derived document. This turns a previously clean load into a failure. Add `extend="wide"`
+    to keep those values, or `extend="narrow"` to keep those of the base.
+  - A root whose key cannot name an instance, such as `name=""`, `name="a/b"` or the name of a
+    declared field, fails the load with `errc::schema_violation`. 0.4.2 loaded it. This turns a
+    previously clean load into a failure. Correct the key.
+  - A selection now finds such a root, and `extend` is valid on it. 0.4.2 refused both.
+
+  A root without the key is read as before. So is the attribute `inherit` of a root, which
+  never gives a key, also where the key field has that name.
 - **The XML reader reports a name given twice, or an empty repeated instance, before the
   schema is asked.** Such a document returns `errc::malformed_source` also when the element
   concerned is undeclared. 0.4.2 refused an undeclared `<zzz/>` that stands twice in

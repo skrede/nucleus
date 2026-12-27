@@ -51,14 +51,19 @@ inline value read_leaf_value(const pugi::xml_node &node)
     return value::owned(std::move(joined));
 }
 
+inline std::optional<value> key_from_child(const pugi::xml_node &node, const std::string &key_field)
+{
+    if(const pugi::xml_node child = node.child(key_field.c_str()); child && !has_element_child(child))
+        return read_leaf_value(child);
+    return std::nullopt;
+}
+
 // Without a value the instance is anonymous. A key that is given but empty is returned, for the caller to refuse.
 inline std::optional<value> keyed_value(const pugi::xml_node &node, const std::string &key_field)
 {
     if(const pugi::xml_attribute attribute = node.attribute(key_field.c_str()))
         return value::view(std::string_view(attribute.value()));
-    if(const pugi::xml_node child = node.child(key_field.c_str()); child && !has_element_child(child))
-        return read_leaf_value(child);
-    return std::nullopt;
+    return key_from_child(node, key_field);
 }
 
 }

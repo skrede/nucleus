@@ -28,10 +28,11 @@ nucleus_add_test(xml_reader_unit_test
 
 nucleus_add_test(xml_sibling_test
     SOURCES sibling_test.cpp sibling_pull_test.cpp anonymous_template_test.cpp walk_refusal_test.cpp
+            shared_value_test.cpp
     LINK nucleus::xml nucleus::runtime)
 
 nucleus_add_test(xml_root_attribute_test
-    SOURCES root_attribute_test.cpp
+    SOURCES root_attribute_test.cpp keyed_root_test.cpp
     LINK nucleus::xml nucleus::runtime)
 
 nucleus_add_test(xml_empty_instance_test

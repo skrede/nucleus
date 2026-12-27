@@ -68,7 +68,8 @@ How it realizes the seams:
   of the root are top-level keys. The walk caps element nesting at 64 levels;
   deeper documents are rejected as malformed.
 - **Attributes of the root.** They are read like those of any other element, with and
-  without a space name; `inherit` is the only one that is grammar there. A namespace
+  without a space name. `inherit` is grammar there, and so is `extend` on a root that is a
+  [keyed instance](#keyed_root); no other attribute is. A namespace
   declaration is an attribute like any other, so a schema that does not declare
   `xmlns`, `xmlns:xsi` or `xsi:schemaLocation` refuses it with
   `errc::schema_violation`.
@@ -126,6 +127,14 @@ How it realizes the seams:
   the path segment, so a `/` inside a token counts too: `name="${rel:auth/user}"` is
   refused, `name="${rel:port}"` is not. An instance written `name="${env.K}"` is selected
   by that text, not by the value of `K`, even though it loads as `name=a` when `K` is `a`.
+- <a id="keyed_root"></a>**A keyed instance as the root.** Without a space name the root may
+  itself be the container that holds the primary key. If it gives its key, as an attribute or
+  as a child, it is read as that instance, just as it would be inside another root: a
+  selection finds it, the [scope policy](api-using.md#keying) covers it, and `extend` is valid
+  on it. So under the default policy a later document of the stack neither replaces a value of
+  the same instance nor adds one. A root without the key is a template. The attribute
+  `inherit` of a root never gives a key; where the key field has that name, write the key as a
+  child element.
 - **Empty elements.** An element without text, such as `<tls/>`, stores nothing when the
   schema declares children beneath it, and the empty string when it is a leaf. On a
   container it is passed on as `value::empty_element()`, which makes the container present
@@ -147,7 +156,8 @@ How it realizes the seams:
     fetches the named file through `load_options::make_document`);
     `inherit="none"` → `kind::opt_out`; absent → `kind::inherit_default`.
     Placing `inherit=` on any non-root element is a loud parse error.
-  - `extend=` on a **keyed instance element** emits an `extend_disposition`:
+  - `extend=` on a **keyed instance element**, also when that is the root, emits an
+    `extend_disposition`:
     `extend="narrow"` or `extend="wide"`; any other value is a loud parse
     error. Only the attribute is grammar: a child element named `extend` is read
     like any other element.
