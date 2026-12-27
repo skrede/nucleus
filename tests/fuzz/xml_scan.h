@@ -144,7 +144,8 @@ private:
             skip_space();
             const std::string_view quote = m_rest.starts_with('\'') ? "'" : "\"";
             m_seen.bad_references += count_bad_references(take_between(quote, quote));
-            m_seen.values += root && name == "inherit" ? 0 : 1;
+            if(!root || name != "inherit")
+                ++m_seen.values;
             ++count;
         }
         return count;
