@@ -36,12 +36,14 @@ nucleus::xml_source xml_of(const std::string &text)
 }
 
 TEST_CASE("a transparent root's children start one level below the root for the "
-          "depth cap", "[xml][robustness]")
+          "depth cap",
+          "[xml][robustness]")
 {
     // The named-space root contributes no path segment, so its children are the
     // first level the cap counts. Pinning both sides of the boundary keeps the
     // count from drifting by one when the root's own handling changes.
-    const auto nested = [](int levels) {
+    const auto nested = [](int levels)
+    {
         std::string doc = "<engine>";
         for(int i = 0; i < levels; ++i)
             doc += "<a>";
@@ -54,7 +56,7 @@ TEST_CASE("a transparent root's children start one level below the root for the 
     auto under = xml_of(nested(65));
     REQUIRE(under.with_space_name("engine").pull());
 
-    auto over = xml_of(nested(66));
+    auto over   = xml_of(nested(66));
     auto pulled = over.with_space_name("engine").pull();
     REQUIRE_FALSE(pulled);
     REQUIRE(pulled.error().message.find("depth cap") != std::string::npos);
@@ -68,9 +70,9 @@ TEST_CASE("a CDATA leaf value resolves like plain text", "[xml][robustness]")
     const nucleus::config_space space = nucleus::builder_result_test::built(builder);
 
     auto loaded = nucleus::load_config(space,
-        nucleus::source_stack{xml_of(
-            "<server><motd><![CDATA[a <b> & c]]></motd></server>")},
-        {});
+                                       nucleus::source_stack{xml_of(
+                                               "<server><motd><![CDATA[a <b> & c]]></motd></server>")},
+                                       {});
     REQUIRE(loaded);
     REQUIRE(loaded.value().get("server/motd") == "a <b> & c");
 }
@@ -81,17 +83,17 @@ TEST_CASE("a CDATA primary-key child element names its strain", "[xml][robustnes
     REQUIRE(builder.register_element(nucleus::element("cluster", anchor::root())));
     REQUIRE(builder.register_element(nucleus::element("server", anchor::keyspace("cluster"))));
     REQUIRE(builder.register_element(
-        nucleus::primary_key_element("name", anchor::keyspace("cluster/server"))));
+            nucleus::primary_key_element("name", anchor::keyspace("cluster/server"))));
     REQUIRE(builder.register_element(nucleus::element("port", anchor::keyspace("cluster/server"))));
     const nucleus::config_space space = nucleus::builder_result_test::built(builder);
 
     nucleus::load_options options;
     options.selection = "web";
-    auto loaded = nucleus::load_config(space,
-        nucleus::source_stack{xml_of(
-            "<cluster><server><name><![CDATA[web]]></name><port>80</port></server>"
-            "</cluster>")},
-        options);
+    auto loaded       = nucleus::load_config(space,
+                                             nucleus::source_stack{xml_of(
+                                               "<cluster><server><name><![CDATA[web]]></name><port>80</port></server>"
+                                                     "</cluster>")},
+                                             options);
     REQUIRE(loaded);
     REQUIRE(loaded.value().get("cluster/server/port") == "80");
 }
@@ -102,7 +104,7 @@ TEST_CASE("a parent the policy refuses is never read, and neither is its own par
     namespace probe = nucleus::chain_admissibility_test;
 
     const nucleus::config_space space = probe::chain_space();
-    auto log = std::make_shared<probe::probe_log>();
+    auto                        log   = std::make_shared<probe::probe_log>();
 
     nucleus::load_options options;
     options.document_paths        = {"child.xml"};
@@ -121,7 +123,7 @@ TEST_CASE("a parent the policy refuses is never read, and neither is its own par
 
     // The requested-set exemption and the single-visit short-circuit both survive
     // the reordering: parent.xml is now requested directly as well as reached.
-    auto exempt_log = std::make_shared<probe::probe_log>();
+    auto exempt_log        = std::make_shared<probe::probe_log>();
     options.document_paths = {"child.xml", "parent.xml"};
     options.make_document  = probe::probe_factory(probe::refused_middle_chain(), exempt_log);
 
@@ -133,13 +135,12 @@ TEST_CASE("a parent the policy refuses is never read, and neither is its own par
 TEST_CASE("an empty inherit attribute is a malformed declaration, not a parent path",
           "[xml][robustness]")
 {
-    auto empty = xml_of(R"(<cluster inherit=""><server><port>80</port></server></cluster>)");
+    auto empty  = xml_of(R"(<cluster inherit=""><server><port>80</port></server></cluster>)");
     auto pulled = empty.pull();
     REQUIRE_FALSE(pulled);
     REQUIRE(pulled.error().code == nucleus::errc::malformed_source);
     REQUIRE(pulled.error().message.find("cluster") != std::string::npos);
 
-    // A named-space envelope validates its root attributes on a separate path.
     auto named_root = xml_of(R"(<engine inherit=""><port>80</port></engine>)");
     REQUIRE_FALSE(named_root.with_space_name("engine").pull());
 

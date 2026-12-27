@@ -21,7 +21,7 @@ namespace nucleus::xml {
 inline expected<void, config_source_error>
 check_inherit_attr(const document_arena &arena, const pugi::xml_node &element, const pugi::xml_attribute &attribute)
 {
-    if(std::string_view(attribute.name()) != "inherit" || !std::string_view(attribute.value()).empty())
+    if(!std::string_view(attribute.value()).empty())
         return {};
     return unexpected(inherit_without_parent(element.name(), arena.place(document_arena::offset_of(element, attribute))));
 }

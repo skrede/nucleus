@@ -63,9 +63,15 @@ How it realizes the seams:
 
 - **Tree → keyspace.** Nested elements become `/`-separated key paths; an
   element's attributes and pure-text leaf children (plain character data or
-  CDATA sections) become values. The root element name anchors the path. The
-  walk caps element nesting at 64 levels; deeper documents are rejected as
-  malformed.
+  CDATA sections) become values. The root element name anchors the path; under
+  `with_space_name` it is checked and left out, so the children and the attributes
+  of the root are top-level keys. The walk caps element nesting at 64 levels;
+  deeper documents are rejected as malformed.
+- **Attributes of the root.** They are read like those of any other element, with and
+  without a space name; `inherit` is the only one that is grammar there. A namespace
+  declaration is an attribute like any other, so a schema that does not declare
+  `xmlns`, `xmlns:xsi` or `xsi:schemaLocation` refuses it with
+  `errc::schema_violation`.
 - **Errors.** A failed `pull()` distinguishes an unreadable file
   (`errc::unreadable_source`) from a malformed document
   (`errc::malformed_source`). For a malformed document the message holds the

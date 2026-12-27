@@ -763,6 +763,18 @@ additions. Entries describe behavior, not internals.
   `errc::malformed_source` naming both places, also where the two values are equal. 0.4.2
   took the attribute, or else the first child, and dropped the other without an error. This
   turns a previously clean load into a failure. Keep one of the two.
+- **An undeclared attribute on the root of a document in a named space is now refused.**
+  Under `with_space_name("engine")`, `<engine zzz="x">` fails the load with
+  `errc::schema_violation`, like an undeclared attribute of any other element. This includes
+  `xmlns`, `xmlns:xsi` and `xsi:schemaLocation`, which have no special meaning to the reader.
+  0.4.2 dropped the attribute without an error. This turns a previously clean load into a
+  failure. Remove the attribute, or declare it. `inherit` on the root is grammar as before.
+- **A declared attribute on the root of a document in a named space now gives its value.**
+  `<engine host="h"><port>1</port></engine>` loads `host=h` and `port=1`, and a primary key
+  written there loads, or is refused, as it does when written as a child. 0.4.2 loaded
+  `port=1` alone &mdash; a silent value change. Without a schema every attribute of the root
+  loads this way. Remove an attribute whose value was not meant to take effect. A document
+  read without a space name loads as before.
 - **A name given twice is reported before the schema is asked.** A document that 0.4.2
   refused with `errc::schema_violation` returns `errc::malformed_source` when it also gives a
   name twice: an undeclared `<zzz/>` that stands twice in `<cluster>`, or

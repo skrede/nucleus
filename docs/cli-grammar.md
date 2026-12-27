@@ -322,9 +322,13 @@ each source's pull.
 
 | Format | Identity token | Example |
 |--------|----------------|---------|
-| XML document | Root element name (`with_space_name("alpha")`) | `<alpha><x>1</x></alpha>` → key `x` |
+| XML document | Root element name (`with_space_name("alpha")`) | `<alpha><x>1</x></alpha>` or `<alpha x="1"/>` → key `x` |
 | argv | First flag segment (`multispace_argv_source`) | `--alpha-x=1` → key `x` |
 | Env prefix | Environment variable prefix (env_source prefix filter) | `ALPHA_X=1` → key `x` |
+
+In an XML document only the name of the root element is the identity token. Its
+attributes are fields of the space, as its children are, apart from `inherit`,
+which names the parent document.
 
 Symmetric emission follows the same principle: `xml::emit_template(space, out,
 "alpha")` wraps the output in `<alpha>…</alpha>`, and

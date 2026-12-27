@@ -13,8 +13,7 @@
 using namespace nucleus;
 namespace envelope_test = nucleus::identity_envelope_test;
 
-TEST_CASE("xml_source: a non-grammar attribute on a named-space root is discarded, "
-          "yielding neither a key nor an error",
+TEST_CASE("xml_source: an undeclared attribute on a named-space root is refused by the schema",
           "[identity_envelope][xml]")
 {
     const config_space space   = envelope_test::plugin_space();
@@ -23,10 +22,9 @@ TEST_CASE("xml_source: a non-grammar attribute on a named-space root is discarde
             "engine");
 
     const load_result result = load_config(space, source_stack{}, options);
-    REQUIRE(result);
-    REQUIRE(result->get("plugin/x") == "1");
-    REQUIRE_FALSE(result->contains("version"));
-    REQUIRE_FALSE(result->contains("engine/version"));
+    REQUIRE_FALSE(result);
+    REQUIRE(result.error().code == errc::schema_violation);
+    REQUIRE(result.error().message.find("path 'version' is not declared by the schema") != std::string::npos);
 }
 
 TEST_CASE("xml_source: inherit= on a named-space root yields no keyspace entry",

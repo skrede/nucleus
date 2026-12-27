@@ -3,10 +3,7 @@
 #include "xml_reader.h"
 #include "document_file.h"
 #include "document_walk.h"
-#include "element_shape.h"
 #include "reader_faults.h"
-#include "sibling_ledger.h"
-#include "inherit_attr_rule.h"
 
 #include "nucleus/expected.h"
 #include "nucleus/capability.h"
@@ -17,9 +14,7 @@
 
 #include <memory>
 #include <string>
-#include <cstddef>
 #include <utility>
-#include <optional>
 #include <string_view>
 
 namespace nucleus {
@@ -28,35 +23,11 @@ using xml::document_arena;
 
 namespace {
 
-// Any other attribute passes here, and the walk drops it.
-expected<void, config_source_error> validate_root_attrs(const document_arena &arena)
-{
-    const pugi::xml_node root = arena.root();
-    xml::sibling_ledger  given;
-    for(const pugi::xml_attribute &attribute : root.attributes())
-    {
-        const std::string_view name   = attribute.name();
-        const std::size_t      offset = document_arena::offset_of(root, attribute);
-        if(const std::optional<std::size_t> first = given.admit_attribute(name, offset))
-            return unexpected(xml::given_twice(name, arena.place(*first), arena.place(offset)));
-        if(auto r = xml::check_inherit_attr(arena, root, attribute); !r)
-            return r;
-        if(name == "extend")
-            return unexpected(xml::misplaced_extend(root.name(), arena.place(offset)));
-    }
-    return {};
-}
-
 expected<void, config_source_error> check_named_root(const document_arena &arena, std::string_view expected_name)
 {
     const pugi::xml_node root = arena.root();
     if(root.name() != expected_name)
         return unexpected(xml::unexpected_root(expected_name, root.name(), arena.place(document_arena::offset_of(root))));
-    if(auto r = validate_root_attrs(arena); !r)
-        return r;
-    // The walk would name the path in its refusal, and the path of a named root is empty.
-    if(xml::is_bare(root) && xml::has_text_content(root))
-        return unexpected(xml::text_in_named_root(root.name(), arena.place(document_arena::offset_of(root))));
     return {};
 }
 

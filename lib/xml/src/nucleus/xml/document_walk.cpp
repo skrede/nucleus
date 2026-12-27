@@ -76,7 +76,7 @@ expected<void, config_source_error> document_walk::check_shape(const site &at) c
         return unexpected(nested_too_deep(max_element_depth, at.path, place));
     if(!is_bare(at.node))
         return unexpected(mixed_content(at.node.name(), has_element_child(at.node) ? "child elements" : "attributes", place));
-    return unexpected(text_in_container(at.path, place));
+    return unexpected(at.path.empty() ? text_in_named_root(at.node.name(), place) : text_in_container(at.path, place));
 }
 
 expected<void, config_source_error> document_walk::visit_attributes(const site &at, sibling_ledger &given)
@@ -104,8 +104,7 @@ expected<void, config_source_error> document_walk::visit_attribute(const site &a
         return check_inherit_attr(m_arena, at.node, attribute);
     if(name == "extend" && !at.may_extend)
         return unexpected(misplaced_extend(at.node.name(), m_arena.place(offset)));
-    // Under an empty path an attribute would become a top-level key, so those of a named root are dropped.
-    if(name == "extend" || name == at.key_field || at.path.empty())
+    if(name == "extend" || name == at.key_field)
         return {};
     if(auto r = admit_shared(at, path, offset); !r)
         return r;

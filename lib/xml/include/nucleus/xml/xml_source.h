@@ -81,7 +81,8 @@ public:
 
     // Sets the expected root element name for named-space envelope validation.
     // When non-empty, pull() validates the root element name and strips it from
-    // all key paths (children become top-level keyspaces). Empty = current behavior.
+    // all key paths, so its children and its attributes become top-level keys.
+    // Empty = the root element name is the first segment of every key path.
     xml_source &with_space_name(std::string_view name)
     {
         m_space_name = std::string(name);

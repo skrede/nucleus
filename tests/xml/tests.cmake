@@ -29,6 +29,10 @@ nucleus_add_test(xml_sibling_test
     SOURCES sibling_test.cpp sibling_pull_test.cpp anonymous_template_test.cpp walk_refusal_test.cpp
     LINK nucleus::xml nucleus::runtime)
 
+nucleus_add_test(xml_root_attribute_test
+    SOURCES root_attribute_test.cpp
+    LINK nucleus::xml nucleus::runtime)
+
 nucleus_add_test(keyed_projection_test LINK nucleus::xml)
 nucleus_add_test(keyed_selection_test LINK nucleus::xml)
 nucleus_add_test(instance_key_test LINK nucleus::xml nucleus::runtime)
