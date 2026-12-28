@@ -724,7 +724,8 @@ additions. Entries describe behavior, not internals.
 - **A malformed XML declaration at the start is now refused in a document that holds a byte
   above 0x7F.** A declaration may hold only `version`, `encoding` and `standalone`, each at most
   once. With anything else in it, as in `<?xml version="1.0" Encoding="GBK"?>` or
-  `<?xml/ encoding="GBK"?>`, the load fails with `errc::malformed_source` naming the line and
+  `<?xml/ encoding="GBK"?>`, or with white space, a `=` or a quotation mark inside the value of
+  `version` or `standalone`, as in `<?xml version="1.0' encoding='GBK"?>`, the load fails with `errc::malformed_source` naming the line and
   column of the first such byte. 0.4.2 ignored what it did not know and read the text as UTF-8, so
   two bytes of GBK loaded as a Cyrillic letter. This turns a previously clean load into a
   failure, also where the text is UTF-8, as behind `<?xml version="1.0" foo="1"?>`. Correct the
@@ -735,13 +736,13 @@ additions. Entries describe behavior, not internals.
   read the text as UTF-8. Bytes that are UTF-8 there, contrary to the declaration, now load
   as latin1, so `é` becomes `Ã©` &mdash; a silent value change. Declare `UTF-8` if that is
   what the document holds. Text like `encoding='latin1'` inside another quoted value
-  of the declaration no longer counts.
+  of the declaration makes it malformed, as the entry above describes.
 - **An attribute-list declaration in the DOCTYPE is now refused.**
   `<!DOCTYPE server [<!ATTLIST server host CDATA "a">]>` fails the load with
   `errc::malformed_source` naming the line and column of the declaration. 0.4.2 ignored it,
   so `<server/>` loaded without the `host` that the declaration gives it. This turns a
   previously clean load into a failure. Remove the declaration, and write each attribute at
-  its element. A DOCTYPE without one loads as before, apart from the next two entries.
+  its element. A DOCTYPE without one loads as before, apart from the entries on it below.
 - **A reference to a parameter entity in the DOCTYPE is now refused.**
   `<!DOCTYPE server [<!ENTITY % d "<!ATTLIST server host CDATA 'a'>"> %d;]>` fails the load with
   `errc::malformed_source` naming the line and column of `%d;`, whatever the entity holds and
@@ -766,6 +767,36 @@ additions. Entries describe behavior, not internals.
   failure. Move the declaration to the start, write it in lower case, or remove it. One behind
   white space or a byte order mark still loads, and so do processing instructions such as
   `<?xml-stylesheet?>`.
+- **`--` inside a comment is now refused, as XML requires.** `<!-- a -- b -->` and
+  `<!------ title ------>` fail the load with `errc::malformed_source` naming the line and column
+  of the hyphens, in a DOCTYPE too. In 0.4.2 a comment that ended in `->` by mistake reached to the
+  end of the next one, so `<server><!-- old -><host>a</host><!-- x --><port>1</port></server>`
+  loaded without `host`. This turns a previously clean load into a failure, also where the comment
+  hides nothing. End the comment with `-->`, or write its text without `--`.
+- **A processing instruction or an XML declaration that ends in `>` is now refused.** An
+  instruction starts with a name, white space or `?>` follows it, and a declaration holds no `<` or
+  `>`; otherwise
+  the load fails with `errc::malformed_source` naming the line and column. 0.4.2 read on to the next
+  `?>`, so `<server><?note><host>a</host><?q?><port>1</port></server>` loaded without `host`. The
+  same rule refuses `<?xmlversion="1.0" encoding="GBK"?>`, whose encoding was ignored. This turns
+  a previously clean load into a failure. End the instruction with `?>`. One with white space behind
+  its name may hold a `>`, so `<?note x><host>a</host><?q?>` is one instruction, as XML defines it.
+- **A `<` inside the value of an attribute is now refused, as XML requires.** `expr="a<b"` fails
+  the load with `errc::malformed_source` naming the line and column. In 0.4.2 a value without its
+  closing quotation mark reached to the next one, so `<server host="a><port>1</port></server><server
+  host="/>` loaded markup as the `host`. This turns a previously clean load into a failure. Write
+  `&lt;`, which loads as `<`. A `>` there loads as before.
+- **An unknown declaration in the DOCTYPE is now refused.** `<!attlist`, `<! ATTLIST` and any other
+  name than `<!ELEMENT`, `<!ENTITY` and `<!NOTATION` fail the load with `errc::malformed_source`
+  naming the line and column. 0.4.2 ignored it, so a misspelled attribute list lost its default.
+  Markup inside a declaration or before the `[` of the DOCTYPE is refused in the same way, a comment
+  included. This turns a previously clean load into a failure. Correct the name, or remove the
+  declaration.
+- **A quotation mark where XML allows none in the DOCTYPE is now refused.** One too many, as in
+  `<!ENTITY n "a"">`, a literal without white space before it, text behind a literal, as in
+  `<!ENTITY n "a"b>`, and a public identifier that holds a `<` fail the load with `errc::malformed_source` naming the line and column. In 0.4.2 the text
+  behind such a mark, up to the next one, was read as a literal, so an attribute list in it was lost.
+  This turns a previously clean load into a failure. Correct the quotation marks.
 - **A `&` that starts no reference is now refused.** `a & b`, `a&b`, `&foo` without a
   semicolon, `&#;` and `&#X41;` fail the load with `errc::malformed_source` naming the line
   and column, in text and in attribute values, a primary key and `inherit` included. 0.4.2

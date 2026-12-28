@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <algorithm>
 #include <string_view>
+#include <initializer_list>
 
 namespace nucleus::fuzz {
 
@@ -64,7 +65,25 @@ public:
 
     void skip_space() { m_rest.remove_prefix(std::min(m_rest.find_first_not_of(xml_space), m_rest.size())); }
 
-    void skip_character() { m_rest.remove_prefix(std::min<std::size_t>(1, m_rest.size())); }
+    bool at_space() const { return !m_rest.empty() && xml_space.find(m_rest.front()) != std::string_view::npos; }
+
+    std::string_view take_one() { return take_front(1); }
+
+    std::string_view take_name()
+    {
+        const auto end = std::ranges::find_if_not(m_rest, continues_name);
+        return take_front(static_cast<std::size_t>(end - m_rest.begin()));
+    }
+
+    // One of the names, or nothing after a '<!' that starts none of them.
+    std::string_view take_keyword(std::initializer_list<std::string_view> names)
+    {
+        for(const std::string_view name : names)
+            if(at(name) && m_rest.substr(name.size()).find_first_of(" \t\r\n>%\"'") == 0)
+                return take_front(name.size());
+        take("<!");
+        return {};
+    }
 
     void take(std::string_view expected)
     {
@@ -76,16 +95,13 @@ public:
 
     std::string_view take_until(std::string_view stops)
     {
-        const std::string_view taken = m_rest.substr(0, m_rest.find_first_of(stops));
-        m_rest.remove_prefix(taken.size());
-        return taken;
+        return take_front(m_rest.find_first_of(stops));
     }
 
     std::string_view take_between(std::string_view start, std::string_view end)
     {
         take(start);
-        const std::string_view taken = m_rest.substr(0, m_rest.find(end));
-        m_rest.remove_prefix(taken.size());
+        const std::string_view taken = take_front(m_rest.find(end));
         take(end);
         return taken;
     }
@@ -99,6 +115,13 @@ public:
 private:
     std::string_view m_rest;
     bool             m_broken;
+
+    std::string_view take_front(std::size_t size)
+    {
+        const std::string_view taken = m_rest.substr(0, size);
+        m_rest.remove_prefix(taken.size());
+        return taken;
+    }
 };
 
 }

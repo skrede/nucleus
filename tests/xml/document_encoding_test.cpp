@@ -113,3 +113,14 @@ TEST_CASE("a fault has the same place in every encoding", "[xml]")
                                                  U"\uFEFF<server/>\n<!--\u00E9\U0001F600--><b/>"))
         check_refused(text, "more than one root element ('server' at line 1, column 1 and 'b' at line 2, column 10)");
 }
+
+TEST_CASE("the encoding that a document in UTF-16 or UTF-32 declares is not judged", "[xml]")
+{
+    for(const bool big_endian : {false, true})
+    {
+        check_loaded(encoded(std::u16string(u"\uFEFF<?xml version=\"1.0\" encoding=\"GBK\"?><server><host>\u4E00</host></server>"), big_endian), "\xE4\xB8\x80");
+        check_loaded(encoded(std::u32string(U"\uFEFF<?xml version=\"1.0\" encoding=\"GBK\"?><server><host>\u4E00</host></server>"), big_endian), "\xE4\xB8\x80");
+        check_loaded(encoded(std::u16string(u"\uFEFF<?xml/ Encoding=\"GBK\"?><server><host>\u4E00</host></server>"), big_endian), "\xE4\xB8\x80");
+        check_loaded(encoded(std::u32string(U"\uFEFF<?xml/ Encoding=\"GBK\"?><server><host>\u4E00</host></server>"), big_endian), "\xE4\xB8\x80");
+    }
+}

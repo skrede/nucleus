@@ -78,7 +78,7 @@ inline std::string_view take_declared_value(markup_cursor &rest)
 }
 
 // The encoding in lower case that the text between '<?xml' and '?>' declares, or nullopt where it holds anything besides the
-// three names, each once: https://www.w3.org/TR/xml/#NT-XMLDecl. Missing quotes or a missing '=' are read as documented.
+// three names, each once, or a value in which another could hide: https://www.w3.org/TR/xml/#NT-XMLDecl. Missing quotes or a missing '=' are read as documented.
 inline std::optional<std::string> encoding_in(std::string_view declaration)
 {
     std::set<std::string_view> left{"version", "encoding", "standalone"};
@@ -94,6 +94,8 @@ inline std::optional<std::string> encoding_in(std::string_view declaration)
             return std::nullopt;
         if(name == "encoding")
             encoding = lower_case(value);
+        else if(value.find_first_of(" \t\r\n=\"'") != std::string_view::npos)
+            return std::nullopt;
     }
     return encoding;
 }

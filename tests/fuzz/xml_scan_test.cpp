@@ -56,8 +56,6 @@ TEST_CASE("the scanner gives each attribute and each bare element with its text"
         CHECK(seen.faults.empty());
     }
     CHECK(shown(scanned(R"(<a b='>"'><d><![CDATA[<e/> & x]]></d></a>)").values) == R"( a/b='>"' a/d='<e/> & x')");
-    CHECK(shown(scanned("<a><!-- <b/> <!-- c --><d>x</d></a>").values) == " a/d='x'");
-    CHECK(shown(scanned(R"(<a b="c><d/></a><a b="/>)").values) == " a/b='c><d/></a><a b='");
 }
 
 TEST_CASE("a root that names the space gives no path, and its `inherit` no value", "[fuzz]")
@@ -159,29 +157,10 @@ TEST_CASE("the scanner finds a path beyond the cap, in characters and with the k
     CHECK(scanned("<s name='" + longest + "'/>", {false, "s"}).faults == faults{fault::long_path});
 }
 
-TEST_CASE("a DOCTYPE is read to its end, and what the reader refuses in it is found outside comments, instructions and literals", "[fuzz]")
-{
-    for(const std::string_view subset : {"", "<!ENTITY e 'a>b'><!ELEMENT a ANY>", "<!-- <!ATTLIST <![ %d; ' -->", "<?p <!ATTLIST <![ %d; ' ?>", "<!ENTITY e \"<!ATTLIST <![ %d; '\">",
-                                         "<!attlist a b CDATA 'd'>", "<! ATTLIST a b CDATA 'd'>", "<!ENTITY % d 'x'>", "% d", "%1;", "<!ENTITY n 'a''><!ATTLIST a b CDATA 'd'><!ENTITY m 'a''>"})
-    {
-        CAPTURE(subset);
-        const xml_scan seen = scanned("<!DOCTYPE a [" + std::string(subset) + "]><a b='1'/>");
-        CHECK(seen.faults.empty());
-        CHECK(shown(seen.values) == " a/b='1'");
-    }
-    CHECK(scanned("<!DOCTYPE a [<!ATTLIST a b CDATA 'd'>]><a/>").faults == faults{fault::attribute_list});
-    CHECK(scanned("<a/><!DOCTYPE a [<!-- ' --><!ATTLIST a b CDATA 'd'>]>").faults == faults{fault::attribute_list});
-    CHECK(scanned("<!DOCTYPE a [<!ENTITY % d 'x'> %d;]><a/>").faults == faults{fault::parameter_reference});
-    CHECK(scanned("<!DOCTYPE a SYSTEM a.dtd%\xC3\xA9;><a/>").faults == faults{fault::parameter_reference});
-    CHECK(scanned("<!DOCTYPE a [<![IGNORE['x']]>]><a/>").faults == faults{fault::conditional_section});
-    CHECK(scanned("<!DOCTYPE a [<?XML?>]><a/>").faults == faults{fault::misplaced_declaration});
-    CHECK(scanned("<!DOCTYPE a [").faults == faults{fault::markup, fault::no_root});
-}
-
 TEST_CASE("a declaration stands once, in lower case, behind white space at most", "[fuzz]")
 {
-    for(const std::string_view document : {"<?xml?><a/>", " \n<?xml version='1.0'?><a/>", "<?xmlversion='1.0'?><a/>", "<a/><?xml-x?>", "<a/><?xml\xC3\xA9?>", "<a/><!-- <?xml?> -->",
-                                           "<a><![CDATA[<?xml?>]]></a>", "<a b='<?xml?>'/>", "<a/><?p <?xml?>", "<!DOCTYPE a [<!ENTITY e '<?xml?>'>]><a/>"})
+    for(const std::string_view document : {"<?xml?><a/>", " \n<?xml version='1.0'?><a/>", "<a/><?xml-x?>", "<a/><?xml\xC3\xA9?>", "<a/><!-- <?xml?> -->",
+                                           "<a><![CDATA[<?xml?>]]></a>", "<a/><?p <?xml?>", "<!DOCTYPE a [<!ENTITY e '<?xml?>'>]><a/>"})
     {
         CAPTURE(document);
         CHECK(scanned(document).faults.empty());

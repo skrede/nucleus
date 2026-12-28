@@ -79,7 +79,7 @@ TEST_CASE("the declared encoding is found in every spelling of the declaration",
     const std::string document = "?>\n" + server_with(one_in_gbk);
     for(const std::string start : {"<?xml version='1.0' encoding='GBK'", "<?xml version=\"1.0\" encoding = \"GBK\" standalone=\"yes\"",
                                    "<?xml\tversion=\"1.0\"\tencoding\t=\t'GBK' ", "<?xml encoding=\"GBK\"", "<?xml version=\"1.0\"encoding=\"GBK\"",
-                                   "<?xml version=\"1.0\" encoding=GBK", "<?xml version=\"encoding='UTF-8'\" encoding=\"GBK\""})
+                                   "<?xml version=\"1.0\" encoding=GBK"})
         check_refused(start + document, not_readable("GBK", "line 2, column 15"));
     check_loaded("<?xml version='1.0' encoding = 'latin1' standalone='yes'?>" + server_with(e_acute_in_latin1), e_acute_in_utf8);
 }
@@ -88,8 +88,7 @@ TEST_CASE("what only looks like a declared encoding declares none", "[xml]")
 {
     const std::string declaration = "<?xml version=\"1.0\" encoding=\"GBK\"?>";
     const std::string document    = server_with(e_acute_in_utf8);
-    for(const std::string start : {"<?xml version=\"encoding='GBK'\"?>", "<?xml version=\"encoding='latin1'\"?>",
-                                   "<?xml version=\"1.0\"?><!-- encoding=\"GBK\" -->", "<?xml-stylesheet encoding=\"GBK\"?>"})
+    for(const std::string start : {"<?xml version=\"1.0\"?><!-- encoding=\"GBK\" -->", "<?xml-stylesheet encoding=\"GBK\"?>"})
         check_loaded(start + document, e_acute_in_utf8);
     check_loaded("<!-- " + declaration + " -->" + document, e_acute_in_utf8);
 }
@@ -123,7 +122,7 @@ TEST_CASE("a byte above 0x7F is refused behind a declaration that holds anything
 TEST_CASE("a quotation mark or an equals sign that belongs to no value makes a declaration malformed", "[xml]")
 {
     const std::vector<malformed_declaration> declarations{
-            {"<?xml version=\"1.0 encoding=\"GBK\"?>", "GBK"},
+            {"<?xml version=\"1.0 encoding=\"GBK\"?>", "1.0 encoding="},
             {"<?xml version=\"1.0 encoding=GBK?>", "\""},
             {"<?xml version=1.0' encoding='GBK'?>", "'"},
             {"<?xml version=1.0\"encoding=\"GBK\"?>", "\""},
@@ -133,6 +132,22 @@ TEST_CASE("a quotation mark or an equals sign that belongs to no value makes a d
     };
     for(const auto &[declaration, part] : declarations)
         check_refused(declaration + "\n" + server_with(one_in_gbk), malformed_at(part, "line 2, column 15"));
+}
+
+TEST_CASE("an encoding inside the value of another name makes a declaration malformed", "[xml]")
+{
+    const std::vector<malformed_declaration> declarations{
+            {"<?xml version=\"1.0' encoding='GBK\"?>", "1.0' encoding='GBK"},
+            {"<?xml version=\"encoding='GBK'\"?>", "encoding='GBK'"},
+            {"<?xml version=\"encoding='UTF-8'\" encoding=\"UTF-8\"?>", "encoding='UTF-8'"},
+            {"<?xml version=\"1.0\" standalone='yes\" encoding=\"GBK'?>", "yes\" encoding=\"GBK"},
+            {"<?xml version=\"1.0 encoding GBK\"?>", "1.0 encoding GBK"},
+    };
+    for(const auto &[declaration, part] : declarations)
+    {
+        check_refused(declaration + "\n" + server_with(one_in_gbk), malformed_at(part, "line 2, column 15"));
+        check_loaded(declaration + "\n" + server_text);
+    }
 }
 
 TEST_CASE("a name given twice makes a declaration malformed", "[xml]")
@@ -163,17 +178,6 @@ TEST_CASE("a declaration that lacks a part, a quotation mark or a known version 
 TEST_CASE("a declaration without an end is reported by the parser", "[xml]")
 {
     check_refused("<?xml version=\"1.0\">\n" + server_with(e_acute_in_utf8), "Error parsing document declaration/processing instruction, at line 2, column 31");
-}
-
-TEST_CASE("the encoding that a document in UTF-16 or UTF-32 declares is not judged", "[xml]")
-{
-    for(const bool big_endian : {false, true})
-    {
-        check_loaded(encoded(std::u16string(u"\uFEFF<?xml version=\"1.0\" encoding=\"GBK\"?><server><host>\u4E00</host></server>"), big_endian), "\xE4\xB8\x80");
-        check_loaded(encoded(std::u32string(U"\uFEFF<?xml version=\"1.0\" encoding=\"GBK\"?><server><host>\u4E00</host></server>"), big_endian), "\xE4\xB8\x80");
-        check_loaded(encoded(std::u16string(u"\uFEFF<?xml/ Encoding=\"GBK\"?><server><host>\u4E00</host></server>"), big_endian), "\xE4\xB8\x80");
-        check_loaded(encoded(std::u32string(U"\uFEFF<?xml/ Encoding=\"GBK\"?><server><host>\u4E00</host></server>"), big_endian), "\xE4\xB8\x80");
-    }
 }
 
 TEST_CASE("a declaration behind white space alone counts", "[xml]")

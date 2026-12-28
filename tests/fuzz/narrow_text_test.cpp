@@ -74,7 +74,7 @@ TEST_CASE("the declared encoding decides how 8-bit text is read", "[fuzz]")
         CHECK(narrow_text(declared(name, "\xE9\x80")) == declared(name, "\xC3\xA9\xC2\x80"));
         CHECK(narrow_text(" \n" + declared(name, "\xE9")) == " \n" + declared(name, "\xC3\xA9"));
     }
-    for(const std::string_view name : {"encoding=\"UTF-8\"", "encoding='utf8'", "standalone=\"encoding='latin1'\""})
+    for(const std::string_view name : {"encoding=\"UTF-8\"", "encoding='utf8'"})
     {
         CAPTURE(name);
         CHECK(narrow_text(declared(name, "\xC3\xA9")) == declared(name, "\xC3\xA9"));
@@ -87,7 +87,7 @@ TEST_CASE("the declared encoding decides how 8-bit text is read", "[fuzz]")
 TEST_CASE("an unknown encoding and a malformed declaration are read as ASCII alone", "[fuzz]")
 {
     for(const std::string_view rest : {"encoding=\"GBK\"", "encoding='windows-1252'", "encoding=\"US-ASCII\"", "encoding=\"UTF-16\"", "encoding=\"\"", "encoding", "Encoding=\"GBK\"", "my-encoding='UTF-8'", "foo='1'",
-                                       "/", "encoding='UTF-8' encoding='UTF-8'", "version='1.0'", "encoding=\"UTF-8", "encoding==\"UTF-8\"", "encoding UTF-8", "\xC3\xA9"})
+                                       "/", "encoding='UTF-8' encoding='UTF-8'", "version='1.0'", "encoding=\"UTF-8", "encoding==\"UTF-8\"", "encoding UTF-8", "\xC3\xA9", "standalone=\"encoding='latin1'\""})
     {
         CAPTURE(rest);
         CHECK(narrow_text(declared(rest, "\xC3\xA9")) == std::nullopt);

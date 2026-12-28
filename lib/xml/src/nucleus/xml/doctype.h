@@ -1,63 +1,92 @@
 #ifndef HPP_GUARD_NUCLEUS_XML_DOCTYPE_H
 #define HPP_GUARD_NUCLEUS_XML_DOCTYPE_H
 
-#include "xml_grammar.h"
+#include "opaque_part.h"
 #include "document_text.h"
+#include "doctype_literal.h"
 
-#include <array>
+#include <string>
 #include <cstddef>
-#include <cstdint>
 #include <optional>
+#include <algorithm>
 #include <string_view>
 
 namespace nucleus::xml {
 
-struct delimiter_pair
-{
-    std::string_view start;
-    std::string_view end;
-};
-
-// What stands in a comment, a processing instruction or a literal is no markup of the DOCTYPE.
-inline constexpr std::array<delimiter_pair, 4> opaque_parts{{{"<!--", "-->"}, {"<?", "?>"}, {"\"", "\""}, {"'", "'"}}};
-
-// `text` is not empty. A part that never ends takes the rest of the text.
-inline std::size_t length_of_part(std::string_view text)
-{
-    for(const delimiter_pair &part : opaque_parts)
-    {
-        if(!text.starts_with(part.start))
-            continue;
-        const std::size_t end = text.find(part.end, part.start.size());
-        return end == std::string_view::npos ? text.size() : end + part.end.size();
-    }
-    return 1;
-}
-
-// XML 1.0, PEReference: https://www.w3.org/TR/xml/#NT-PEReference. Like the parser, this takes every character above U+007F
-// for a part of a name.
+// XML 1.0, PEReference: https://www.w3.org/TR/xml/#NT-PEReference
 inline bool is_parameter_entity_reference(std::string_view text)
 {
-    if(text.size() < 2 || text.front() != '%')
-        return false;
-    const auto first = static_cast<std::uint8_t>(text[1]);
-    return first > 0x7F || in_ranges(xml_name_start_ranges, first);
+    return text.size() > 1 && text.front() == '%' && starts_name(text[1]);
 }
 
-// The first markup in a DOCTYPE by which a document would lose a value without an error.
+inline const declaration_kind &kind_of_declaration(std::string_view markup)
+{
+    const auto starts = [markup](const declaration_kind &kind)
+    {
+        const std::string_view behind = markup.substr(std::min(kind.start.size(), markup.size()));
+        return markup.starts_with(kind.start) && behind.find_first_of(" \t\r\n>%\"'") == 0;
+    };
+    const auto found = std::ranges::find_if(declaration_kinds, starts);
+    return found == declaration_kinds.end() ? no_declaration : *found;
+}
+
+// Why the reader refuses the markup at the front of `rest`, or nothing.
+inline std::optional<std::string_view> refused_in_doctype(std::string_view rest)
+{
+    // XML 1.0, conditionalSect: https://www.w3.org/TR/xml/#NT-conditionalSect. Only an external subset may hold one.
+    if(rest.starts_with("<!["))
+        return "a conditional section ('<![') is not allowed in the DOCTYPE of a document; remove it";
+    // XML 1.0, AttlistDecl: https://www.w3.org/TR/xml/#NT-AttlistDecl
+    if(rest.starts_with("<!ATTLIST"))
+        return "an attribute-list declaration ('<!ATTLIST') is not supported; write each attribute at its element";
+    if(is_parameter_entity_reference(rest))
+        return "a reference to a parameter entity is not expanded, so its declarations would be lost; write them out in its place";
+    if(rest.starts_with("<!") && !rest.starts_with("<!--") && kind_of_declaration(rest).start.empty())
+        return "a declaration in a DOCTYPE starts with '<!ELEMENT', '<!ENTITY' or '<!NOTATION'; correct this one or remove it";
+    return std::nullopt;
+}
+
+struct open_declaration
+{
+    declaration_kind kind;
+    std::size_t      start;
+};
+
+inline open_declaration declaration_behind(const open_declaration &open, std::string_view rest, std::size_t offset)
+{
+    if(rest.starts_with("<!") && !rest.starts_with("<!--"))
+    {
+        const declaration_kind &kind = kind_of_declaration(rest);
+        return {kind, offset + kind.start.size()};
+    }
+    return rest.find_first_of("[]>") == 0 ? open_declaration{no_declaration, offset + 1} : open;
+}
+
+// Why the front of `rest` may not stand in the open declaration behind `before`, or nothing.
+inline std::optional<std::string_view> refused_in_declaration(const declaration_kind &kind, std::string_view before, std::string_view rest)
+{
+    if(is_quotation_mark(rest.front()) && !admits_literal(kind, before, rest.substr(0, length_of_part(rest))))
+        return "a quotation mark is not allowed here in a DOCTYPE, and it could hide the declarations behind it";
+    if(rest.front() == '<' && !kind.start.empty())
+        return "'<' is not allowed inside a declaration of a DOCTYPE; end the declaration with '>' before it";
+    if(is_stray_text(kind, before, rest))
+        return "no text may follow a literal in a DOCTYPE; a quotation mark may be missing before it";
+    return std::nullopt;
+}
+
+// The first markup in a DOCTYPE by which a document would lose a value without an error. `doctype` starts behind '<!DOCTYPE'.
 inline std::optional<text_fault> doctype_fault(std::string_view doctype)
 {
-    for(std::size_t offset = 0; offset < doctype.size(); offset += length_of_part(doctype.substr(offset)))
+    open_declaration open{doctype_head, 0};
+    for(std::size_t offset = 0; offset < doctype.size();)
     {
         const std::string_view rest = doctype.substr(offset);
-        // XML 1.0, conditionalSect: https://www.w3.org/TR/xml/#NT-conditionalSect. Only an external subset may hold one.
-        if(rest.starts_with("<!["))
-            return text_fault{offset, "a conditional section ('<![') is not allowed in the DOCTYPE of a document; remove it"};
-        // XML 1.0, AttlistDecl: https://www.w3.org/TR/xml/#NT-AttlistDecl
-        if(rest.starts_with("<!ATTLIST"))
-            return text_fault{offset, "an attribute-list declaration ('<!ATTLIST') is not supported; write each attribute at its element"};
-        if(is_parameter_entity_reference(rest))
-            return text_fault{offset, "a reference to a parameter entity is not expanded, so its declarations would be lost; write them out in its place"};
+        if(const auto reason = refused_in_doctype(rest))
+            return text_fault{offset, std::string(*reason)};
+        if(const auto reason = refused_in_declaration(open.kind, doctype.substr(open.start, std::max(offset, open.start) - open.start), rest))
+            return text_fault{offset, std::string(*reason)};
+        open = declaration_behind(open, rest, offset);
+        offset += length_of_part(rest);
     }
     return std::nullopt;
 }

@@ -17,6 +17,7 @@ nucleus_add_test(robustness_test
 nucleus_add_test(xml_document_checks_test
     SOURCES document_checks_test.cpp document_encoding_test.cpp reference_test.cpp reference_attribute_test.cpp
             white_space_test.cpp declared_encoding_test.cpp doctype_test.cpp misplaced_declaration_test.cpp
+            doctype_declaration_test.cpp markup_fault_test.cpp
     LINK nucleus::xml nucleus::runtime)
 
 # Links no pugixml, so it reaches the private headers that are free of it.

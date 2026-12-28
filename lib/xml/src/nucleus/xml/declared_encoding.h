@@ -2,6 +2,7 @@
 #define HPP_GUARD_NUCLEUS_XML_DECLARED_ENCODING_H
 
 #include "formatting.h"
+#include "opaque_part.h"
 #include "xml_grammar.h"
 #include "document_text.h"
 #include "text_position.h"
@@ -35,15 +36,21 @@ inline bool equal_in_any_case(std::string_view text, std::string_view lower_case
                               { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; });
 }
 
-// XML 1.0, PITarget: https://www.w3.org/TR/xml/#NT-PITarget. The name `xml` is reserved in any case. Like the parser, this
-// takes every character above U+007F for a part of the name.
+inline constexpr std::string_view instruction_start = "<?";
+
+// XML 1.0, PITarget: https://www.w3.org/TR/xml/#NT-PITarget. `markup` starts as an instruction does.
+inline std::string_view instruction_name(std::string_view markup)
+{
+    const std::string_view text = markup.substr(instruction_start.size());
+    const auto             end  = std::ranges::find_if(text, [](char c)
+                                                       { return !starts_name(c) && !in_ranges(xml_name_extra_ranges, static_cast<std::uint8_t>(c)); });
+    return text.substr(0, static_cast<std::size_t>(end - text.begin()));
+}
+
+// The name `xml` is reserved in any case.
 inline bool is_declaration(std::string_view markup)
 {
-    constexpr std::string_view start = "<?xml";
-    if(!equal_in_any_case(markup.substr(0, start.size()), start))
-        return false;
-    const std::uint32_t next = markup.size() == start.size() ? 0 : static_cast<std::uint8_t>(markup[start.size()]);
-    return next <= 0x7F && !in_ranges(xml_name_start_ranges, next) && !in_ranges(xml_name_extra_ranges, next);
+    return markup.starts_with(instruction_start) && equal_in_any_case(instruction_name(markup), "xml");
 }
 
 inline constexpr std::string_view declaration_delimiters = " \t\r\n=\"'";
@@ -71,7 +78,7 @@ inline std::string_view take_declared_value(std::string_view &text)
 }
 
 // XML 1.0, XMLDecl: https://www.w3.org/TR/xml/#NT-XMLDecl. `text` is what stands between '<?xml' and '?>'. The error is the
-// first part that is none of the three, or the second of one name.
+// first part that is none of the three, the second of one name, or a value that could hold another part.
 inline expected<std::optional<std::string_view>, std::string_view> encoding_in_declaration(std::string_view text)
 {
     std::vector<std::string_view>   names{"version", "encoding", "standalone"};
@@ -85,6 +92,8 @@ inline expected<std::optional<std::string_view>, std::string_view> encoding_in_d
         const std::string_view value = take_declared_value(text);
         if(name == "encoding")
             encoding = value;
+        else if(value.find_first_of(declaration_delimiters) != std::string_view::npos)
+            return unexpected(value);
     }
     return encoding;
 }

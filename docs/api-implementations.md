@@ -104,8 +104,9 @@ How it realizes the seams:
   refused with `errc::malformed_source` at its place, whether it names an encoding or not. So
   is one that writes the name in capital letters, `<?XML`, at the start too. A declaration at
   the start may hold only `version`, `encoding` and `standalone`, each at most once. With
-  anything else in it, such as `Encoding="GBK"`, the `/` of `<?xml/ encoding="GBK"?>`, or a
-  quotation mark or a `=` that belongs to no value, the reader cannot tell the encoding, so a
+  anything else in it, such as `Encoding="GBK"`, the `/` of `<?xml/ encoding="GBK"?>`, a
+  quotation mark or a `=` that belongs to no value, or one of the two or white space inside the
+  value of `version` or `standalone`, the reader cannot tell the encoding, so a
   document in 8-bit text that also holds a byte above 0x7F is refused in the same way at the
   first such byte.
 - **Attribute lists.** An attribute-list declaration (`<!ATTLIST`) in the DOCTYPE is refused
@@ -218,33 +219,32 @@ These edge behaviors are deliberate:
   without an error, so `<host>   </host>` is the empty string and `<host> <!-- c -->x</host>`
   is `x`. A CDATA section, also an empty one, and a reference such as `&#32;` are pieces,
   so white space written that way is always kept.
-- **Some departures from XML load.** The reader accepts:
-  - a raw `<` inside an attribute value, `]]>` in text, and `--` inside a comment;
+- **Some departures from XML load.** None of them hides content. The reader accepts:
+  - `]]>` in text;
   - a declaration that lacks a part or a quotation mark, or gives an unknown version, such as
     `<?xml?>`, `<?xml version="2.0"?>` or `<?xml encoding=latin1?>`, and in a document of ASCII
-    alone, or in UTF-16 or UTF-32, any malformed one at the start;
-  - a malformed processing instruction, such as `<?p& x?>`;
+    alone, or in UTF-16 or UTF-32, any malformed one at the start that holds no `<` or `>`;
   - a declaration behind white space, whose encoding counts;
-  - a DOCTYPE behind the root element, a second one, one without a name, and one with
-    malformed content;
+  - a DOCTYPE behind the root element, a second one, one without a name, and one whose
+    declarations are malformed in another way than those below;
   - a reference in a literal of a DOCTYPE, such as `<!ENTITY n "&#0;">`,
     `<!ENTITY n "a & b">` or `<!ENTITY n "%d;">`, which is not judged;
   - a name with a character above U+007F that XML does not allow in names, such as U+00D7.
+- **Markup that could hide content is refused.** A slip in it would make the reader take the
+  elements or declarations behind it for a part of it, so each of these returns
+  `errc::malformed_source` with its place:
+  - `--` inside a comment, because a comment that ends in `->` reaches to the end of the next one;
+  - a processing instruction without a name, such as `<?-- a -->`, or without white space or `?>`
+    behind it, such as `<?note>` or `<?xmlversion="1.0"?>`, and a `<` or `>` inside the XML
+    declaration, because either would reach to the next `?>`;
+  - a raw `<` in the value of an attribute, because a value without its closing quotation mark
+    reaches to the next one; write `&lt;`;
+  - in a DOCTYPE, a declaration other than `<!ELEMENT`, `<!ENTITY` and `<!NOTATION`, such as the
+    misspelled `<!attlist`, markup inside a declaration, a quotation mark where XML allows no
+    literal, as in `<!ENTITY n "a"">`, and text behind a literal, as in `<!ENTITY n "a"b>`.
 
-  The reader takes such markup as it is written, so a slip in it can still hide something
-  without an error:
-  - `<?xmlversion="1.0" encoding="GBK"?>`, without white space behind `xml`, is a processing
-    instruction and no declaration, so the text is read as UTF-8. The same holds for an encoding
-    inside the quoted value of `version`.
-  - A declaration that ends in `>` instead of `?>` reaches to the next `?>`, and in a document of
-    ASCII alone what stands between, an element or a DOCTYPE, is part of it.
-  - A processing instruction that ends in `>` instead of `?>`, such as `<?note>`, reaches to the
-    next `?>` in the same way.
-  - In a DOCTYPE, a quotation mark that is one too many, as in `<!ENTITY n "a"">`, reaches to
-    the next one, and an attribute list or a reference between the two is not seen. Neither is
-    one that is misspelled, such as `<!attlist`.
-  - A comment that lacks its `-->` ends with the next comment, and the elements between are part
-    of it. An attribute value that lacks its closing quotation mark reaches to the next one.
+  Text that XML allows is taken as it is written: `<?note x><host>a</host><?q?>` is one
+  processing instruction, and `<!ENTITY n "<!ATTLIST server host CDATA 'a'>">` one literal.
 - **Extension matching is case-sensitive.** A parser registered for `.xml`
   does not match a file named `config.XML`. On case-insensitive filesystems
   (Windows, default macOS) the on-disk name and the registered extension can

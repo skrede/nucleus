@@ -103,14 +103,14 @@ TEST_CASE("text that only looks like a declaration loads", "[xml]")
         check_loaded(server_text + before);
     }
     check_loaded(server_with("<![CDATA[" + declaration + "]]>"), declaration);
-    check_loaded("<server host='" + declaration + "'/>", declaration);
-    check_loaded("<server host = \"'<?XML?>\"></server >", "'<?XML?>");
+    check_loaded("<server host='&lt;" + declaration.substr(1) + "'/>", declaration);
+    check_loaded("<server host = \"'&lt;?XML?>\"></server >", "'<?XML?>");
     check_loaded(server_with("'\">]]><!-- ' -->a"), "'\">]]>a");
 }
 
 TEST_CASE("a processing instruction whose name only starts like a declaration loads", "[xml]")
 {
-    for(const std::string instruction : {"<?xml-stylesheet href=\"s\"?>", "<?xmlfoo?>", "<?xml:foo?>", "<?XML1 x?>", "<?xml.?>", "<?xml_ ?>", "<?xml\xC3\xA9 x?>", "<?xm l?>", "<?x/ml version=\"1.0\"?>"})
+    for(const std::string instruction : {"<?xml-stylesheet href=\"s\"?>", "<?xmlfoo?>", "<?xml:foo?>", "<?XML1 x?>", "<?xml.?>", "<?xml_ ?>", "<?xml\xC3\xA9 x?>", "<?xm l?>"})
     {
         check_loaded(instruction + server_text + instruction);
         check_loaded(server_with("a" + instruction));

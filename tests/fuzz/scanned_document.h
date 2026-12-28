@@ -29,6 +29,13 @@ inline constexpr std::string_view attribute_list        = "an attribute-list dec
 inline constexpr std::string_view parameter_reference   = "a parameter-entity reference in its DOCTYPE";
 inline constexpr std::string_view conditional_section   = "a conditional section in its DOCTYPE";
 inline constexpr std::string_view misplaced_declaration = "an XML declaration behind its start";
+inline constexpr std::string_view comment               = "'--' in a comment";
+inline constexpr std::string_view instruction           = "no white space behind the name of an instruction";
+inline constexpr std::string_view declaration           = "a '<' or '>' in its XML declaration";
+inline constexpr std::string_view unknown_declaration   = "an unknown declaration in its DOCTYPE";
+inline constexpr std::string_view open_declaration      = "a '<' inside a declaration of its DOCTYPE";
+inline constexpr std::string_view literal               = "a stray quotation mark in its DOCTYPE";
+inline constexpr std::string_view attribute_value       = "a '<' in the value of an attribute";
 inline constexpr std::string_view long_path             = "a key path longer than the cap";
 
 }

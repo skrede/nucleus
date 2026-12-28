@@ -2,11 +2,11 @@
 #include "doctype.h"
 #include "references.h"
 #include "formatting.h"
+#include "markup_fault.h"
 #include "document_text.h"
 #include "reader_faults.h"
 #include "text_position.h"
 #include "declared_encoding.h"
-#include "misplaced_declaration.h"
 
 #include "nucleus/error.h"
 #include "nucleus/format.h"
@@ -64,8 +64,8 @@ expected<void, config_source_error> document_arena::load(std::string bytes)
 // White space is formatting only as long as the references are not decoded, and beside the root it is no character data.
 expected<void, config_source_error> document_arena::check_document()
 {
-    if(const auto declaration = misplaced_declaration(m_text, m_document))
-        return unexpected(malformed(*declaration, "an XML declaration may stand only at the start of the document, as '<?xml' in lower case"));
+    if(const auto fault = markup_fault(m_text, m_document))
+        return unexpected(malformed(fault->offset, fault->reason));
     for(pugi::xml_node node = m_document.root(); node; node = next_in_document(node))
         drop_formatting(node);
     if(auto top_level = check_top_level(); !top_level)
@@ -154,8 +154,11 @@ expected<void, config_source_error> document_arena::decode_attributes(const pugi
 {
     for(const pugi::xml_attribute &attribute : element.attributes())
     {
-        const auto from_name = static_cast<std::size_t>(attribute.value() - attribute.name());
-        if(auto value = decode_value(attribute, offset_of(element, attribute) + from_name); !value)
+        const auto offset = offset_of(element, attribute) + static_cast<std::size_t>(attribute.value() - attribute.name());
+        // XML 1.0, AttValue: https://www.w3.org/TR/xml/#NT-AttValue
+        if(std::string_view(attribute.value()).find('<') != std::string_view::npos)
+            return unexpected(malformed(m_text.find('<', offset), "'<' is not allowed in the value of an attribute; write it as '&lt;', or close the quotation mark before it"));
+        if(auto value = decode_value(attribute, offset); !value)
             return value;
     }
     return {};

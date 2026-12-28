@@ -126,8 +126,6 @@ TEST_CASE("white space alone is kept between two pieces of a value and dropped w
 
 TEST_CASE("departures from XML that lose no value load", "[xml]")
 {
-    check_loaded("<server host=\"a<b\"/>", "a<b");
     check_loaded(server_with("a]]>b"), "a]]>b");
-    check_loaded("<server><!-- a -- b --><host>a</host></server>");
     check_loaded(server_text + "<!DOCTYPE server>");
 }

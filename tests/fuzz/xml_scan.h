@@ -41,7 +41,7 @@ public:
     {
         m_rest.skip_space();
         if(m_rest.at("<?xml") && m_rest.at_declaration())
-            m_rest.take_between("<?", "?>");
+            note(m_rest.take_between("<?", "?>").find_first_of("<>") != std::string_view::npos, fault::declaration);
         while(!m_rest.at_end() && !m_rest.broken())
             read_markup_or_text();
         note(m_rest.broken() || !m_open.empty(), fault::markup);
@@ -66,9 +66,9 @@ private:
     void read_markup_or_text()
     {
         if(m_rest.at("<!--"))
-            m_rest.take_between("<!--", "-->");
+            scan_comment(m_rest, m_seen.faults);
         else if(m_rest.at("<?"))
-            read_instruction();
+            scan_instruction(m_rest, m_seen.faults);
         else if(m_rest.at("<![CDATA["))
             read_cdata();
         else if(m_rest.at("<!DOCTYPE") && m_open.empty())
@@ -79,12 +79,6 @@ private:
             read_start_tag();
         else
             read_text();
-    }
-
-    void read_instruction()
-    {
-        note(m_rest.at_declaration(), fault::misplaced_declaration);
-        m_rest.take_between("<?", "?>");
     }
 
     void read_cdata()
@@ -138,6 +132,7 @@ private:
             m_rest.skip_space();
             const std::string_view raw = m_rest.take_quoted();
             note(count_bad_references(raw) != 0, fault::reference);
+            note(raw.find('<') != std::string_view::npos, fault::attribute_value);
             if(!root || name != "inherit")
                 m_seen.values.push_back({beneath(name), attribute_text(raw)});
             m_open.back().bare = false;
