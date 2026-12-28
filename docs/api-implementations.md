@@ -238,6 +238,8 @@ These edge behaviors are deliberate:
     inside the quoted value of `version`.
   - A declaration that ends in `>` instead of `?>` reaches to the next `?>`, and in a document of
     ASCII alone what stands between, an element or a DOCTYPE, is part of it.
+  - A processing instruction that ends in `>` instead of `?>`, such as `<?note>`, reaches to the
+    next `?>` in the same way.
   - In a DOCTYPE, a quotation mark that is one too many, as in `<!ENTITY n "a"">`, reaches to
     the next one, and an attribute list or a reference between the two is not seen. Neither is
     one that is misspelled, such as `<!attlist`.
