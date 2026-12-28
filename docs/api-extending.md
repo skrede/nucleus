@@ -499,7 +499,9 @@ using tree_field_resolver = std::function<token_result(const tree_access &)>;
 A tree-access token takes no argument list. `${server.port(x=1)}` or
 `${server.port()}` fails the load with `errc::unresolved_token` (`takes no
 argument list`) before the resolver runs, in any arm of a `??` chain, and the
-chain does not fall past it.
+chain does not fall past it. Any argument list is refused, whatever characters the
+names of the category and the field hold, so `${server.port'('x=1)}` fails in the
+same way, and the refusal comes before the category is looked up.
 
 ### Constructing and installing a tree tokenizer
 
@@ -582,12 +584,13 @@ Three outcomes are possible, and the second is the one to design for:
 
 - **An unbalanced `${` fails the load** with `unterminated ${ in value`, because
   the scan never finds the closing brace. When a quote opened inside the token is
-  still open where the text ends, and a `}` follows that quote, its run swallowed
-  the closing brace, and the message names the quote and its offset:
+  still open where the text ends, and the token would close if that quote were read
+  as plain text, the message names the quote and its offset:
   `${abs:a/absent ?? it's}` fails with
-  `unterminated ${ in value: ' at offset 20 is never closed`. A value that only
-  lacks its `}`, such as `${env.HOME is Bob's dir`, gets the plain message,
-  whatever quote it leaves open. The offset counts from 0 into the scanned text:
+  `unterminated ${ in value: ' at offset 20 is never closed`. A token that would not
+  close either way, such as `${env.HOME is Bob's dir` or
+  `${env.HOME is Bob's dir ${x}`, gets the plain message, whatever quote it leaves
+  open. The offset counts from 0 into the scanned text:
   the value itself, a resolver's or tokenizer's output from its first `${`, or a
   first-pass function argument after its quotes are stripped. In
   `${string.upper(value="${a'}")}` the reported offset is 3, counted inside
@@ -611,7 +614,8 @@ ${'x'}                   ->  x
 Known limitation: the quoted arm has no escape of its own. A `'...'` arm can
 carry a `"`, and a `"..."` arm can carry a `'`, but text holding both quote
 characters cannot be carried through one arm, since there is no backslash
-escape. A resolver needing such text must emit it outside a token.
+escape. A resolver needing such text can write it as several quoted tokens in a
+row, which join: `${"it's "}${'"x"'}` yields `it's "x"`.
 
 Two bounds hold the recursion:
 

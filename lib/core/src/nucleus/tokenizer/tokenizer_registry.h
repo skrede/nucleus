@@ -40,9 +40,9 @@ public:
     // earlier built-in for the same category name.
     const tokenizer *find(std::string_view category) const
     {
-        for(const auto & m_entrie : std::views::reverse(m_entries))
-            if(m_entrie.spec.category() == category)
-                return &m_entrie.spec;
+        for(const auto &entry : std::views::reverse(m_entries))
+            if(entry.spec.category() == category)
+                return &entry.spec;
         return nullptr;
     }
 

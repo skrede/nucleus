@@ -994,6 +994,29 @@ additions. Entries describe behavior, not internals.
   arm, the first included. Under 0.4.2 such a reference counted as absent and fell
   through to the next arm in silence: `${abs:a/${abs:a/sel} ?? "x"}` loaded `x`. This
   turns a previously clean load into a failure. Write the path out in full.
+- **An argument list of a tree tokenizer token is now refused whatever its names hold.**
+  For a tree tokenizer `emit`, `${emit.f'('x=1)}` now fails the load with
+  `errc::unresolved_token` (`takes no argument list`) before the resolver is called, as
+  `${emit.f(x=1)}` already did. Under 0.4.2 the resolver was called for the field `f'`
+  with the arguments silently dropped. With a tree tokenizer of the category `a(b`, the
+  arm `?? a(b.c(x=1)` was dispatched in the same way. This turns a previously clean load
+  into a failure. Remove the argument list. Without a tokenizer of that category the
+  load failed before too, as an unknown category, and only the message changes.
+- **A dot inside quotes no longer marks a tree tokenizer in a fallback arm.**
+  `${abs:a/none ?? 'a.b'(x)}` now yields the text `'a.b'(x)`, and `?? 'it.s' ok` yields
+  `'it.s' ok`, quotes included. Under 0.4.2 both failed with `errc::unresolved_token`, so
+  this turns a failure into a clean load. A dot outside quotes still marks one: `?? v1.2`
+  is refused as an unknown tree tokenizer category.
+- **The error for a `??` in a token that cannot carry one says where it is valid.**
+  `${env.NAME ?? "x"}`, `${ abs:a ?? "x"}` and `${"x" ?? y}` still fail the load with
+  `errc::unresolved_token`; the message is now `?? is valid only in a token that starts
+  with abs:, rel: or a tree tokenizer category, not in '${env.NAME ?? "x"}'`. Only the
+  message changes. A host that matches on the old text must change its pattern.
+- **The error for a token that never closes names a quote only when that quote is the
+  cause.** It names the open quote if the token would close with that quote read as
+  plain text, as in `${abs:a/absent ?? it's}`. `${env.HOME is Bob's dir ${x}` now gets the
+  plain `unterminated ${ in value`, where 0.4.2 named the apostrophe although the token
+  lacks its `}` in any case. Only the message changes.
 
 ### Keyed-merge collections
 
@@ -1244,9 +1267,10 @@ host callables, and malformed identity groups. Several APIs moved from throwing,
 from returning a bare value, to the value channel, so code that used their results
 directly no longer compiles; the builder seal among them reverses a 0.4.1 entry, as
 does the tokenizer's single substitution budget. A number of loads that succeeded
-before now fail. Some collection and read fixes instead change resolved values
-*silently* &mdash; no diagnostic is emitted &mdash; and each is called out as such:
-re-verify the output of any configuration with repeated or keyed containers.
+before now fail. Some collection and read fixes, and the new reading of the
+fallback arms behind a `??`, instead change resolved values *silently* &mdash; no
+diagnostic is emitted &mdash; and each is called out as such: re-verify the output
+of any configuration that has repeated or keyed containers or uses `??`.
 Generated bash completion now requires bash 5.0, and what nucleus requires to build
 and what an installed package hands a consumer both changed. Read every group that
 matches what you use. What the release adds without changing an existing interface

@@ -153,6 +153,13 @@ TEST_CASE("a value missing its closing brace keeps the plain message despite an 
     require_unterminated(load_value("${string.upper(value=\"${a'\")}"), "unterminated ${ in value");
 }
 
+TEST_CASE("a quote is named only if the token closes once that quote is read as text", "[reference][quoting]")
+{
+    require_unterminated(load_value("${env.HOME is Bob's dir ${x}"), "unterminated ${ in value");
+    require_unterminated(load_value("${abs:x ?? it's 5\" }"), "unterminated ${ in value");
+    require_unterminated(load_value("${abs:x ?? it's ${abs:y}}"), "unterminated ${ in value: ' at offset 13 is never closed");
+}
+
 TEST_CASE("an open quote inside a first-pass function argument is counted from the stripped argument",
           "[reference][quoting]")
 {

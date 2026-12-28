@@ -616,16 +616,25 @@ app/label = ${abs:cluster/port ?? "8080"}
 server/url = ${rel:./host}:${rel:./port}
 ```
 
-`??` is the tree-reference operator only: a first-pass token whose own body carries
-a top-level `??`, such as `${env.NAME ?? "x"}`, fails the load with
-`errc::unresolved_token`. A `??` inside a quoted run, a nested token or an argument
-list belongs to that text, not to the outer token, so `${string.upper(value=a??b)}`
-yields `A??B`. An arm naming a tree tokenizer with an argument list, such as
-`?? server.port(x=1)`, fails the load rather than falling through, and a `??`
-inside that list does not split the arm. An unquoted arm holding a dot is read as
-a tree-tokenizer dispatch, and one with a `(` after the dot is refused even when
-its list does not parse, so quote floor text that contains a dot:
-`?? "v1.2 (beta)"`.
+`??` is valid only in a token that starts with `abs:`, `rel:` or a tree tokenizer
+category. Any other token of a value whose own body carries a top-level `??` fails
+the load with `errc::unresolved_token`: a first-pass token such as
+`${env.NAME ?? "x"}`, one with a leading blank such as `${ abs:a ?? "x"}`, and one
+whose first arm is quoted such as `${"x" ?? y}`. A `??` inside a quoted run, a
+nested token or an argument list belongs to that text, not to the outer token, so
+`${string.upper(value=a??b)}` yields `A??B`.
+
+A `(` outside quotes opens such a list in any arm, a path or floor text included,
+so `${abs:a/none ?? (a??b)}` yields `(a??b)`. A `(` that never closes holds the rest
+of the body, every later `??` included: `${abs:a(b ?? "x"}` fails the load, since it
+names the path `a(b ?? "x"`.
+
+An arm naming a tree tokenizer with an argument list, such as
+`?? server.port(x=1)`, fails the load rather than falling through. An arm holding a
+dot outside quotes is read as a tree-tokenizer dispatch, and one with a `(` after
+the dot is refused even when its list does not parse, so quote floor text that
+contains a dot: `?? "v1.2 (beta)"`. A dot inside a quoted run marks no dispatch:
+`?? 'a.b'(x)` yields the text `'a.b'(x)`, quotes included.
 
 An unquoted arm may not hold a nested `${...}`. `${abs:a/none ?? node-${abs:a/b}}`
 fails the load with `errc::unresolved_token` and a message that names

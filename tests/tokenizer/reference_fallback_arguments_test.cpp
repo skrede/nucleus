@@ -167,6 +167,12 @@ TEST_CASE("an unclosed parenthesis in a fallback arm holds the rest of the body"
     require_result("${rel:nope ?? a(b ?? c}", "a(b ?? c");
 }
 
+TEST_CASE("a closed parenthesis in the path of the first arm leaves the fallback alone", "[reference][fallback]")
+{
+    require_result("${abs:a(b) ?? \"x\"}", "x");
+    require_result("${rel:a(b) ?? \"x\"}", "x");
+}
+
 TEST_CASE("an unclosed parenthesis in the first arm takes the fallback with it and the load fails",
           "[reference][fallback]")
 {

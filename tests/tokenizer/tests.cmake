@@ -12,7 +12,7 @@ nucleus_add_test(reference_cycle_test
     SOURCES reference_cycle_test.cpp reference_budget_test.cpp
     LINK nucleus::runtime)
 nucleus_add_test(reference_fallback_test
-    SOURCES reference_fallback_test.cpp reference_fallback_arguments_test.cpp
+    SOURCES reference_fallback_test.cpp reference_fallback_arguments_test.cpp dispatch_reading_test.cpp
     LINK nucleus::runtime)
 nucleus_add_test(nested_arm_refusal_test LINK nucleus::runtime)
 nucleus_add_test(fallback_scan_cost_test)

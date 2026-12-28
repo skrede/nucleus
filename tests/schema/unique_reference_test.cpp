@@ -179,4 +179,14 @@ TEST_CASE("a tree tokenizer of the host is called only for the selected instance
     CHECK(outcome(users({{"host", "1"}, {"user", "${vault.x}-${rel:host}"}}, {{"host", "2"}, {"user", "${vault.x}-${rel:host}"}})) == "loaded cluster/server/host=1 cluster/server/user=secret-x-1");
     CHECK(outcome(users({{"host", "${vault.x}"}, {"user", "${rel:host}"}}, {{"user", "${vault.x}"}})) == "loaded cluster/server/host=secret-x cluster/server/user=secret-x");
     CHECK(calls == 2);
+
+    for(const std::string name : {"x", "it's'", R"(a'"'b"'")"})
+    {
+        const std::string token = "${vault." + name + "}";
+        const std::string other = "${vault." + name + "z}";
+        CHECK(outcome(users({{"user", token}}, {{"user", "1"}})) == "loaded cluster/server/user=secret-" + name);
+        CHECK(outcome(users({{"user", token}}, {{"user", other}})) == "loaded cluster/server/user=secret-" + name);
+        check_shared(users({{"user", token}}, {{"user", token}}), "user", token);
+    }
+    CHECK(calls == 8);
 }

@@ -90,9 +90,10 @@ token_result tree_resolver_scope::resolve_value(std::string_view value_text)
 
 // An arm is read, in order, as a quoted literal (one run in either quote spanning
 // the whole arm), an abs:/rel: tree token, a category-named tree-tokenizer
-// dispatch (${category.field}, refused if a '(' follows the dot, lexed or not), or the
-// unquoted floor, which only a fallback arm may reach. An unrecognized category
-// returns unknown_category so the ?? chain does NOT silently swallow typos.
+// dispatch (${category.field} with the dot outside quotes, refused if it lexes with an
+// argument list or a '(' outside quotes follows the dot), or the unquoted floor, which
+// only a fallback arm may reach. An unrecognized category returns unknown_category so
+// the ?? chain does NOT silently swallow typos.
 token_result tree_resolver_scope::resolve_one_arm(std::string_view arm, bool is_fallback)
 {
     auto stripped = arm;
@@ -111,21 +112,23 @@ token_result tree_resolver_scope::resolve_one_arm(std::string_view arm, bool is_
 
     // lex_token parses the full ${...} form, so reconstruct the token for it.
     {
-        auto dot = stripped.find('.');
+        auto const dot = find_top_level(stripped, ".");
         if(dot != std::string_view::npos && dot > 0)
         {
             std::string as_token = "${";
             as_token.append(stripped);
             as_token += '}';
             if(auto const paren = find_top_level(stripped, "("); paren != std::string_view::npos && paren > dot)
-                return unexpected(resolve_error(resolve_errc::parse_error,
-                                                nucleus::format("tree tokenizer token '{}' takes no argument list", escaped_text(as_token))));
+                return unexpected(argument_list_error(as_token));
             auto lexed = lex_token(as_token);
             if(lexed)
             {
+                if(lexed.value().is_function)
+                    return unexpected(argument_list_error(as_token));
                 const std::string_view category = lexed.value().category;
                 const std::string_view field    = lexed.value().name;
-                if(m_tree_tokenizer == nullptr || m_tree_tokenizer->find(category) == nullptr)
+                const tree_tokenizer  *tok      = m_tree_tokenizer == nullptr ? nullptr : m_tree_tokenizer->find(category);
+                if(tok == nullptr)
                 {
                     return unexpected(resolve_error(resolve_errc::unknown_category,
                                                     nucleus::format("unknown tree tokenizer category '{}'",
@@ -138,8 +141,7 @@ token_result tree_resolver_scope::resolve_one_arm(std::string_view arm, bool is_
                         nucleus::format("{}.{}", escaped_text(category), escaped_text(field)));
                 if(!entered)
                     return unexpected(std::move(entered).error());
-                const tree_tokenizer *tok = m_tree_tokenizer->find(category);
-                tree_access const     access{m_building, m_current_path, category, field};
+                tree_access const access{m_building, m_current_path, category, field};
                 return expand_produced(tok->resolve(access));
             }
         }

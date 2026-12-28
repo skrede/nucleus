@@ -33,16 +33,16 @@ inline bool track_quote(char c, char &quote_char)
 // The index of the '}' closing a token opened immediately before body_start, or
 // npos when the token never closes. A brace inside a quoted run is literal text
 // -- a function argument or a fallback arm may carry one -- so it neither opens
-// nor closes a token.
+// nor closes a token. The quote character at plain_quote is read as ordinary text.
 template<typename text_type>
-std::size_t scan_braced_span(text_type text, std::size_t body_start)
+std::size_t scan_braced_span(text_type text, std::size_t body_start, std::size_t plain_quote = std::string_view::npos)
 {
     std::int32_t brace_depth = 1;
     char         quote_char  = '\0';
     for(std::size_t i = body_start; i < text.size(); ++i)
     {
         char const c = text[i];
-        if(track_quote(c, quote_char))
+        if(i != plain_quote && track_quote(c, quote_char))
             continue;
         if(c == '$' && i + 1 < text.size() && text[i + 1] == '{')
         {
@@ -163,11 +163,11 @@ inline std::size_t open_quote_at_end(std::string_view text, std::size_t body_sta
 }
 
 // The parse error for a token opened just before body_start that never closes; it names the
-// quote still open at the end of text only when a '}' follows it, swallowed by that quote's run.
+// quote still open at the end of text only when the token would close with that quote read as text.
 inline resolve_error unterminated_token_error(std::string_view text, std::size_t body_start)
 {
     std::size_t const quote = open_quote_at_end(text, body_start);
-    if(quote == std::string_view::npos || text.find('}', quote) == std::string_view::npos)
+    if(quote == std::string_view::npos || scan_braced_span(text, body_start, quote) == std::string_view::npos)
         return resolve_error(resolve_errc::parse_error, "unterminated ${ in value");
     return resolve_error(resolve_errc::parse_error,
                          nucleus::format("unterminated ${{ in value: {} at offset {} is never closed", text[quote], quote));

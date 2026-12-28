@@ -63,8 +63,14 @@ inline resolve_error pass_one_fallback_error(std::string_view token)
 {
     return resolve_error(
             resolve_errc::parse_error,
-            nucleus::format("?? is the tree-reference (pass-2) fallback operator; pass-1 token '{}' cannot use it",
+            nucleus::format("?? is valid only in a token that starts with abs:, rel: or a tree tokenizer category, not in '{}'",
                             escaped_text(token)));
+}
+
+inline resolve_error argument_list_error(std::string_view token)
+{
+    return resolve_error(resolve_errc::parse_error,
+                         nucleus::format("tree tokenizer token '{}' takes no argument list", escaped_text(token)));
 }
 
 // From the first "${" of arm to the brace that closes it, or to the end of arm when none does.

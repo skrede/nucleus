@@ -45,9 +45,9 @@ public:
     // earlier built-in for the same category name.
     const tree_tokenizer *find(std::string_view category) const
     {
-        for(const auto &m_entrie : std::views::reverse(m_entries))
-            if(m_entrie.spec.category() == category)
-                return &m_entrie.spec;
+        for(const auto &entry : std::views::reverse(m_entries))
+            if(entry.spec.category() == category)
+                return &entry.spec;
         for(const auto &entry : m_engine_built)
             if(entry.spec.category() == category)
                 return &entry.spec;
@@ -76,10 +76,20 @@ private:
     std::vector<registration<tree_tokenizer>> m_entries;
     std::vector<registration<tree_tokenizer>> m_engine_built;
 
+    // No quoted run can hold both quote characters, so the token is cut into runs that each lack one; read in a row they give its exact text.
     static std::string quoted_token(const tree_access &access)
     {
-        const char quote = access.field_name.find('"') == std::string_view::npos ? '"' : '\'';
-        return nucleus::format("${{{}${{{}.{}}}{}}}", quote, access.category, access.field_name, quote);
+        const std::string written = nucleus::format("${{{}.{}}}", access.category, access.field_name);
+        std::string       quoted;
+        for(std::string_view rest = written; !rest.empty();)
+        {
+            const std::size_t      first = rest.find_first_of("'\"");
+            const char             quote = first != std::string_view::npos && rest[first] == '"' ? '\'' : '"';
+            const std::string_view run   = rest.substr(0, rest.find(quote));
+            quoted += nucleus::format("${{{}{}{}}}", quote, run, quote);
+            rest.remove_prefix(run.size());
+        }
+        return quoted;
     }
 };
 
