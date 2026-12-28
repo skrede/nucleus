@@ -40,7 +40,9 @@ pugi::xml_node next_in_document(pugi::xml_node node)
 
 expected<void, config_source_error> document_arena::load(std::string bytes)
 {
-    m_text                        = std::move(bytes);
+    m_text = std::move(bytes);
+    // The parser reads UTF-16 and UTF-32 in whole units, and a short string may hold its bytes at an odd address inside the object.
+    m_text.reserve(sizeof(std::string));
     pugi::xml_parse_result parsed = parse(pugi::encoding_auto);
     const auto             found  = document_layout(m_text, parsed.encoding);
     if(!found)
