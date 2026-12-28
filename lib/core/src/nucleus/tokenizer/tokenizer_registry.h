@@ -33,7 +33,13 @@ public:
         m_entries.push_back(make_registration(std::move(tok), std::move(owner)));
     }
 
-    std::size_t size() const { return m_entries.size(); }
+    // Only for the tokenizers of the engine, so that one of the host is never shadowed and can be told apart.
+    void add_engine_built(tokenizer tok, owner_token owner)
+    {
+        m_engine_built.push_back(make_registration(std::move(tok), std::move(owner)));
+    }
+
+    std::size_t size() const { return m_entries.size() + m_engine_built.size(); }
 
     // Returns the tokenizer registered for `category`, or nullptr. Last
     // registration wins on a duplicate category, so a host override shadows an
@@ -43,16 +49,26 @@ public:
         for(const auto &entry : std::views::reverse(m_entries))
             if(entry.spec.category() == category)
                 return &entry.spec;
-        return nullptr;
+        return find_engine_built(category);
     }
 
-    const std::vector<registration<tokenizer>> &entries() const
+    bool engine_answers(std::string_view category) const
     {
-        return m_entries;
+        const tokenizer *built = find_engine_built(category);
+        return built != nullptr && built == find(category);
     }
 
 private:
     std::vector<registration<tokenizer>> m_entries;
+    std::vector<registration<tokenizer>> m_engine_built;
+
+    const tokenizer *find_engine_built(std::string_view category) const
+    {
+        for(const auto &entry : m_engine_built)
+            if(entry.spec.category() == category)
+                return &entry.spec;
+        return nullptr;
+    }
 };
 
 }

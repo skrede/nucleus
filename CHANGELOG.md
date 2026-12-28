@@ -990,7 +990,9 @@ additions. Entries describe behavior, not internals.
   token counts for the comparison of the names and again for the value. Under 0.4.2 only the
   number of substitutions was bounded, and 9999 references to one value of 100 KB loaded a
   value of 1 GB. This turns a previously clean load into a failure. Raise the ceiling with
-  `load_options::expansion_byte_budget`, where `0` selects the default.
+  `load_options::expansion_byte_budget`, where `0` selects the default. `string.replace` and
+  `string.concat` are measured before they run, so they build nothing that the load may not
+  use.
 - **`load_options` has a new member between `expansion_budget` and `log`.** Positional
   initialization that reaches `log` no longer means the same and may not compile, and the
   binary layout changes. This is an API change: name the members, as in `{.log = &sink}`,

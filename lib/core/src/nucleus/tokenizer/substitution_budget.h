@@ -8,6 +8,7 @@
 #include "nucleus/expected.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <utility>
 
 namespace nucleus {
@@ -45,11 +46,19 @@ struct substitution_budget
         return {};
     }
 
-    expected<void, resolve_error> charge_bytes(std::size_t size)
+    // 64 bits on every target, because a size computed ahead of the output can be more than a std::size_t holds.
+    expected<void, resolve_error> admits(std::uint64_t size) const
     {
         if(size > byte_cap - bytes)
             return unexpected(resolve_error(resolve_errc::budget_exceeded,
                                             nucleus::format("expansion byte budget ({}) exceeded", byte_cap)));
+        return {};
+    }
+
+    expected<void, resolve_error> charge_bytes(std::size_t size)
+    {
+        if(auto admitted = admits(size); !admitted)
+            return admitted;
         bytes += size;
         return {};
     }

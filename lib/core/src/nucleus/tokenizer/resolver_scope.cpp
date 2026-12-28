@@ -5,6 +5,7 @@
 #include "nucleus/tokenizer/fallback_arms.h"
 #include "nucleus/tokenizer/resolver_scope.h"
 #include "nucleus/tokenizer/tokenizer_registry.h"
+#include "nucleus/tokenizer/builtin_output_size.h"
 #include "nucleus/tokenizer/tree_tokenizer_registry.h"
 
 #include "nucleus/format.h"
@@ -134,6 +135,9 @@ token_result resolver_scope::dispatch_field(std::string_view category, std::stri
 token_result resolver_scope::dispatch_function(std::string_view category, std::string_view name,
                                                std::span<const token_argument> args)
 {
+    if(category == "string" && m_registry.engine_answers(category))
+        if(auto admitted = m_budget.admits(builtin_output_size(name, args)); !admitted)
+            return unexpected(std::move(admitted).error());
     if(const tokenizer *t = m_registry.find(category))
         return t->resolve_function(name, args);
     return unexpected(resolve_error(resolve_errc::unknown_category,

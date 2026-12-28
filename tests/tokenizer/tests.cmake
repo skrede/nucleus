@@ -16,6 +16,10 @@ nucleus_add_test(reference_fallback_test
     LINK nucleus::runtime)
 nucleus_add_test(nested_arm_refusal_test LINK nucleus::runtime)
 nucleus_add_test(expansion_byte_budget_test LINK nucleus::runtime)
+nucleus_add_test(builtin_output_size_test)
+nucleus_add_test(builtin_output_cap_test
+    SOURCES builtin_output_cap_test.cpp ../known_failing/process/capped_allocation.cpp ../known_failing/replaced_allocation.cpp
+    LINK nucleus::runtime)
 nucleus_add_test(fallback_scan_cost_test)
 nucleus_add_test(relative_path_cost_test
     SOURCES relative_path_cost_test.cpp ../known_failing/strain/counted_allocation.cpp ../known_failing/replaced_allocation.cpp

@@ -638,6 +638,11 @@ Three bounds hold the recursion:
   it is spliced; a token in that text then charges its own output. The engine
   cannot bound what a host's tokenizer builds before it returns.
 
+  The engine's own `string.replace` and `string.concat` can give far more than they
+  are given, so they are measured before they run and build nothing that the load may
+  not use. A tokenizer of the host named `string` replaces the engine's, and what it
+  returns is charged like that of any other.
+
   The comparison of instance names counts although it splices nothing. Where only
   paths such as `cluster/server/a/port` name the selected instance and its key
   field holds a token, `cluster/server/name=${rel:port}`, the text of that token

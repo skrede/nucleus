@@ -72,8 +72,8 @@ struct space_core
     space_core()
     {
         owner_token const core;
-        tokenizer.add(make_env_tokenizer(), core);
-        tokenizer.add(make_string_tokenizer(), core);
+        tokenizer.add_engine_built(make_env_tokenizer(), core);
+        tokenizer.add_engine_built(make_string_tokenizer(), core);
     }
 
     registration_result review(registration_kind kind, const owner_token &owner) const
