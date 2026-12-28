@@ -106,8 +106,8 @@ How it realizes the seams:
   the start may hold only `version`, `encoding` and `standalone`, each at most once. With
   anything else in it, such as `Encoding="GBK"`, the `/` of `<?xml/ encoding="GBK"?>`, or a
   quotation mark or a `=` that belongs to no value, the reader cannot tell the encoding, so a
-  document that also holds a byte above 0x7F is refused in the same way at the first such
-  byte.
+  document in 8-bit text that also holds a byte above 0x7F is refused in the same way at the
+  first such byte.
 - **Attribute lists.** An attribute-list declaration (`<!ATTLIST`) in the DOCTYPE is refused
   with `errc::malformed_source` at its place, because it can give an attribute a default or
   change its value, and the reader applies neither. The same text in a comment, a processing
@@ -147,11 +147,13 @@ How it realizes the seams:
 - <a id="keyed_root"></a>**A keyed instance as the root.** Without a space name the root may
   itself be the container that holds the primary key. If it gives its key, as an attribute or
   as a child, it is read as that instance, just as it would be inside another root: a
-  selection finds it, the [scope policy](api-using.md#keying) covers it, and `extend` is valid
-  on it. So under the default policy a later document of the stack neither replaces a value of
-  the same instance nor adds one. A root without the key is a template. The attribute
-  `inherit` of a root never gives a key; where the key field has that name, write the key as a
-  child element.
+  selection finds it, the [scope policy](api-using.md#keying) covers it, and `extend` is
+  valid on it. So under the default policy a later layer that names the same instance, a
+  document or a flat source with `server/a/port`, neither replaces a value of it nor adds
+  one, and a flat source below the document that names it leaves out the values of the
+  document. A flat path without the key, `server/port`, is a value of the template and does
+  neither. A root without the key is a template. The attribute `inherit` of a root never
+  gives a key; where the key field has that name, write the key as a child element.
 - **Empty elements.** An element without text, such as `<tls/>`, stores nothing when the
   schema declares children beneath it, and the empty string when it is a leaf. On a
   container it is passed on as `value::empty_element()`, which makes the container present
@@ -220,7 +222,7 @@ These edge behaviors are deliberate:
   - a raw `<` inside an attribute value, `]]>` in text, and `--` inside a comment;
   - a declaration that lacks a part or a quotation mark, or gives an unknown version, such as
     `<?xml?>`, `<?xml version="2.0"?>` or `<?xml encoding=latin1?>`, and in a document of ASCII
-    alone any malformed one at the start;
+    alone, or in UTF-16 or UTF-32, any malformed one at the start;
   - a malformed processing instruction, such as `<?p& x?>`;
   - a declaration behind white space, whose encoding counts;
   - a DOCTYPE behind the root element, a second one, one without a name, and one with
@@ -234,6 +236,8 @@ These edge behaviors are deliberate:
   - `<?xmlversion="1.0" encoding="GBK"?>`, without white space behind `xml`, is a processing
     instruction and no declaration, so the text is read as UTF-8. The same holds for an encoding
     inside the quoted value of `version`.
+  - A declaration that ends in `>` instead of `?>` reaches to the next `?>`, and in a document of
+    ASCII alone what stands between, an element or a DOCTYPE, is part of it.
   - In a DOCTYPE, a quotation mark that is one too many, as in `<!ENTITY n "a"">`, reaches to
     the next one, and an attribute list or a reference between the two is not seen. Neither is
     one that is misspelled, such as `<!attlist`.

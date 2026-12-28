@@ -11,10 +11,16 @@
 #include "nucleus/schema/anchor.h"
 #include "nucleus/schema/schema.h"
 
+#include "nucleus/runtime/runtime_source.h"
+
+#include "nucleus/config_source/source_stack.h"
+#include "nucleus/config_source/source_handle.h"
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <string>
 #include <vector>
+#include <utility>
 
 using namespace nucleus;
 using namespace nucleus::known_failing;
@@ -39,6 +45,30 @@ void check_stack(const std::vector<std::string> &servers, const std::string &exp
 {
     CAPTURE(servers);
     check_same(stacked(as_root(), servers, options), stacked(in_cluster(), servers, options), expected);
+}
+
+// One value of a flat source below or above the document, at `path` beneath the container of the server.
+std::vector<std::string> beside_flat(const form &shape, bool below, const std::string &path, const std::string &value)
+{
+    const std::string          above_server = shape.close.empty() ? "" : "cluster/";
+    const temporary_artifact   file         = written(document_of(shape, " name=\"a\"><port>1</port></server>"));
+    std::vector<source_handle> documents    = sources_of(file);
+    std::vector<std::string>   outcomes;
+    for(source_handle &document : documents)
+    {
+        source_stack  stack;
+        source_handle flat(runtime_source({{above_server + path, value}}));
+        stack.push_back(below ? std::move(flat) : std::move(document));
+        stack.push_back(below ? std::move(document) : std::move(flat));
+        outcomes.push_back(without_cluster(outcome_with_reason(load_config(shape.space, stack))));
+    }
+    return outcomes;
+}
+
+void check_beside_flat(bool below, const std::string &path, const std::string &value, const std::string &expected)
+{
+    CAPTURE(below, path, value);
+    check_same(beside_flat(as_root(), below, path, value), beside_flat(in_cluster(), below, path, value), expected);
 }
 
 void check_chain(const std::string &derived, const std::string &base, const std::string &expected)
@@ -68,6 +98,19 @@ TEST_CASE("a root that gives its key is that instance, alone and in a stack", "[
     check_stack({first, " name=\"a\" host=\"h\"/>"}, one);
     check_stack({first, second}, two, {.scope = strain_scope_policy::container_open_until_next_strain});
     check_stack({first, "><port>2</port></server>"}, two);
+}
+
+TEST_CASE("a flat source that names the instance of a root is another layer of that instance", "[xml][keyed_root]")
+{
+    check_beside_flat(true, "server/a/host", "h", "loaded server/host=h server/name=a");
+    check_beside_flat(true, "server/a/port", "0", "loaded server/name=a server/port=0");
+    check_beside_flat(false, "server/a/host", "h", "loaded server/name=a server/port=1");
+    check_beside_flat(false, "server/a/port", "2", "loaded server/name=a server/port=1");
+    check_beside_flat(false, "server/b/host", "h", "invalid_selection: container 'server' holds 2 primary-keyed instances ('a', 'b') and no instance is selected: a config space resolves exactly one");
+    check_beside_flat(false, "server/name", "b", "layering_violation: identity field 'server/name' is read-only; source at rank 1 cannot override it");
+    check_beside_flat(true, "server/name", "b", "layering_violation: identity field 'server/name' is read-only; source at rank 0 cannot override it");
+    check_beside_flat(true, "server/host", "h", "loaded server/host=h server/name=a server/port=1");
+    check_beside_flat(false, "server/port", "2", "loaded server/name=a server/port=2");
 }
 
 TEST_CASE("documents for two instances are told apart by the selection", "[xml][keyed_root]")

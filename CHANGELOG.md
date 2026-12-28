@@ -885,6 +885,16 @@ additions. Entries describe behavior, not internals.
   - A root whose key cannot name an instance, such as `name=""`, `name="a/b"` or the name of a
     declared field, fails the load with `errc::schema_violation`. 0.4.2 loaded it. This turns a
     previously clean load into a failure. Correct the key.
+  - A flat source, such as the environment, the command line or a runtime source, that names
+    the instance in its paths is a layer of it too. Below the document
+    `<server name="a"><port>1</port></server>`, `server/a/host=h` now takes the instance, so
+    the `port` of the document is left out; above it, `server/a/port=2` is left out. 0.4.2
+    loaded both values in the first case and `port=2` in the second &mdash; a silent value
+    change. Write `server/host` and `server/port`, which load as before. An entry
+    `server/name=b` beside such a root fails the load with `errc::layering_violation`, and one
+    for another instance, `server/b/host=h`, with `errc::invalid_selection` unless one is
+    selected. 0.4.2 loaded both. This turns a previously clean load into a failure. Leave the
+    entry out.
   - A selection now finds such a root, and `extend` is valid on it. 0.4.2 refused both.
 
   A root without the key is read as before. So is the attribute `inherit` of a root, which
