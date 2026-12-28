@@ -1,5 +1,6 @@
 #include "fuzz/xml_case.h"
 #include "fuzz/xml_scan.h"
+#include "fuzz/refusal_oracle.h"
 #include "fuzz/declared_oracle.h"
 #include "fuzz/scanned_document.h"
 #include "fuzz/xml_document_oracle.h"

@@ -1,9 +1,14 @@
 nucleus_add_test(key_path_oracle_test)
 nucleus_add_test(corpus_replay_test
     DEFINES NUCLEUS_FUZZ_CORPUS_DIR="${CMAKE_CURRENT_LIST_DIR}/corpus")
+nucleus_add_test(token_oracle_test LINK nucleus::runtime)
+nucleus_add_test(token_corpus_replay_test
+    LINK nucleus::runtime
+    DEFINES NUCLEUS_FUZZ_CORPUS_DIR="${CMAKE_CURRENT_LIST_DIR}/corpus")
 
 if(NUCLEUS_BUILD_FUZZERS)
     nucleus_add_fuzz_target(key_path_fuzz ${nucleus_test_dir}/key_path_target.cpp)
+    nucleus_add_fuzz_target(token_fuzz ${nucleus_test_dir}/token_target.cpp nucleus::runtime)
 endif()
 
 if(NUCLEUS_BUILD_SOURCE_XML)

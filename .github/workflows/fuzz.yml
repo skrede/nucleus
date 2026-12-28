@@ -30,7 +30,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [ key_path, xml_document ]
+        target: [ key_path, xml_document, token ]
         ref: ${{ github.event_name == 'schedule' && fromJSON('["master","develop"]') || fromJSON('[""]') }}
     name: fuzz-${{ matrix.target }} (${{ matrix.ref || github.ref_name }})
 

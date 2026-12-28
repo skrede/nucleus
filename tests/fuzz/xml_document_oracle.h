@@ -5,6 +5,7 @@
 #include "fuzz/xml_scan.h"
 #include "fuzz/narrow_text.h"
 #include "fuzz/reference_scan.h"
+#include "fuzz/refusal_oracle.h"
 #include "fuzz/declared_oracle.h"
 #include "fuzz/scanned_document.h"
 
@@ -31,14 +32,6 @@
 #include <string_view>
 
 namespace nucleus::fuzz {
-
-// A load puts the label of the source before the reason, so a reason that is missing leaves the colon at the end.
-inline std::optional<std::string> refusal_violation(std::string_view message)
-{
-    if(message.empty() || message.ends_with(": "))
-        return "a refusal carries no reason";
-    return std::nullopt;
-}
 
 inline std::optional<std::string> well_formedness_violation(const std::string &accepted, const xml_scan &seen)
 {

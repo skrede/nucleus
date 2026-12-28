@@ -1262,8 +1262,8 @@ additions. Entries describe behavior, not internals.
   older that only printed this warning now fails; `-DNUCLEUS_WERROR=OFF` keeps every
   warning non-fatal. A consumer through `add_subdirectory` or `FetchContent` is
   unaffected.
-- **`NUCLEUS_BUILD_FUZZERS` builds libFuzzer targets for key paths and, with the XML
-  module, for XML documents.** The option is off by default, needs
+- **`NUCLEUS_BUILD_FUZZERS` builds libFuzzer targets for key paths, for token expansion
+  and, with the XML module, for XML documents.** The option is off by default, needs
   `NUCLEUS_BUILD_TESTS=ON` and upstream Clang on Linux, and turns on AddressSanitizer
   and UBSan for the whole tree. Any other compiler or system, a build without tests,
   or `NUCLEUS_BUILD_SANITIZER` beside it, stops the configure with the reason.
