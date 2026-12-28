@@ -833,6 +833,7 @@ struct load_options {
     std::vector<std::string>                          document_paths;
     std::function<source_handle(const std::string &)> make_document;
     std::size_t                                       expansion_budget = 0;  // max token substitutions in one load, spanning both passes; 0 = engine default (10000)
+    std::size_t                                       expansion_byte_budget = 0;  // max bytes those substitutions produce, spanning both passes; 0 = engine default (67108864)
     log_sink*                                         log = nullptr;         // optional host sink for load-time warnings; nullptr = no logging
 };
 ```

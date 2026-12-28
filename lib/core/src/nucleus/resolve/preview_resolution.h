@@ -63,7 +63,7 @@ public:
         const auto reach = [&](const key_path &target)
         { lay_read(scope, target); };
         const tree_tokenizer_registry tokenizers = m_installed.without_host_calls(key_reads(reach));
-        substitution_budget           budget(m_load_budget.cap);
+        substitution_budget           budget     = m_load_budget.unspent();
         return reference_resolution(m_view.building, tokenizers, budget).resolved(leaf, copied_bytes_cap, reach);
     }
 
@@ -73,7 +73,7 @@ public:
         const auto reach = [&](const key_path &target)
         { lay_read(scope, target); };
         const tree_tokenizer_registry tokenizers = m_installed.without_host_calls(key_reads(reach));
-        substitution_budget           budget(m_load_budget.cap);
+        substitution_budget           budget     = m_load_budget.unspent();
         reference_resolution          references(m_view.building, tokenizers, budget);
         std::size_t                   copies_left = copied_bytes_cap;
         const auto                    ensure      = [&](const key_path &target) -> expected<void, resolve_error>

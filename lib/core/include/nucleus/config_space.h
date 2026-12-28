@@ -74,9 +74,8 @@ using load_result = expected<config, error>;
 
 class config_space;
 
-// Per-load resolution knobs for load_config(space, source_stack, load_options).
-// Carries document expansion (paths + host factory returning source_handle)
-// and the resolution parameters; the sources themselves live in the source_stack.
+// Per-load resolution knobs for load_config(space, source_stack, load_options), among them the document expansion (paths
+// and a host factory returning source_handle); the sources themselves live in the source_stack.
 struct load_options
 {
     std::optional<std::string>                        selection;
@@ -84,9 +83,10 @@ struct load_options
     inherit_policy                                    inherit;
     std::vector<std::string>                          document_paths;
     std::function<source_handle(const std::string &)> make_document;
-    // Maximum token substitutions in one load, spanning both token passes.
-    // 0 = engine default (10000).
-    std::size_t expansion_budget = 0;
+    // Ceilings on the number of token substitutions in one load and on the bytes they produce, each spanning both token
+    // passes. 0 = engine default (10000 and 64 MiB).
+    std::size_t expansion_budget      = 0;
+    std::size_t expansion_byte_budget = 0;
     // Optional host sink for load-time warnings (soft-capability degradations).
     // nullptr = no logging; degradations are still recorded on config::degradations().
     log_sink *log = nullptr;

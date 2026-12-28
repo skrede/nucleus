@@ -428,8 +428,10 @@ additions. Entries describe behavior, not internals.
   itself costs. With `a` selected, `cluster/server/a/port=1`, `cluster/label=a` and
   `cluster/server/name=${abs:cluster/label}` take two substitutions, so the load fails with
   `errc::unresolved_token` under `load_options::expansion_budget = 1`, where 0.4.2 loaded it. A
-  load that used up the default budget of 10000 fails the same way. This turns a previously clean
-  load into a failure. Raise `expansion_budget`.
+  load that used up the default budget of 10000 fails the same way. So does one where only a path
+  gives the name: `cluster/server/${rel:port}/port=1` and
+  `cluster/server/${rel:port}/user=${rel:port}` take two substitutions. This turns a previously
+  clean load into a failure. Raise `expansion_budget`.
 - **The query context canonicalizes a path by the schema's rule.**
   `schema_query_context::canonicalize` now recognizes a path declared through
   `register_schema` and keeps an undeclared segment after the key; under 0.4.2 it
@@ -979,6 +981,20 @@ additions. Entries describe behavior, not internals.
 
 ### Tokenizer
 
+- **The bytes that token expansion produces in one load are now bounded.** A load whose
+  substitutions produce more than 67108864 bytes (64 MiB) fails with
+  `errc::unresolved_token` (`expansion byte budget (67108864) exceeded`). Each
+  substitution counts its output every time it is spliced, in either token pass, so 1 MB
+  passed through three references counts as 3 MB; literal text counts nothing. Where
+  only paths name the selected instance and its key field holds a token, the text of that
+  token counts for the comparison of the names and again for the value. Under 0.4.2 only the
+  number of substitutions was bounded, and 9999 references to one value of 100 KB loaded a
+  value of 1 GB. This turns a previously clean load into a failure. Raise the ceiling with
+  `load_options::expansion_byte_budget`, where `0` selects the default.
+- **`load_options` has a new member between `expansion_budget` and `log`.** Positional
+  initialization that reaches `log` no longer means the same and may not compile, and the
+  binary layout changes. This is an API change: name the members, as in `{.log = &sink}`,
+  and rebuild.
 - **A nested token in an unquoted fallback arm is now refused.** An arm behind a `??`
   that holds a `${...}` anywhere fails the load with `errc::unresolved_token` naming
   the nested token, also when a part of the arm is quoted. Under 0.4.2

@@ -22,8 +22,8 @@ function(nucleus_add_known_failing_process name)
     set_tests_properties(${name} PROPERTIES TIMEOUT ${limit})
 endfunction()
 
-# A child judged by what it prints. Beside a pin it runs on an input small enough to finish, so a broken setup is red
-# here. ctest ignores the exit code of such a test, so a sanitizer report has to be matched too.
+# A child judged by what it prints. Beside the input that once hung or ran out of memory it also runs on a small one, so
+# a broken setup is red here. ctest ignores the exit code of such a test, so a sanitizer report has to be matched too.
 function(nucleus_add_small_twin name child argument outcome)
     add_test(NAME ${name} COMMAND ${child} ${argument})
     set_tests_properties(${name} PROPERTIES TIMEOUT 60 PASS_REGULAR_EXPRESSION "finished: ${outcome}"
@@ -37,14 +37,12 @@ nucleus_add_small_twin(fallback_scan_small_input fallback_scan_process 1000 "unr
 # Both inputs stay below the substitution budget, so only a limit on bytes can refuse them.
 nucleus_add_symptom_child(reference_amplification_process
     reference_amplification.cpp capped_allocation.cpp ../replaced_allocation.cpp)
-nucleus_add_known_failing_process(reference_amplification_is_refused
-    CHILD reference_amplification_process ARGUMENT 9999 SYMPTOM ceiling DEADLINE 60)
+nucleus_add_small_twin(reference_amplification_is_refused reference_amplification_process 9999 "unresolved_token")
 nucleus_add_small_twin(reference_amplification_small_input reference_amplification_process 100 "loaded 10000000 bytes")
 
 nucleus_add_symptom_child(tokenizer_amplification_process
     tokenizer_amplification.cpp capped_allocation.cpp ../replaced_allocation.cpp)
-nucleus_add_known_failing_process(tokenizer_amplification_is_refused
-    CHILD tokenizer_amplification_process ARGUMENT 12 SYMPTOM ceiling DEADLINE 60)
+nucleus_add_small_twin(tokenizer_amplification_is_refused tokenizer_amplification_process 12 "unresolved_token")
 nucleus_add_small_twin(tokenizer_amplification_small_input tokenizer_amplification_process 3 "loaded 1500000 bytes")
 
 nucleus_add_symptom_child(symptom_fixture symptom_fixture.cpp)

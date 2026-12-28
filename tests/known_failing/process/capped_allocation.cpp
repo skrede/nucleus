@@ -5,7 +5,8 @@
 
 namespace {
 
-constexpr std::size_t largest_request = std::size_t{64} * 1024 * 1024;
+// A string that doubles as it grows asks for more than the byte ceiling of a load before it holds as much.
+constexpr std::size_t largest_request = std::size_t{256} * 1024 * 1024;
 
 }
 

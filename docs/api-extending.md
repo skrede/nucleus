@@ -617,7 +617,7 @@ characters cannot be carried through one arm, since there is no backslash
 escape. A resolver needing such text can write it as several quoted tokens in a
 row, which join: `${"it's "}${'"x"'}` yields `it's "x"`.
 
-Two bounds hold the recursion:
+Three bounds hold the recursion:
 
 - **The substitution count.** One running count spans both token passes, so
   expansion in the fold and dispatch in the reference stage draw on the same
@@ -625,6 +625,25 @@ Two bounds hold the recursion:
   sets it with `load_options::expansion_budget`, where `0` selects the engine
   default of 10000. Exhausting it fails the load with `errc::unresolved_token`,
   naming the leaf and reporting `substitution budget (N) exceeded`.
+
+- **The bytes produced.** Each substitution counts the size of its output every
+  time it is spliced, so 1 MB passed through three references counts as 3 MB.
+  The literal text of a value counts nothing. Both token passes share the count.
+  A host sets the ceiling with `load_options::expansion_byte_budget`, where `0`
+  selects the engine default of 67108864 bytes (64 MiB). Exceeding it fails the
+  load with `errc::unresolved_token`, reporting
+  `expansion byte budget (N) exceeded`, and no `??` arm hides it.
+
+  What a tokenizer returns, of either pass, is charged when it returns and before
+  it is spliced; a token in that text then charges its own output. The engine
+  cannot bound what a host's tokenizer builds before it returns.
+
+  The comparison of instance names counts although it splices nothing. Where only
+  paths such as `cluster/server/a/port` name the selected instance and its key
+  field holds a token, `cluster/server/name=${rel:port}`, the text of that token
+  counts for the comparison and again for the value, as its substitution does. A
+  token in the path itself, `cluster/server/${rel:port}/port`, counts once, for the
+  comparison.
 
 - **The dispatch chain.** Each dispatch pushes `category.field` onto one chain
   popped when the resolver returns. A resolver that re-emits its own token is a

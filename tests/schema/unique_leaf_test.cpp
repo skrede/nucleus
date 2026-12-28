@@ -39,7 +39,7 @@ token_result resolved_at(const std::string &leaf)
     building.set(key_path::parse("server/host").value(), value::owned("h"));
     building.set(key_path::parse("server/user").value(), value::owned("${rel:host}"));
     const tree_tokenizer_registry tree_tokenizer;
-    substitution_budget           budget(default_expansion_budget);
+    substitution_budget           budget(default_expansion_budget, default_expansion_byte_budget);
     reference_resolution          references(building, tree_tokenizer, budget);
     return references.resolved(key_path::parse(leaf).value(), std::size_t{1} << 20, [](const key_path &) {});
 }

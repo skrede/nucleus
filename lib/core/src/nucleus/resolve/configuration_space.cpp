@@ -608,7 +608,7 @@ load_result load_config(const config_space &space,
 
     resolution_context ctx(state.schema, state.tokenizer, state.converters,
                            state.tree_tokenizer);
-    ctx.set_expansion_budget(options.expansion_budget);
+    ctx.set_expansion_budget(options.expansion_budget, options.expansion_byte_budget);
     if(auto folded = ctx.fold(handles); !folded)
         return unexpected(std::move(folded).error());
     if(auto sliced = ctx.slice(options.selection, options.scope); !sliced)

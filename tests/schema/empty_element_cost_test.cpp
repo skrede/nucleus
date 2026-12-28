@@ -75,7 +75,7 @@ std::uint64_t spent_by_references_alone(const tree_tokenizer_registry &tree_toke
     keyspace building;
     for(const auto &[path, text] : plain_entries())
         building.set(key_path::parse(path).value(), value::owned(text));
-    substitution_budget  budget(default_expansion_budget);
+    substitution_budget  budget(default_expansion_budget, default_expansion_byte_budget);
     reference_resolution references(building, tree_tokenizer, budget);
     const std::uint64_t  before   = known_failing::allocation_calls();
     const auto           resolved = references.resolve();

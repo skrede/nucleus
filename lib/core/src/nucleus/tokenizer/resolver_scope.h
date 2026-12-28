@@ -32,24 +32,36 @@ class frame_guard
 {
 public:
     frame_guard() = default;
-    explicit frame_guard(std::function<void()> pop) : m_pop(std::move(pop)) {}
+    explicit frame_guard(std::function<void()> pop)
+            : m_pop(std::move(pop))
+    {
+    }
 
-    frame_guard(const frame_guard &) = delete;
+    frame_guard(const frame_guard &)            = delete;
     frame_guard &operator=(const frame_guard &) = delete;
 
-    frame_guard(frame_guard &&other) noexcept : m_pop(std::move(other.m_pop)) { other.m_pop = nullptr; }
+    frame_guard(frame_guard &&other) noexcept
+            : m_pop(std::move(other.m_pop))
+    {
+        other.m_pop = nullptr;
+    }
     frame_guard &operator=(frame_guard &&other) noexcept
     {
         if(this != &other)
         {
-            if(m_pop) m_pop();
-            m_pop = std::move(other.m_pop);
+            if(m_pop)
+                m_pop();
+            m_pop       = std::move(other.m_pop);
             other.m_pop = nullptr;
         }
         return *this;
     }
 
-    ~frame_guard() { if(m_pop) m_pop(); }
+    ~frame_guard()
+    {
+        if(m_pop)
+            m_pop();
+    }
 
 private:
     std::function<void()> m_pop;
@@ -69,29 +81,35 @@ class resolver_scope
 {
 public:
     // Standalone/test entry: owns a default-capped substitution budget.
-    explicit resolver_scope(const tokenizer_registry &registry,
-                            std::size_t depth_cap = default_expansion_depth_cap,
-                            const tree_tokenizer_registry *tree_reg = nullptr)
-        : m_registry(registry), m_owned_budget(default_expansion_budget),
-          m_budget(m_owned_budget), m_guard(depth_cap), m_tree_reg(tree_reg)
+    explicit resolver_scope(const tokenizer_registry      &registry,
+                            std::size_t                    depth_cap = default_expansion_depth_cap,
+                            const tree_tokenizer_registry *tree_reg  = nullptr)
+            : m_registry(registry)
+            , m_owned_budget(default_expansion_budget, default_expansion_byte_budget)
+            , m_budget(m_owned_budget)
+            , m_guard(depth_cap)
+            , m_tree_reg(tree_reg)
     {
     }
 
     // Per-load entry: borrows a substitution budget shared across every value in
     // one fold pass, so a fanout bomb spanning several values still trips.
-    resolver_scope(const tokenizer_registry &registry,
-                   substitution_budget &budget,
-                   std::size_t depth_cap = default_expansion_depth_cap,
-                   const tree_tokenizer_registry *tree_reg = nullptr)
-        : m_registry(registry), m_owned_budget(default_expansion_budget),
-          m_budget(budget), m_guard(depth_cap), m_tree_reg(tree_reg)
+    resolver_scope(const tokenizer_registry      &registry,
+                   substitution_budget           &budget,
+                   std::size_t                    depth_cap = default_expansion_depth_cap,
+                   const tree_tokenizer_registry *tree_reg  = nullptr)
+            : m_registry(registry)
+            , m_owned_budget(default_expansion_budget, default_expansion_byte_budget)
+            , m_budget(budget)
+            , m_guard(depth_cap)
+            , m_tree_reg(tree_reg)
     {
     }
 
-    resolver_scope(const resolver_scope &) = delete;
+    resolver_scope(const resolver_scope &)            = delete;
     resolver_scope &operator=(const resolver_scope &) = delete;
 
-    resolver_scope(resolver_scope &&) = delete;
+    resolver_scope(resolver_scope &&)            = delete;
     resolver_scope &operator=(resolver_scope &&) = delete;
 
     ~resolver_scope() = default;
@@ -105,8 +123,8 @@ public:
     // additional, vocabulary-specific scope frame categories without the core
     // ever learning the vocabulary. Innermost-first: a later push of the same
     // category shadows an earlier one.
-    frame_guard push_scope_frame(std::string category,
-                                               std::unordered_map<std::string, std::string> bindings);
+    frame_guard push_scope_frame(std::string                                  category,
+                                 std::unordered_map<std::string, std::string> bindings);
 
     // Pushes a param frame carrying function-invocation arguments keyed by
     // parameter name, reached through the reserved "args" category.
@@ -122,20 +140,20 @@ public:
     token_result resolve_one(std::string_view token);
 
 private:
-    const tokenizer_registry          &m_registry;
-    substitution_budget                m_owned_budget;
-    substitution_budget               &m_budget;
-    expansion_guard                    m_guard;
-    std::vector<scope_frame>           m_frames;
-    const tree_tokenizer_registry     *m_tree_reg = nullptr;
+    const tokenizer_registry      &m_registry;
+    substitution_budget            m_owned_budget;
+    substitution_budget           &m_budget;
+    expansion_guard                m_guard;
+    std::vector<scope_frame>       m_frames;
+    const tree_tokenizer_registry *m_tree_reg = nullptr;
 
     void pop_frame();
 
     token_result dispatch_field(std::string_view category, std::string_view name);
     token_result dispatch_function(std::string_view category, std::string_view name,
-                                                 std::span<const token_argument> args);
+                                   std::span<const token_argument> args);
     token_result lookup_frame_binding(std::string_view category,
-                                                    std::string_view name) const;
+                                      std::string_view name) const;
 };
 
 }

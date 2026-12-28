@@ -27,10 +27,9 @@ namespace {
 tokenizer_registry self_referential_registry()
 {
     tokenizer_registry r;
-    tokenizer_builder b("loop");
-    b.set_wildcard([](std::string_view name) -> nucleus::token_result {
-        return std::string("${loop.") + std::string(name) + "}";
-    });
+    tokenizer_builder  b("loop");
+    b.set_wildcard([](std::string_view name) -> nucleus::token_result
+                   { return std::string("${loop.") + std::string(name) + "}"; });
     r.add(std::move(b).build(), owner_token{});
     return r;
 }
@@ -41,10 +40,9 @@ tokenizer_registry self_referential_registry()
 tokenizer_registry prefixed_self_referential_registry()
 {
     tokenizer_registry r;
-    tokenizer_builder b("loop");
-    b.set_wildcard([](std::string_view name) -> nucleus::token_result {
-        return std::string("x${loop.") + std::string(name) + "}";
-    });
+    tokenizer_builder  b("loop");
+    b.set_wildcard([](std::string_view name) -> nucleus::token_result
+                   { return std::string("x${loop.") + std::string(name) + "}"; });
     r.add(std::move(b).build(), owner_token{});
     return r;
 }
@@ -54,14 +52,12 @@ tokenizer_registry prefixed_self_referential_registry()
 tokenizer_registry mutual_registry()
 {
     tokenizer_registry r;
-    tokenizer_builder ping("ping");
-    ping.set_wildcard([](std::string_view name) -> nucleus::token_result {
-        return std::string("${pong.") + std::string(name) + "}";
-    });
+    tokenizer_builder  ping("ping");
+    ping.set_wildcard([](std::string_view name) -> nucleus::token_result
+                      { return std::string("${pong.") + std::string(name) + "}"; });
     tokenizer_builder pong("pong");
-    pong.set_wildcard([](std::string_view name) -> nucleus::token_result {
-        return std::string("${ping.") + std::string(name) + "}";
-    });
+    pong.set_wildcard([](std::string_view name) -> nucleus::token_result
+                      { return std::string("${ping.") + std::string(name) + "}"; });
     r.add(std::move(ping).build(), owner_token{});
     r.add(std::move(pong).build(), owner_token{});
     return r;
@@ -74,14 +70,14 @@ tokenizer_registry mutual_registry()
 tokenizer_registry fanout_registry()
 {
     tokenizer_registry r;
-    tokenizer_builder b("f");
-    b.set_wildcard([](std::string_view name) -> nucleus::token_result {
+    tokenizer_builder  b("f");
+    b.set_wildcard([](std::string_view name) -> nucleus::token_result
+                   {
         long n = std::stol(std::string(name));
         if(n >= 10)
             return std::string("x");
         std::string const child = std::string("${f.") + std::to_string(n + 1) + "}";
-        return child + child + child + child;
-    });
+        return child + child + child + child; });
     r.add(std::move(b).build(), owner_token{});
     return r;
 }
@@ -92,13 +88,13 @@ tokenizer_registry fanout_registry()
 tokenizer_registry counting_registry(long stop)
 {
     tokenizer_registry r;
-    tokenizer_builder b("count");
-    b.set_wildcard([stop](std::string_view name) -> nucleus::token_result {
+    tokenizer_builder  b("count");
+    b.set_wildcard([stop](std::string_view name) -> nucleus::token_result
+                   {
         long n = std::stol(std::string(name));
         if(n >= stop)
             return std::string("end");
-        return std::string("${count.") + std::to_string(n + 1) + "}";
-    });
+        return std::string("${count.") + std::to_string(n + 1) + "}"; });
     r.add(std::move(b).build(), owner_token{});
     return r;
 }
@@ -108,7 +104,7 @@ tokenizer_registry counting_registry(long stop)
 TEST_CASE("a self-referential token fails loudly with a named cycle error", "[resolve][cycle]")
 {
     auto reg = self_referential_registry();
-    auto r = resolve_tokens("${loop.x}", reg);
+    auto r   = resolve_tokens("${loop.x}", reg);
     REQUIRE_FALSE(r.has_value());
     CHECK(r.error().code == resolve_errc::cyclic_reference);
     CHECK(r.error().message.find("cyclic reference") != std::string::npos);
@@ -120,7 +116,7 @@ TEST_CASE("a self-reference behind a literal prefix still fails as a named cycle
     // The splice-point resume must keep re-expanding the produced tail under the
     // producing token's live guard; if it did not, this would recurse forever.
     auto reg = prefixed_self_referential_registry();
-    auto r = resolve_tokens("${loop.x}", reg);
+    auto r   = resolve_tokens("${loop.x}", reg);
     REQUIRE_FALSE(r.has_value());
     CHECK(r.error().code == resolve_errc::cyclic_reference);
 }
@@ -128,7 +124,7 @@ TEST_CASE("a self-reference behind a literal prefix still fails as a named cycle
 TEST_CASE("a mutual cycle names the ordered chain", "[resolve][cycle]")
 {
     auto reg = mutual_registry();
-    auto r = resolve_tokens("${ping.a}", reg);
+    auto r   = resolve_tokens("${ping.a}", reg);
     REQUIRE_FALSE(r.has_value());
     CHECK(r.error().code == resolve_errc::cyclic_reference);
     CHECK(r.error().message.find("->") != std::string::npos);
@@ -139,11 +135,11 @@ TEST_CASE("deep but acyclic nesting past the cap is depth_exceeded not a crash",
     // Each level emits a DISTINCT token so the cycle guard never fires; only the
     // depth cap can stop it. Builds ${depth.0} -> ${depth.1} -> ... unbounded.
     tokenizer_registry reg;
-    tokenizer_builder b("depth");
-    b.set_wildcard([](std::string_view name) -> nucleus::token_result {
+    tokenizer_builder  b("depth");
+    b.set_wildcard([](std::string_view name) -> nucleus::token_result
+                   {
         long n = std::stol(std::string(name));
-        return std::string("${depth.") + std::to_string(n + 1) + "}";
-    });
+        return std::string("${depth.") + std::to_string(n + 1) + "}"; });
     reg.add(std::move(b).build(), owner_token{});
 
     auto r = resolve_tokens("${depth.0}", reg);
@@ -157,10 +153,9 @@ TEST_CASE("sibling tokens reusing a label after return stay clear of the cycle g
     // ${echo.same} ${echo.same} -- the same label appears twice but sequentially,
     // not re-entrantly, so the guard (which pops on return) must not flag it.
     tokenizer_registry reg;
-    tokenizer_builder b("echo");
-    b.set_wildcard([](std::string_view name) -> nucleus::token_result {
-        return std::string(name);
-    });
+    tokenizer_builder  b("echo");
+    b.set_wildcard([](std::string_view name) -> nucleus::token_result
+                   { return std::string(name); });
     reg.add(std::move(b).build(), owner_token{});
 
     auto r = resolve_tokens("${echo.same}-${echo.same}", reg);
@@ -174,7 +169,7 @@ TEST_CASE("a bounded-depth fanout bomb fails with budget_exceeded rather than ex
     // Four-way fanout under the depth cap: previously ran to memory exhaustion,
     // now the per-load substitution budget (default) trips long before.
     auto reg = fanout_registry();
-    auto r = resolve_tokens("${f.0}", reg);
+    auto r   = resolve_tokens("${f.0}", reg);
     REQUIRE_FALSE(r.has_value());
     CHECK(r.error().code == resolve_errc::budget_exceeded);
 }
@@ -187,18 +182,18 @@ TEST_CASE("the substitution budget boundary holds in both directions", "[resolve
 
     SECTION("exactly cap substitutions succeed")
     {
-        auto reg = counting_registry(static_cast<long>(cap) - 1);
-        nucleus::substitution_budget budget(cap);
-        auto r = resolve_tokens("${count.0}", reg, budget);
+        auto                         reg = counting_registry(static_cast<long>(cap) - 1);
+        nucleus::substitution_budget budget(cap, nucleus::default_expansion_byte_budget);
+        auto                         r = resolve_tokens("${count.0}", reg, budget);
         REQUIRE(r.has_value());
         CHECK(r.value() == "end");
     }
 
     SECTION("cap+1 substitutions fail with budget_exceeded")
     {
-        auto reg = counting_registry(static_cast<long>(cap));
-        nucleus::substitution_budget budget(cap);
-        auto r = resolve_tokens("${count.0}", reg, budget);
+        auto                         reg = counting_registry(static_cast<long>(cap));
+        nucleus::substitution_budget budget(cap, nucleus::default_expansion_byte_budget);
+        auto                         r = resolve_tokens("${count.0}", reg, budget);
         REQUIRE_FALSE(r.has_value());
         CHECK(r.error().code == resolve_errc::budget_exceeded);
     }

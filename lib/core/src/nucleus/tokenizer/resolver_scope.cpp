@@ -175,15 +175,14 @@ token_result resolver_scope::resolve_one(std::string_view token)
     if(!lexed)
         return unexpected(std::move(lexed).error());
 
-    token_result produced = lexed.value().is_function
-            ? [&]
+    const auto call = [&]() -> token_result
     {
         auto args = resolve_arguments(*this, std::move(lexed.value().args));
         if(!args)
-            return token_result(unexpected(std::move(args).error()));
+            return unexpected(std::move(args).error());
         return dispatch_function(lexed.value().category, lexed.value().name, args.value());
-    }()
-            : dispatch_field(lexed.value().category, lexed.value().name);
+    };
+    token_result produced = m_budget.charged(lexed.value().is_function ? call() : dispatch_field(lexed.value().category, lexed.value().name));
 
     if(!produced)
         return produced;

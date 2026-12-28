@@ -55,8 +55,11 @@ private:
     token_result                      expand_produced(token_result produced);
     token_result                      resolve_absolute(std::string_view path_body);
     token_result                      resolve_relative(std::string_view rel_body);
-    token_result                      resolve_target(const key_path &target, resolve_error absent);
     expected<key_path, resolve_error> resolve_relative_path(std::string_view rel_body);
+
+    // `absent` gives the message for a target that holds no value.
+    template<typename message_fn>
+    token_result resolve_target(const key_path &target, const message_fn &absent);
 
     const keyspace                &m_building;
     key_path                       m_current_path;

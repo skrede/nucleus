@@ -62,7 +62,7 @@ public:
             , m_tokenizer(tokenizer)
             , m_converters(converters)
             , m_tree_tokenizer(tree_tokenizer)
-            , m_budget(default_expansion_budget)
+            , m_budget(default_expansion_budget, default_expansion_byte_budget)
             , m_layers(m_schema, m_buffers, m_dispositions)
             , m_sweep(m_building, m_provenance, m_schema, m_displaced)
             , m_cli_ordinal(m_schema)
@@ -145,11 +145,13 @@ public:
     }
 
     // 0 keeps the engine default. Must be set before fold(), the first of the two passes that
-    // charge the one count.
-    void set_expansion_budget(std::size_t budget)
+    // charge the one budget.
+    void set_expansion_budget(std::size_t substitutions, std::size_t bytes)
     {
-        if(budget != 0)
-            m_budget.cap = budget;
+        if(substitutions != 0)
+            m_budget.cap = substitutions;
+        if(bytes != 0)
+            m_budget.byte_cap = bytes;
     }
 
 private:
@@ -161,7 +163,7 @@ private:
     const converter_registry      &m_converters;
     const tree_tokenizer_registry &m_tree_tokenizer;
 
-    // Both token passes charge this one count, so work moved from one to the
+    // Both token passes charge this one budget, so work moved from one to the
     // other buys no second allowance.
     substitution_budget m_budget;
 
