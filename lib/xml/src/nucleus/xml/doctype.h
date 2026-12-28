@@ -26,8 +26,10 @@ inline const declaration_kind &kind_of_declaration(std::string_view markup)
         const std::string_view behind = markup.substr(std::min(kind.start.size(), markup.size()));
         return markup.starts_with(kind.start) && !behind.empty() && is_one_of(behind.front(), " \t\r\n>%\"'");
     };
-    const auto found = std::ranges::find_if(declaration_kinds, starts);
-    return found == declaration_kinds.end() ? no_declaration : *found;
+    for(const declaration_kind &kind : declaration_kinds)
+        if(starts(kind))
+            return kind;
+    return no_declaration;
 }
 
 // Why the reader refuses the markup at the front of `rest`, or nothing.

@@ -42,9 +42,10 @@ inline constexpr std::string_view instruction_start = "<?";
 inline std::string_view instruction_name(std::string_view markup)
 {
     const std::string_view text = markup.substr(instruction_start.size());
-    const auto             end  = std::ranges::find_if(text, [](char c)
-                                                       { return !starts_name(c) && !in_ranges(xml_name_extra_ranges, static_cast<std::uint8_t>(c)); });
-    return text.substr(0, static_cast<std::size_t>(end - text.begin()));
+    std::size_t            size = 0;
+    while(size < text.size() && (starts_name(text[size]) || in_ranges(xml_name_extra_ranges, static_cast<std::uint8_t>(text[size]))))
+        ++size;
+    return text.substr(0, size);
 }
 
 // The name `xml` is reserved in any case.
