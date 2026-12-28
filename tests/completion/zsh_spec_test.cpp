@@ -172,11 +172,11 @@ TEST_CASE("a bare C1 byte in a zsh description is rendered and nothing else is",
     }
 }
 
-TEST_CASE("a flag text counts as quoted exactly when it holds a byte outside printable, non-syntax ASCII", "[completion]")
+TEST_CASE("a flag text is outside safe ASCII exactly when it holds a byte outside printable, non-syntax ASCII", "[completion]")
 {
-    for(const auto &[text, quoted] : insertion_rows)
+    for(const auto &[text, outside_safe_ascii] : insertion_rows)
     {
         CAPTURE(text);
-        CHECK(nucleus::detail::zsh_flag_outside_safe_ascii(text) == quoted);
+        CHECK(nucleus::detail::zsh_flag_outside_safe_ascii(text) == outside_safe_ascii);
     }
 }

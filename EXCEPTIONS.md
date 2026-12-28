@@ -94,7 +94,7 @@ current working branch.
 | | Over the line ceiling | Over the function ceiling |
 |---|---|---|
 | Before the resolution-context and schema-registry decomposition | 46 units | 62 functions in 25 files |
-| Now | 46 units | 32 functions in 18 files |
+| Now | 45 units | 30 functions in 18 files |
 
 Two units left the register: `resolution_context.h` fell from 1890 lines to 196, and
 `schema_registry.h` from 534 to 178. The twenty-nine units split out of them are all inside both
@@ -136,6 +136,10 @@ left the function table: it now asks the schema's projection for a node's role i
 it. `xml_source.cpp` has since left both tables, because the walk over the elements of a document
 became a class of small functions in a unit of its own. `configuration_space.cpp` keeps a row.
 
+`token_cycle_test.cpp` has since left the test-file table, at exactly 200 lines. `token_lexer.cpp`
+and `tree_resolver_scope.cpp` each measure one over-ceiling function fewer, because the parsing of a
+token's head and the lookup of a reference target became functions of their own.
+
 The "before" figures needed a correction before they could be compared against. The earlier
 tables covered C++ files only, while the gate has always measured CMake units by name as well;
 the two CMake units over the ceiling were therefore absent from a register that claimed to be the
@@ -167,7 +171,7 @@ the file. That is the kind of reason this accepts, and it is a reason a reviewer
 in the diff that takes the row. Packing lines wide to hold a file under its ceiling is not a remedy
 and never was — it is what produced the collision between this register and the formatter.
 
-The test-file table records line counts only. Those thirty-three units are carried debt, and that
+The test-file table records line counts only. Those thirty-two units are carried debt, and that
 table is expected to shrink rather than grow; where it has grown, the reason sits beside it.
 
 The test tree carries one exemption, and only the test tree. A Catch2 test-case body — the block a
@@ -197,7 +201,7 @@ None.
 
 ## Carried — library files over the 200-line ceiling
 
-11 of 228 units.
+11 of 234 units.
 
 | File | Lines |
 |---|---|
@@ -207,15 +211,15 @@ None.
 | `lib/core/include/nucleus/schema/converters.h` | 392 |
 | `lib/core/include/nucleus/config_space.h` | 298 |
 | `lib/core/src/nucleus/resolve/chain_walker.h` | 285 |
-| `lib/core/src/nucleus/tokenizer/resolver_scope.cpp` | 285 |
-| `lib/core/src/nucleus/tokenizer/tree_resolver_scope.cpp` | 280 |
-| `lib/core/src/nucleus/tokenizer/token_lexer.cpp` | 276 |
+| `lib/core/src/nucleus/tokenizer/resolver_scope.cpp` | 272 |
+| `lib/core/src/nucleus/tokenizer/tree_resolver_scope.cpp` | 259 |
+| `lib/core/src/nucleus/tokenizer/token_lexer.cpp` | 218 |
 | `lib/core/include/nucleus/schema/schema.h` | 217 |
 | `lib/argv/include/nucleus/argv/multispace_argv_source.h` | 204 |
 
 ## Carried — test files over the 200-line ceiling
 
-33 of 425 units. Test units are held to the same ceiling.
+32 of 446 units. Test units are held to the same ceiling.
 
 Two rows here rose to close the pathname expansion the generated bash completion performed
 over its own candidates, and one of the two rose again for the zsh description escaper.
@@ -295,7 +299,6 @@ instead, each into a second source of the same test executable, so none of them 
 | `tests/example_contracts/constraint_groups_contract_test.cpp` | 213 |
 | `tests/example_contracts/plugin_spaces_contract_test.cpp` | 213 |
 | `tests/query/instance_addressing_test.cpp` | 205 |
-| `tests/tokenizer/token_cycle_test.cpp` | 205 |
 | `tests/config_source/source_handle_test.cpp` | 204 |
 
 ## Carried — CMake units over the 200-line ceiling
@@ -328,21 +331,21 @@ example's output, so a shorter walkthrough would mean editing the gate that chec
 
 ## Carried — library functions over the 25-line ceiling
 
-32 functions across 18 files. Listed per file, since a file's largest function is the one that
+30 functions across 18 files. Listed per file, since a file's largest function is the one that
 sets the decomposition problem.
 
 | File | Functions over ceiling | Longest |
 |---|---|---|
 | `lib/core/src/nucleus/resolve/chain_walker.h` | 2 | 74 |
-| `lib/core/src/nucleus/tokenizer/resolver_scope.cpp` | 3 | 69 |
-| `lib/core/src/nucleus/tokenizer/tree_resolver_scope.cpp` | 4 | 66 |
+| `lib/core/src/nucleus/tokenizer/tree_resolver_scope.cpp` | 3 | 66 |
 | `lib/core/include/nucleus/schema/converters.h` | 2 | 65 |
 | `lib/core/src/nucleus/tokenizer/tokenizer.cpp` | 1 | 63 |
-| `lib/core/src/nucleus/tokenizer/builtin_tokenizers.cpp` | 1 | 61 |
+| `lib/core/src/nucleus/tokenizer/resolver_scope.cpp` | 3 | 62 |
+| `lib/core/src/nucleus/tokenizer/builtin_tokenizers.cpp` | 1 | 60 |
 | `lib/argv/include/nucleus/argv/cli_surface.h` | 1 | 57 |
 | `lib/core/include/nucleus/config.h` | 1 | 52 |
 | `lib/core/include/nucleus/config_source/feature_gate.h` | 2 | 47 |
-| `lib/core/src/nucleus/tokenizer/token_lexer.cpp` | 4 | 46 |
+| `lib/core/src/nucleus/tokenizer/token_lexer.cpp` | 3 | 46 |
 | `lib/core/src/nucleus/resolve/configuration_space.cpp` | 3 | 39 |
 | `lib/argv/include/nucleus/argv/argv_source.h` | 1 | 38 |
 | `lib/core/include/nucleus/diagnostics/key_suggester.h` | 2 | 33 |

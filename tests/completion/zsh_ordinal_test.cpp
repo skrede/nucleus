@@ -169,7 +169,7 @@ TEST_CASE("a delimiter carrying the placeholder byte reaches the zsh walker as l
     REQUIRE(zsh.find("'--cluster*node*' '--cluster\\*node\\*' '*port' '\\*port'\n") != std::string::npos);
 }
 
-TEST_CASE("every slotted option's flag counts as quoted", "[completion][ordinal]")
+TEST_CASE("every slotted option's flag is outside safe ASCII", "[completion][ordinal]")
 {
     for(const walker_row &row : walker_rows)
     {

@@ -102,11 +102,11 @@ bool offered(const zsh_seen &seen, const std::string &flag)
 
 void require_ascii_unit(const zsh_seen &seen, const flag_unit &unit, bool old)
 {
-    const bool                     quoted = nucleus::detail::zsh_flag_outside_safe_ascii(unit.flag);
-    const std::vector<std::string> buffer = records_of(seen, "BUF");
+    const bool                     outside_safe_ascii = nucleus::detail::zsh_flag_outside_safe_ascii(unit.flag);
+    const std::vector<std::string> buffer             = records_of(seen, "BUF");
     const std::vector<std::string> raw{"myapp " + unit.flag + " "};
-    INFO("typed " << unit.typed << (quoted ? ", classified quoted" : ", classified verbatim"));
-    if(!quoted)
+    INFO("typed " << unit.typed << (outside_safe_ascii ? ", classified outside safe ASCII" : ", classified verbatim"));
+    if(!outside_safe_ascii)
         CHECK(buffer == raw);
     else if(old)
     {
@@ -122,10 +122,10 @@ void require_ascii_unit(const zsh_seen &seen, const flag_unit &unit, bool old)
 
 void require_non_ascii_unit(const zsh_seen &seen, const flag_unit &unit, bool old)
 {
-    const bool                     quoted = nucleus::detail::zsh_flag_outside_safe_ascii(unit.flag);
-    const std::vector<std::string> buffer = records_of(seen, "BUF");
-    INFO("typed " << unit.typed << (quoted ? ", classified quoted" : ", classified verbatim"));
-    CHECK(quoted);
+    const bool                     outside_safe_ascii = nucleus::detail::zsh_flag_outside_safe_ascii(unit.flag);
+    const std::vector<std::string> buffer             = records_of(seen, "BUF");
+    INFO("typed " << unit.typed << (outside_safe_ascii ? ", classified outside safe ASCII" : ", classified verbatim"));
+    CHECK(outside_safe_ascii);
     if(old)
     {
         CHECK(records_of(seen, "HIT").empty());

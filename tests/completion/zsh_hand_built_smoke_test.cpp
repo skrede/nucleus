@@ -24,7 +24,7 @@ struct hand_built
 {
     std::string prog;
     std::string flag;
-    bool        quoted;
+    bool        outside_safe_ascii;
 };
 
 const std::vector<hand_built> refused{{"starflag", "*x", true}, {"parenflag", "(a)b", true}, {"bangflag", "!e", true}, {"colonflag", ":c", false}};
@@ -71,7 +71,7 @@ TEST_CASE("a hand-built flag that opens with neither dash nor plus leaves its pr
     REQUIRE(session.registered == "_nucleus_plusflag");
     for(std::size_t k = 0; k < refused.size(); ++k)
     {
-        if(refused[k].quoted && below_5_9(session.version))
+        if(refused[k].outside_safe_ascii && below_5_9(session.version))
             require_completion(session.cases[k], refused[k].prog + " --ok ");
         else
             require_no_completion(session.cases[k], typed[k]);
