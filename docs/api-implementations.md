@@ -240,8 +240,9 @@ These edge behaviors are deliberate:
   - a raw `<` in the value of an attribute, because a value without its closing quotation mark
     reaches to the next one; write `&lt;`;
   - in a DOCTYPE, a declaration other than `<!ELEMENT`, `<!ENTITY` and `<!NOTATION`, such as the
-    misspelled `<!attlist`, markup inside a declaration, a quotation mark where XML allows no
-    literal, as in `<!ENTITY n "a"">`, and text behind a literal, as in `<!ENTITY n "a"b>`.
+    misspelled `<!attlist`, text between the declarations, such as `% d;` for `%d;`, markup
+    inside a declaration, a quotation mark where XML allows no literal, as in
+    `<!ENTITY n "a"">`, and text behind a literal, as in `<!ENTITY n "a"b>`.
 
   Text that XML allows is taken as it is written: `<?note x><host>a</host><?q?>` is one
   processing instruction, and `<!ENTITY n "<!ATTLIST server host CDATA 'a'>">` one literal.

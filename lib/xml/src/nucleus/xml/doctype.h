@@ -24,7 +24,7 @@ inline const declaration_kind &kind_of_declaration(std::string_view markup)
     const auto starts = [markup](const declaration_kind &kind)
     {
         const std::string_view behind = markup.substr(std::min(kind.start.size(), markup.size()));
-        return markup.starts_with(kind.start) && behind.find_first_of(" \t\r\n>%\"'") == 0;
+        return markup.starts_with(kind.start) && !behind.empty() && is_one_of(behind.front(), " \t\r\n>%\"'");
     };
     const auto found = std::ranges::find_if(declaration_kinds, starts);
     return found == declaration_kinds.end() ? no_declaration : *found;
@@ -59,7 +59,7 @@ inline open_declaration declaration_behind(const open_declaration &open, std::st
         const declaration_kind &kind = kind_of_declaration(rest);
         return {kind, offset + kind.start.size()};
     }
-    return rest.find_first_of("[]>") == 0 ? open_declaration{no_declaration, offset + 1} : open;
+    return is_one_of(rest.front(), "[]>") ? open_declaration{no_declaration, offset + 1} : open;
 }
 
 // Why the front of `rest` may not stand in the open declaration behind `before`, or nothing.
@@ -69,6 +69,9 @@ inline std::optional<std::string_view> refused_in_declaration(const declaration_
         return "a quotation mark is not allowed here in a DOCTYPE, and it could hide the declarations behind it";
     if(rest.front() == '<' && !kind.start.empty())
         return "'<' is not allowed inside a declaration of a DOCTYPE; end the declaration with '>' before it";
+    // XML 1.0, intSubset: https://www.w3.org/TR/xml/#NT-intSubset
+    if(kind.start.empty() && !is_one_of(rest.front(), " \t\r\n[]<>"))
+        return "no text is allowed between the declarations of a DOCTYPE; it may be a misspelled reference, whose declarations would be lost";
     if(is_stray_text(kind, before, rest))
         return "no text may follow a literal in a DOCTYPE; a quotation mark may be missing before it";
     return std::nullopt;

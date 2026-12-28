@@ -34,6 +34,7 @@ inline constexpr std::string_view instruction           = "no white space behind
 inline constexpr std::string_view declaration           = "a '<' or '>' in its XML declaration";
 inline constexpr std::string_view unknown_declaration   = "an unknown declaration in its DOCTYPE";
 inline constexpr std::string_view open_declaration      = "a '<' inside a declaration of its DOCTYPE";
+inline constexpr std::string_view text_in_doctype       = "text between the declarations of its DOCTYPE";
 inline constexpr std::string_view literal               = "a stray quotation mark in its DOCTYPE";
 inline constexpr std::string_view attribute_value       = "a '<' in the value of an attribute";
 inline constexpr std::string_view long_path             = "a key path longer than the cap";

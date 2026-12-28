@@ -48,7 +48,7 @@ inline std::string shape_of_declaration(std::string_view text)
 // and EntityDecl, https://www.w3.org/TR/xml/#NT-EntityDecl. A public identifier holds no '<'.
 inline bool admits_literal(const declaration_kind &kind, std::string_view before, std::string_view literal)
 {
-    if(before.empty() || white_space.find(before.back()) == std::string_view::npos)
+    if(before.empty() || !is_one_of(before.back(), white_space))
         return false;
     const std::string shape = shape_of_declaration(before);
     if(shape == "n")
@@ -61,8 +61,10 @@ inline bool admits_literal(const declaration_kind &kind, std::string_view before
 // XML 1.0, NDataDecl: https://www.w3.org/TR/xml/#NT-NDataDecl, is all that may follow the last literal.
 inline bool is_stray_text(const declaration_kind &kind, std::string_view before, std::string_view rest)
 {
+    if(is_one_of(rest.front(), " \t\r\n[]>\"'"))
+        return false;
     const std::size_t last = before.find_last_not_of(white_space);
-    if(last == std::string_view::npos || !is_quotation_mark(before[last]) || rest.find_first_of(" \t\r\n[]>\"'") == 0)
+    if(last == std::string_view::npos || !is_quotation_mark(before[last]))
         return false;
     return !kind.holds_value || !rest.starts_with("NDATA");
 }

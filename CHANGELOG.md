@@ -790,13 +790,15 @@ additions. Entries describe behavior, not internals.
   name than `<!ELEMENT`, `<!ENTITY` and `<!NOTATION` fail the load with `errc::malformed_source`
   naming the line and column. 0.4.2 ignored it, so a misspelled attribute list lost its default.
   Markup inside a declaration or before the `[` of the DOCTYPE is refused in the same way, a comment
-  included. This turns a previously clean load into a failure. Correct the name, or remove the
-  declaration.
+  included, and so is text between the declarations, such as `% d;` or `d;`, which may be a
+  misspelled reference. This turns a previously clean load into a failure. Correct the name or the
+  text, or remove it.
 - **A quotation mark where XML allows none in the DOCTYPE is now refused.** One too many, as in
   `<!ENTITY n "a"">`, a literal without white space before it, text behind a literal, as in
   `<!ENTITY n "a"b>`, and a public identifier that holds a `<` fail the load with `errc::malformed_source` naming the line and column. In 0.4.2 the text
   behind such a mark, up to the next one, was read as a literal, so an attribute list in it was lost.
   This turns a previously clean load into a failure. Correct the quotation marks.
+  An odd number of them was refused before, with the end of the document as the place, and still is.
 - **A `&` that starts no reference is now refused.** `a & b`, `a&b`, `&foo` without a
   semicolon, `&#;` and `&#X41;` fail the load with `errc::malformed_source` naming the line
   and column, in text and in attribute values, a primary key and `inherit` included. 0.4.2

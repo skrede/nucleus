@@ -27,6 +27,11 @@ inline bool starts_name(char c)
     return byte > 0x7F || in_ranges(xml_name_start_ranges, byte);
 }
 
+inline bool is_one_of(char c, std::string_view characters)
+{
+    return characters.find(c) != std::string_view::npos;
+}
+
 inline bool is_quotation_mark(char c)
 {
     return c == '"' || c == '\'';

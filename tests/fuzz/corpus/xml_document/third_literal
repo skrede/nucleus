@@ -1,0 +1,1 @@
+0<!DOCTYPE cluster [<!ENTITY n PUBLIC "a" "b" "><!ATTLIST cluster host CDATA #IMPLIED>">]><cluster/>

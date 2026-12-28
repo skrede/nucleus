@@ -35,7 +35,7 @@ inline std::optional<text_fault> instruction_fault(std::string_view instruction)
         return text_fault{instruction_start.size(), "a processing instruction starts with '<?' and its name"};
     const std::size_t      end  = instruction_start.size() + name.size();
     const std::string_view rest = instruction.substr(end);
-    if(rest.starts_with("?>") || rest.find_first_of(white_space) == 0)
+    if(rest.starts_with("?>") || (!rest.empty() && is_one_of(rest.front(), white_space)))
         return std::nullopt;
     return text_fault{end, "white space or '?>' has to follow the name of a processing instruction; one that ends in '>' reaches to the next '?>'"};
 }

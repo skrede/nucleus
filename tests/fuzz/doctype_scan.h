@@ -71,19 +71,25 @@ inline void note_doctype_faults(const markup_cursor &rest, std::set<std::string_
 inline doctype_part take_declaration_start(markup_cursor &rest, std::set<std::string_view> &faults)
 {
     const std::string_view keyword = rest.take_keyword({"<!ELEMENT", "<!ENTITY", "<!NOTATION"});
-    if(keyword.empty())
-        faults.insert(fault::unknown_declaration);
-    return {keyword, {}};
+    if(!keyword.empty())
+        return {keyword, {}};
+    faults.insert(fault::unknown_declaration);
+    return {"<!", {}};
 }
 
 // Behind a literal stands another one, the end of the declaration, or https://www.w3.org/TR/xml/#NT-NDataDecl
 inline void take_doctype_character(markup_cursor &rest, doctype_part &part, std::set<std::string_view> &faults)
 {
-    const std::size_t last = part.fields.find_last_not_of(xml_space);
     if(rest.at(">") || rest.at("[") || rest.at("]"))
         part = {};
-    else if(last != std::string::npos && part.fields[last] == '"' && !rest.at_space() && !(part.keyword == "<!ENTITY" && rest.at("NDATA")))
-        faults.insert(fault::literal);
+    else if(!rest.at_space())
+    {
+        const std::size_t last = part.fields.find_last_not_of(xml_space);
+        if(part.keyword.empty())
+            faults.insert(fault::text_in_doctype);
+        else if(last != std::string::npos && part.fields[last] == '"' && !(part.keyword == "<!ENTITY" && rest.at("NDATA")))
+            faults.insert(fault::literal);
+    }
     part.fields += rest.take_one();
 }
 
@@ -107,6 +113,8 @@ inline void take_doctype_part(markup_cursor &rest, doctype_part &part, std::set<
         part = take_declaration_start(rest, faults);
     else if(rest.at("\"") || rest.at("'"))
         take_doctype_literal(rest, part, faults);
+    else if(rest.at_parameter_reference())
+        rest.take_between("%", ";");
     else
         take_doctype_character(rest, part, faults);
 }

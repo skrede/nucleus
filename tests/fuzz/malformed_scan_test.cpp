@@ -27,7 +27,7 @@ xml_scan scanned(std::string_view document)
 TEST_CASE("a DOCTYPE is read to its end, and what the reader refuses in it is found outside comments, instructions and literals", "[fuzz]")
 {
     for(const std::string_view subset : {"", "<!ENTITY e 'a>b'><!ELEMENT a ANY>", "<!-- <!ATTLIST <![ %d; ' -->", "<?p <!ATTLIST <![ %d; ' ?>", "<!ENTITY e \"<!ATTLIST <![ %d; '\">",
-                                         "<!ENTITY % d 'x'>", "% d", "%1;", "<!ENTITY e PUBLIC 'p' 's' NDATA n>", "<!NOTATION n SYSTEM \"s\">"})
+                                         "<!ENTITY % d 'x'>", "<!ELEMENT a % >", "<!ENTITY e PUBLIC 'p' 's' NDATA n>", "<!NOTATION n SYSTEM \"s\">"})
     {
         CAPTURE(subset);
         const xml_scan seen = scanned("<!DOCTYPE a [" + std::string(subset) + "]><a b='1'/>");
@@ -49,6 +49,8 @@ TEST_CASE("a DOCTYPE is read to its end, and what the reader refuses in it is fo
     for(const std::string_view subset : {"<!ELEMENT a <!-- c -->>", "<!ENTITY n <?p x?>>"})
         CHECK(scanned("<!DOCTYPE a [" + std::string(subset) + "]><a/>").faults == faults{fault::open_declaration});
     CHECK(scanned("<!DOCTYPE a<?p [?>><a/>").faults == faults{fault::open_declaration});
+    for(const std::string_view subset : {"% d;", "d;", "&d;", "%;", "<!ELEMENT a ANY>x"})
+        CHECK(scanned("<!DOCTYPE a [" + std::string(subset) + "]><a/>").faults == faults{fault::text_in_doctype});
     CHECK(scanned("<!DOCTYPE a 's'><a/>").faults == faults{fault::literal});
     CHECK(scanned("<!DOCTYPE a [").faults == faults{fault::markup, fault::no_root});
 }

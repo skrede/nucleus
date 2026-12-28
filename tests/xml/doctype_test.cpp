@@ -119,7 +119,7 @@ TEST_CASE("text that only looks like a conditional section loads", "[xml]")
 
 TEST_CASE("a percent sign that refers to no parameter entity loads", "[xml]")
 {
-    for(const std::string subset : {"<!ENTITY % d \"<!ELEMENT server ANY>\">", "<!ENTITY\n%\td SYSTEM 'd.ent'>", "<!-- %d; -->", "<?p %d;?>", "<!ENTITY n \"%d;\">", "<!ENTITY % d '%e;'>", "%", "% d;"})
+    for(const std::string subset : {"<!ENTITY % d \"<!ELEMENT server ANY>\">", "<!ENTITY\n%\td SYSTEM 'd.ent'>", "<!-- %d; -->", "<?p %d;?>", "<!ENTITY n \"%d;\">", "<!ENTITY % d '%e;'>", "<!ELEMENT server % >"})
         check_loaded(with_subset(subset) + server_text);
     check_loaded("<!DOCTYPE server SYSTEM \"a%20b.dtd\">" + server_text);
     check_loaded("<!DOCTYPE server PUBLIC \"%p;\" '%b.dtd'>" + server_text);
