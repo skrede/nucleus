@@ -8,7 +8,6 @@
 #include "nucleus/utility/escaped_text.h"
 
 #include <string>
-#include <optional>
 #include <filesystem>
 #include <system_error>
 
@@ -48,16 +47,30 @@ inline expected<std::string, error> parent_document_path(const std::filesystem::
     }
 }
 
-// Identifies a document within its chain; nullopt for a path that cannot be normalized.
-inline std::optional<std::string> normalized_document_key(const std::filesystem::path &path)
+inline error unnormalized_path(const std::string &text)
+{
+    return error{errc::invalid_inheritance, nucleus::format("inheritance chain: could not normalize path '{}'", text)};
+}
+
+// Identifies a document within its chain. `text` is the path as it was given. The working directory or the target of a link
+// can bring a name into the result that does not convert, though `text` does.
+inline expected<std::string, error> normalized_document_key(const std::filesystem::path &path, const std::string &text)
 {
     try
     {
         return std::filesystem::weakly_canonical(path).generic_string();
     }
+    catch(const std::filesystem::filesystem_error &)
+    {
+        return unexpected(unnormalized_path(text));
+    }
+    catch(const std::system_error &)
+    {
+        return unexpected(error{errc::unreadable_source, nucleus::format("the document path '{}' leads to a file name that cannot be converted", escaped_text(text))});
+    }
     catch(...)
     {
-        return std::nullopt;
+        return unexpected(unnormalized_path(text));
     }
 }
 

@@ -971,8 +971,9 @@ additions. Entries describe behavior, not internals.
 - **A document path that Windows cannot convert is now an unreadable file.** A path in
   `load_options::document_paths`, or one that a document inherits, whose bytes are not valid in
   the active code page fails the load with `errc::unreadable_source` and quotes the path. 0.4.2
-  let an exception out of `load_config`. Give the path in the encoding of that code page. On
-  other systems nothing changes.
+  let an exception out of `load_config`. Give the path in the encoding of that code page. A
+  relative path, or one through a link, that leads to a name the code page does not hold fails in
+  the same way. On other systems nothing changes.
 
 ### Keyed-merge collections
 

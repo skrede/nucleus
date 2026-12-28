@@ -19,7 +19,6 @@
 #include <vector>
 #include <cstddef>
 #include <utility>
-#include <optional>
 #include <filesystem>
 #include <functional>
 #include <unordered_set>
@@ -146,7 +145,7 @@ public:
             const expected<std::filesystem::path, error> file = document_path(path);
             if(!file)
                 return unexpected(file.error());
-            if(std::optional<std::string> norm = normalized_document_key(*file))
+            if(expected<std::string, error> norm = normalized_document_key(*file, path))
                 walker.m_requested.insert(std::move(*norm));
         }
         std::vector<chain_entry> out;
@@ -204,9 +203,9 @@ private:
             return unexpected(file.error());
 
         // A stable key for the cycle guard.
-        const std::optional<std::string> norm = normalized_document_key(*file);
+        const expected<std::string, error> norm = normalized_document_key(*file, path);
         if(!norm)
-            return unexpected(error{errc::invalid_inheritance, nucleus::format("inheritance chain: could not normalize path '{}'", path)});
+            return unexpected(norm.error());
 
         auto pg = push_path(*norm);
         if(!pg)
