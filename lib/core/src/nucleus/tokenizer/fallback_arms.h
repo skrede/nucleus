@@ -5,6 +5,7 @@
 #include "nucleus/tokenizer/resolve_error.h"
 
 #include "nucleus/format.h"
+#include "nucleus/expected.h"
 
 #include "nucleus/utility/escaped_text.h"
 
@@ -64,6 +65,44 @@ inline resolve_error pass_one_fallback_error(std::string_view token)
             resolve_errc::parse_error,
             nucleus::format("?? is the tree-reference (pass-2) fallback operator; pass-1 token '{}' cannot use it",
                             escaped_text(token)));
+}
+
+// From the first "${" of arm to the brace that closes it, or to the end of arm when none does.
+inline std::string_view nested_token(std::string_view arm)
+{
+    std::string_view const rest  = arm.substr(arm.find("${"));
+    std::size_t const      close = scan_braced_span(rest, 2);
+    return close == std::string_view::npos ? rest : rest.substr(0, close + 1);
+}
+
+inline resolve_error nested_arm_error(std::string_view arm)
+{
+    return resolve_error(resolve_errc::parse_error,
+                         nucleus::format("nested token '{}' in a fallback arm is not resolved; quote the whole arm to use it as text",
+                                         escaped_text(nested_token(arm))));
+}
+
+inline resolve_error nested_path_error(std::string_view arm)
+{
+    return resolve_error(resolve_errc::parse_error,
+                         nucleus::format("nested token '{}' in an abs: or rel: path is not resolved; a path is read as written",
+                                         escaped_text(nested_token(arm))));
+}
+
+// Judges the arms that are never reached too. A first arm that is no path is left to resolve_one_arm.
+inline expected<void, resolve_error> refuse_nested_tokens(const std::vector<std::string_view> &arms)
+{
+    for(std::size_t i = 0; i < arms.size(); ++i)
+    {
+        std::string_view const arm = arms[i];
+        if(arm.find("${") == std::string_view::npos || skip_quoted(arm, 0) == arm.size())
+            continue;
+        if(arm.starts_with("abs:") || arm.starts_with("rel:"))
+            return unexpected(nested_path_error(arm));
+        if(i > 0)
+            return unexpected(nested_arm_error(arm));
+    }
+    return {};
 }
 
 }

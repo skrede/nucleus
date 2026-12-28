@@ -977,6 +977,24 @@ additions. Entries describe behavior, not internals.
   relative path, or one through a link, that leads to a name the code page does not hold fails in
   the same way. On other systems nothing changes.
 
+### Tokenizer
+
+- **A nested token in an unquoted fallback arm is now refused.** An arm behind a `??`
+  that holds a `${...}` anywhere fails the load with `errc::unresolved_token` naming
+  the nested token, also when a part of the arm is quoted. Under 0.4.2
+  `${abs:a/none ?? ${abs:a/b}}` loaded the text `${abs:a/b}` instead of a value, and
+  an arm such as `${env.HOME}` was refused as an unknown tree tokenizer category. The
+  refusal also applies when an earlier arm wins, so `${abs:a/b ?? ${abs:c}}` fails
+  although `a/b` is present, where 0.4.2 loaded the value of `a/b`. This turns a
+  previously clean load into a failure. Quote the whole arm to keep the text, as in
+  `?? "${abs:a/b}"`, or name the path in an arm of its own, as in `?? abs:a/b`.
+- **A nested token in an `abs:` or `rel:` path is now refused.** A path is read as
+  written, so `${abs:a/${abs:a/sel}}` never looked up the path it seems to name. It
+  now fails the load with `errc::unresolved_token` naming the nested token, in every
+  arm, the first included. Under 0.4.2 such a reference counted as absent and fell
+  through to the next arm in silence: `${abs:a/${abs:a/sel} ?? "x"}` loaded `x`. This
+  turns a previously clean load into a failure. Write the path out in full.
+
 ### Keyed-merge collections
 
 - **An entry that names the selected instance now obeys the scope policy in a collection merged

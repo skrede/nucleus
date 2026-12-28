@@ -14,6 +14,7 @@ nucleus_add_test(reference_cycle_test
 nucleus_add_test(reference_fallback_test
     SOURCES reference_fallback_test.cpp reference_fallback_arguments_test.cpp
     LINK nucleus::runtime)
+nucleus_add_test(nested_arm_refusal_test LINK nucleus::runtime)
 nucleus_add_test(fallback_scan_cost_test)
 nucleus_add_test(relative_path_cost_test
     SOURCES relative_path_cost_test.cpp ../known_failing/strain/counted_allocation.cpp ../known_failing/replaced_allocation.cpp

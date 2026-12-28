@@ -627,6 +627,14 @@ a tree-tokenizer dispatch, and one with a `(` after the dot is refused even when
 its list does not parse, so quote floor text that contains a dot:
 `?? "v1.2 (beta)"`.
 
+An unquoted arm may not hold a nested `${...}`. `${abs:a/none ?? node-${abs:a/b}}`
+fails the load with `errc::unresolved_token` and a message that names
+`${abs:a/b}`, also when only a part of the arm is quoted, and also when an earlier
+arm has a value. Quote the whole arm to use such text:
+`${abs:a/none ?? "${abs:a/b}"}` yields the text `${abs:a/b}`. An `abs:` or `rel:`
+path is read as written, so a nested token inside one is refused as well, in the
+first arm too: `${abs:a/${abs:a/sel}}` fails the load, with or without a `??`.
+
 See [`examples/references/tree_references.cpp`](../examples/references/tree_references.cpp) for live
 demonstrations of `abs:`, `rel:`, `??`, and `${dir.path}`.
 

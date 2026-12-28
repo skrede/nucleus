@@ -44,6 +44,12 @@ argument's type.
   resolved per value (and per list element) before coercion. It is handed on
   whole, its own quotes included, so quotes inside it group that token's own
   arguments and are stripped when it is lexed, not before.
+- `${abs:...}`, `${rel:...}` and tree-tokenizer tokens are the exception: they are
+  resolved after the first pass, so a first-pass function gets their text and not
+  their value. `${string.length(value=${abs:a/b})}` yields `10`, the length of the
+  text `${abs:a/b}`. `string.concat` does work with them, since the token survives in
+  its output and is resolved there: with `a/b` set to `B`,
+  `${string.concat(values=[${abs:a/b},c])}` yields `Bc`.
 - An unquoted `??` inside an argument value is inert text, not a fallback on that
   argument as it would be in C# or JavaScript: `${string.upper(value=a??b)}`
   yields `A??B`.

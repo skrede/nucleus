@@ -577,8 +577,8 @@ Three outcomes are possible, and the second is the one to design for:
   reporting `unrecognized token body 'X'`. A resolver returning
   `PREFIX=${HOME}/bin` gets that error rather than the silently debraced
   `PREFIX=HOME/bin`. The bare-literal floor is reserved for a `??` fallback arm,
-  which may still be written unquoted: `${abs:a/missing ?? fallback}` yields
-  `fallback`.
+  which may still be written unquoted as long as it holds no nested token:
+  `${abs:a/missing ?? fallback}` yields `fallback`.
 
 - **An unbalanced `${` fails the load** with `unterminated ${ in value`, because
   the scan never finds the closing brace. When a quote opened inside the token is

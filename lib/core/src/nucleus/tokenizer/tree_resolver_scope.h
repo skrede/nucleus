@@ -23,7 +23,7 @@ namespace nucleus {
 // is read. Called by tree_resolver_scope for each abs:/rel: target path.
 // Returns an error if the target's resolution fails (e.g. cycle or budget).
 using ensure_resolved_fn =
-    std::function<expected<void, resolve_error>(const key_path &)>;
+        std::function<expected<void, resolve_error>(const key_path &)>;
 
 // Pass-2 resolver for tree-access tokens (${abs:...} and ${rel:...}) in a
 // single value string. Constructed transiently per leaf during resolve_references();
@@ -36,11 +36,11 @@ using ensure_resolved_fn =
 class tree_resolver_scope
 {
 public:
-    tree_resolver_scope(const keyspace &building,
-                        key_path current_path,
-                        substitution_budget &budget,
-                        expansion_guard &dispatch_guard,
-                        ensure_resolved_fn ensure_resolved,
+    tree_resolver_scope(const keyspace                &building,
+                        key_path                       current_path,
+                        substitution_budget           &budget,
+                        expansion_guard               &dispatch_guard,
+                        ensure_resolved_fn             ensure_resolved,
                         const tree_tokenizer_registry *tree_reg = nullptr);
 
     // Resolves all ${abs:} and ${rel:} tokens in value_text, splicing resolved
@@ -52,19 +52,20 @@ public:
     token_result resolve_one_arm(std::string_view arm, bool is_fallback);
 
 private:
-    token_result expand_produced(token_result produced);
-    token_result resolve_absolute(std::string_view path_body);
-    token_result resolve_relative(std::string_view rel_body);
+    token_result                      expand_produced(token_result produced);
+    token_result                      resolve_absolute(std::string_view path_body);
+    token_result                      resolve_relative(std::string_view rel_body);
+    token_result                      resolve_target(const key_path &target, resolve_error absent);
     expected<key_path, resolve_error> resolve_relative_path(std::string_view rel_body);
 
-    const keyspace                  &m_building;
-    key_path                         m_current_path;
-    substitution_budget             &m_budget;
-    ensure_resolved_fn               m_ensure_resolved;
-    const tree_tokenizer_registry   *m_tree_tokenizer = nullptr;
+    const keyspace                &m_building;
+    key_path                       m_current_path;
+    substitution_budget           &m_budget;
+    ensure_resolved_fn             m_ensure_resolved;
+    const tree_tokenizer_registry *m_tree_tokenizer = nullptr;
     // Borrowed, never owned: one chain spans the whole depth-first expansion, so
     // constructing a scope per leaf cannot reset the dispatch nesting.
-    expansion_guard                 &m_dispatch_guard;
+    expansion_guard &m_dispatch_guard;
 };
 
 }

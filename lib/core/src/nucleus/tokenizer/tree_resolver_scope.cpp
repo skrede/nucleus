@@ -61,6 +61,8 @@ token_result tree_resolver_scope::resolve_value(std::string_view value_text)
         pos                               = close + 1;
 
         std::vector<std::string_view> const arms = split_fallback_arms(token_body);
+        if(auto judged = refuse_nested_tokens(arms); !judged)
+            return unexpected(std::move(judged).error());
 
         token_result last      = unexpected(resolve_error(
                 resolve_errc::missing_field, "all fallback arms absent"));
@@ -179,23 +181,9 @@ token_result tree_resolver_scope::resolve_absolute(std::string_view path_body)
     if(!kp)
         return unexpected(resolve_error(resolve_errc::parse_error, nucleus::format("invalid abs: path '{}': {}", escaped_text(path_body), escaped_text(kp.error()))));
 
-    if(auto charged = m_budget.charge(); !charged)
-        return unexpected(std::move(charged).error());
-
-    // Ensure the target leaf is resolved before reading its value (depth-first).
-    if(m_ensure_resolved)
-    {
-        auto r = m_ensure_resolved(kp.value());
-        if(!r)
-            return unexpected(std::move(r).error());
-    }
-
-    const value *v = m_building.find(kp.value());
-    if(v == nullptr)
-        return unexpected(resolve_error(resolve_errc::missing_field,
+    return resolve_target(kp.value(),
+                          resolve_error(resolve_errc::missing_field,
                                         nucleus::format("absent reference target '{}'", escaped_text(path_body))));
-
-    return std::string(v->text());
 }
 
 token_result tree_resolver_scope::resolve_relative(std::string_view rel_body)
@@ -205,6 +193,13 @@ token_result tree_resolver_scope::resolve_relative(std::string_view rel_body)
         return unexpected(std::move(resolved).error());
     key_path const target = std::move(resolved).value();
 
+    return resolve_target(target,
+                          resolve_error(resolve_errc::missing_field,
+                                        nucleus::format("absent relative reference target '{}'", escaped_text(target.str()))));
+}
+
+token_result tree_resolver_scope::resolve_target(const key_path &target, resolve_error absent)
+{
     if(auto charged = m_budget.charge(); !charged)
         return unexpected(std::move(charged).error());
 
@@ -218,9 +213,7 @@ token_result tree_resolver_scope::resolve_relative(std::string_view rel_body)
 
     const value *v = m_building.find(target);
     if(v == nullptr)
-        return unexpected(resolve_error(resolve_errc::missing_field,
-                                        nucleus::format("absent relative reference target '{}'",
-                                                        escaped_text(target.str()))));
+        return unexpected(std::move(absent));
 
     return std::string(v->text());
 }
