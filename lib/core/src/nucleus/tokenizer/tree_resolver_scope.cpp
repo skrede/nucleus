@@ -1,4 +1,5 @@
 #include "nucleus/tokenizer/brace_scan.h"
+#include "nucleus/tokenizer/fallback_arms.h"
 #include "nucleus/tokenizer/tree_tokenizer.h"
 #include "nucleus/tokenizer/tree_resolver_scope.h"
 
@@ -12,22 +13,23 @@
 #include <vector>
 #include <cstddef>
 #include <utility>
+#include <algorithm>
 #include <string_view>
 
 namespace nucleus {
 
-tree_resolver_scope::tree_resolver_scope(const keyspace &building,
-                                         key_path current_path,
-                                         substitution_budget &budget,
-                                         expansion_guard &dispatch_guard,
-                                         ensure_resolved_fn ensure_resolved,
+tree_resolver_scope::tree_resolver_scope(const keyspace                &building,
+                                         key_path                       current_path,
+                                         substitution_budget           &budget,
+                                         expansion_guard               &dispatch_guard,
+                                         ensure_resolved_fn             ensure_resolved,
                                          const tree_tokenizer_registry *tree_reg)
-    : m_building(building)
-    , m_current_path(std::move(current_path))
-    , m_budget(budget)
-    , m_ensure_resolved(std::move(ensure_resolved))
-    , m_tree_tokenizer(tree_reg)
-    , m_dispatch_guard(dispatch_guard)
+        : m_building(building)
+        , m_current_path(std::move(current_path))
+        , m_budget(budget)
+        , m_ensure_resolved(std::move(ensure_resolved))
+        , m_tree_tokenizer(tree_reg)
+        , m_dispatch_guard(dispatch_guard)
 {
 }
 
@@ -56,13 +58,13 @@ token_result tree_resolver_scope::resolve_value(std::string_view value_text)
             return unexpected(unterminated_token_error(value_text, open + 2));
 
         const std::string_view token_body = value_text.substr(open + 2, close - open - 2);
-        pos = close + 1;
+        pos                               = close + 1;
 
         std::vector<std::string_view> const arms = split_fallback_arms(token_body);
 
-        token_result last = unexpected(resolve_error(
-            resolve_errc::missing_field, "all fallback arms absent"));
-        bool succeeded = false;
+        token_result last      = unexpected(resolve_error(
+                resolve_errc::missing_field, "all fallback arms absent"));
+        bool         succeeded = false;
         for(std::size_t i = 0; i < arms.size(); ++i)
         {
             auto r = resolve_one_arm(arms[i], i > 0);
@@ -121,22 +123,21 @@ token_result tree_resolver_scope::resolve_one_arm(std::string_view arm, bool is_
             {
                 const std::string_view category = lexed.value().category;
                 const std::string_view field    = lexed.value().name;
-                if(m_tree_tokenizer == nullptr
-                   || m_tree_tokenizer->find(category) == nullptr)
+                if(m_tree_tokenizer == nullptr || m_tree_tokenizer->find(category) == nullptr)
                 {
                     return unexpected(resolve_error(resolve_errc::unknown_category,
-                        nucleus::format("unknown tree tokenizer category '{}'",
-                                        escaped_text(category))));
+                                                    nucleus::format("unknown tree tokenizer category '{}'",
+                                                                    escaped_text(category))));
                 }
 
                 if(auto charged = m_budget.charge(); !charged)
                     return unexpected(std::move(charged).error());
                 auto entered = m_dispatch_guard.enter(
-                    nucleus::format("{}.{}", escaped_text(category), escaped_text(field)));
+                        nucleus::format("{}.{}", escaped_text(category), escaped_text(field)));
                 if(!entered)
                     return unexpected(std::move(entered).error());
                 const tree_tokenizer *tok = m_tree_tokenizer->find(category);
-                tree_access const access{m_building, m_current_path, category, field};
+                tree_access const     access{m_building, m_current_path, category, field};
                 return expand_produced(tok->resolve(access));
             }
         }
@@ -144,14 +145,14 @@ token_result tree_resolver_scope::resolve_one_arm(std::string_view arm, bool is_
 
     if(stripped.empty())
         return unexpected(resolve_error(resolve_errc::missing_field,
-                                  "empty fallback arm"));
+                                        "empty fallback arm"));
 
     // The unquoted floor exists for a ?? default arm. A whole token body reaching
     // it would be returned with its braces silently removed, so it is reported
     // instead; a quoted arm carries text that merely resembles a token.
     if(!is_fallback)
         return unexpected(resolve_error(resolve_errc::unknown_category,
-            nucleus::format("unrecognized token body '{}'", escaped_text(stripped))));
+                                        nucleus::format("unrecognized token body '{}'", escaped_text(stripped))));
 
     return std::string(stripped);
 }
@@ -162,8 +163,8 @@ token_result tree_resolver_scope::expand_produced(token_result produced)
 {
     if(!produced)
         return produced;
-    const std::string &out = produced.value();
-    auto const splice = out.find("${");
+    const std::string &out    = produced.value();
+    auto const         splice = out.find("${");
     if(splice == std::string::npos)
         return produced;
     auto tail = resolve_value(std::string_view(out).substr(splice));
@@ -176,8 +177,7 @@ token_result tree_resolver_scope::resolve_absolute(std::string_view path_body)
 {
     auto kp = key_path::parse(path_body);
     if(!kp)
-        return unexpected(resolve_error(resolve_errc::parse_error, nucleus::format(
-            "invalid abs: path '{}': {}", escaped_text(path_body), escaped_text(kp.error()))));
+        return unexpected(resolve_error(resolve_errc::parse_error, nucleus::format("invalid abs: path '{}': {}", escaped_text(path_body), escaped_text(kp.error()))));
 
     if(auto charged = m_budget.charge(); !charged)
         return unexpected(std::move(charged).error());
@@ -193,7 +193,7 @@ token_result tree_resolver_scope::resolve_absolute(std::string_view path_body)
     const value *v = m_building.find(kp.value());
     if(v == nullptr)
         return unexpected(resolve_error(resolve_errc::missing_field,
-                              nucleus::format("absent reference target '{}'", escaped_text(path_body))));
+                                        nucleus::format("absent reference target '{}'", escaped_text(path_body))));
 
     return std::string(v->text());
 }
@@ -219,8 +219,8 @@ token_result tree_resolver_scope::resolve_relative(std::string_view rel_body)
     const value *v = m_building.find(target);
     if(v == nullptr)
         return unexpected(resolve_error(resolve_errc::missing_field,
-                              nucleus::format("absent relative reference target '{}'",
-                                             escaped_text(target.str()))));
+                                        nucleus::format("absent relative reference target '{}'",
+                                                        escaped_text(target.str()))));
 
     return std::string(v->text());
 }
@@ -235,46 +235,29 @@ token_result tree_resolver_scope::resolve_relative(std::string_view rel_body)
 expected<key_path, resolve_error>
 tree_resolver_scope::resolve_relative_path(std::string_view rel_body)
 {
-    // Base: the containing scope (parent of the current leaf).
-    key_path base = m_current_path.parent();
+    std::vector<std::string> segments = m_current_path.parent().segments();
 
     // Manual segment split on '/' (no views::split per GCC 11 floor).
     std::string_view remaining = rel_body;
     while(!remaining.empty())
     {
-        std::string_view seg;
-        auto slash = remaining.find('/');
-        if(slash == std::string_view::npos)
-        {
-            seg = remaining;
-            remaining = std::string_view{};
-        }
-        else
-        {
-            seg = remaining.substr(0, slash);
-            remaining = remaining.substr(slash + 1);
-        }
-
+        std::string_view const seg = remaining.substr(0, remaining.find('/'));
+        remaining.remove_prefix(std::min(seg.size() + 1, remaining.size()));
         if(seg == "..")
         {
-            // Walk upward. If already at root (empty), further .. is above root.
-            if(base.empty())
+            if(segments.empty())
                 return unexpected(resolve_error(resolve_errc::parse_error,
-                    nucleus::format("relative reference '{}' walks above the "
-                                    "configuration root", escaped_text(rel_body))));
-            base = base.parent();
+                                                nucleus::format("relative reference '{}' walks above the "
+                                                                "configuration root",
+                                                                escaped_text(rel_body))));
+            segments.pop_back();
         }
-        else if(seg == ".")
+        else if(!seg.empty() && seg != ".")
         {
-            // Current scope — no movement.
-        }
-        else if(!seg.empty())
-        {
-            base = base.child(std::string(seg));
+            segments.emplace_back(seg);
         }
     }
-
-    return base;
+    return key_path(std::move(segments));
 }
 
 }

@@ -4,6 +4,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <string>
+#include <cstddef>
 
 using nucleus::lex_token;
 using nucleus::resolve_errc;
@@ -152,6 +153,28 @@ TEST_CASE("a repeated argument name is a parse error", "[lexer]")
     REQUIRE_FALSE(duplicate.has_value());
     CHECK(duplicate.error().code == resolve_errc::parse_error);
     CHECK(duplicate.error().message.find("value") != std::string::npos);
+}
+
+TEST_CASE("a long argument list keeps its order and is refused for a repeated name", "[lexer]")
+{
+    constexpr std::size_t argument_count = 20000;
+    std::string           call           = "${f.g(x=0";
+    for(std::size_t i = 1; i != argument_count; ++i)
+        call += ", x" + std::to_string(i) + "=" + std::to_string(i);
+
+    auto distinct = lex_token(call + ")}");
+    REQUIRE(distinct.has_value());
+    REQUIRE(distinct.value().args.size() == argument_count);
+    CHECK(distinct.value().args[0].name == "x");
+    std::size_t in_order = 1;
+    while(in_order != argument_count && distinct.value().args[in_order].name == "x" + std::to_string(in_order))
+        ++in_order;
+    CHECK(in_order == argument_count);
+
+    auto repeated = lex_token(call + ", x=0)}");
+    REQUIRE_FALSE(repeated.has_value());
+    CHECK(repeated.error().code == resolve_errc::parse_error);
+    CHECK(repeated.error().message == "duplicate argument 'x' in token call");
 }
 
 TEST_CASE("distinct argument names still lex successfully", "[lexer]")

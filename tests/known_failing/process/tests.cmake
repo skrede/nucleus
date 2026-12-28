@@ -22,8 +22,8 @@ function(nucleus_add_known_failing_process name)
     set_tests_properties(${name} PROPERTIES TIMEOUT ${limit})
 endfunction()
 
-# The same child on an input small enough to finish, so a broken setup is red here. ctest ignores the exit code of a
-# test that is judged by its output, so a sanitizer report has to be matched too.
+# A child judged by what it prints. Beside a pin it runs on an input small enough to finish, so a broken setup is red
+# here. ctest ignores the exit code of such a test, so a sanitizer report has to be matched too.
 function(nucleus_add_small_twin name child argument outcome)
     add_test(NAME ${name} COMMAND ${child} ${argument})
     set_tests_properties(${name} PROPERTIES TIMEOUT 60 PASS_REGULAR_EXPRESSION "finished: ${outcome}"
@@ -31,8 +31,7 @@ function(nucleus_add_small_twin name child argument outcome)
 endfunction()
 
 nucleus_add_symptom_child(fallback_scan_process fallback_scan.cpp)
-nucleus_add_known_failing_process(fallback_scan_is_linear
-    CHILD fallback_scan_process ARGUMENT 400000 SYMPTOM timeout DEADLINE 15)
+nucleus_add_small_twin(fallback_scan_is_linear fallback_scan_process 400000 "unresolved_token")
 nucleus_add_small_twin(fallback_scan_small_input fallback_scan_process 1000 "unresolved_token")
 
 # Both inputs stay below the substitution budget, so only a limit on bytes can refuse them.

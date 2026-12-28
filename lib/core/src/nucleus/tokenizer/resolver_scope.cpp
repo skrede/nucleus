@@ -2,13 +2,12 @@
 #include "nucleus/tokenizer/named_args.h"
 #include "nucleus/tokenizer/scope_keys.h"
 #include "nucleus/tokenizer/token_lexer.h"
+#include "nucleus/tokenizer/fallback_arms.h"
 #include "nucleus/tokenizer/resolver_scope.h"
 #include "nucleus/tokenizer/tokenizer_registry.h"
 #include "nucleus/tokenizer/tree_tokenizer_registry.h"
 
 #include "nucleus/format.h"
-
-#include "nucleus/utility/escaped_text.h"
 
 #include <ranges>
 #include <optional>
@@ -17,18 +16,13 @@ namespace nucleus {
 
 namespace {
 
-struct token_span
-{
-    std::size_t start;
-    std::size_t end;
-};
-
 // The body, for whole-body re-expansion, when a nested token sits at its top level and
 // no top-level '(' opens an argument list; nullopt otherwise, because nesting inside
 // arguments resolves per argument.
 std::optional<std::string> body_head_has_nested_token(std::string_view token)
 {
-    if(token.size() < 3) return std::nullopt;
+    if(token.size() < 3)
+        return std::nullopt;
     std::string_view const body = token.substr(2, token.size() - 3);
 
     if(find_top_level(body, "(") != std::string_view::npos || find_top_level(body, "${") == std::string_view::npos)
@@ -36,26 +30,17 @@ std::optional<std::string> body_head_has_nested_token(std::string_view token)
     return std::string(body);
 }
 
-// Nullopt when no further token start remains, or when the token that starts
-// there never closes.
-std::optional<token_span> find_next_token(std::string_view input, std::size_t pos)
+expected<std::vector<token_argument>, resolve_error> resolve_arguments(resolver_scope &scope, std::vector<token_argument> args)
 {
-    auto start = input.find("${", pos);
-    if(start == std::string_view::npos)
-        return std::nullopt;
-
-    auto const close = scan_braced_span(input, start + 2);
-    if(close == std::string_view::npos)
-        return std::nullopt;
-    return token_span{start, close};
-}
-
-resolve_error pass_one_fallback_error(std::string_view token)
-{
-    return resolve_error(
-            resolve_errc::parse_error,
-            nucleus::format("?? is the tree-reference (pass-2) fallback operator; pass-1 token '{}' cannot use it",
-                            escaped_text(token)));
+    for(token_argument &arg : args)
+        for(std::string &value : arg.values)
+        {
+            auto resolved = scope.resolve_all(value);
+            if(!resolved)
+                return unexpected(std::move(resolved).error());
+            value = std::move(resolved).value();
+        }
+    return args;
 }
 
 }
@@ -63,30 +48,33 @@ resolve_error pass_one_fallback_error(std::string_view token)
 frame_guard resolver_scope::push_file_frame(std::filesystem::path file)
 {
     scope_frame f;
-    f.which = scope_frame::kind::file;
+    f.which     = scope_frame::kind::file;
     f.file_path = std::move(file);
     m_frames.push_back(std::move(f));
-    return frame_guard([this] { pop_frame(); });
+    return frame_guard([this]
+                       { pop_frame(); });
 }
 
-frame_guard resolver_scope::push_scope_frame(std::string category,
+frame_guard resolver_scope::push_scope_frame(std::string                                  category,
                                              std::unordered_map<std::string, std::string> bindings)
 {
     scope_frame f;
-    f.which = scope_frame::kind::generic;
+    f.which    = scope_frame::kind::generic;
     f.category = std::move(category);
     f.bindings = std::move(bindings);
     m_frames.push_back(std::move(f));
-    return frame_guard([this] { pop_frame(); });
+    return frame_guard([this]
+                       { pop_frame(); });
 }
 
 frame_guard resolver_scope::push_param_frame(std::unordered_map<std::string, std::string> params)
 {
     scope_frame f;
-    f.which = scope_frame::kind::param;
+    f.which    = scope_frame::kind::param;
     f.bindings = std::move(params);
     m_frames.push_back(std::move(f));
-    return frame_guard([this] { pop_frame(); });
+    return frame_guard([this]
+                       { pop_frame(); });
 }
 
 void resolver_scope::pop_frame()
@@ -103,7 +91,8 @@ token_result resolver_scope::lookup_frame_binding(std::string_view category,
     {
         if(want_param)
         {
-            if(f.which != scope_frame::kind::param) continue;
+            if(f.which != scope_frame::kind::param)
+                continue;
         }
         else if(f.which != scope_frame::kind::generic || f.category != category)
         {
@@ -114,13 +103,13 @@ token_result resolver_scope::lookup_frame_binding(std::string_view category,
             return it->second;
         if(want_param)
             return unexpected(resolve_error(resolve_errc::missing_field,
-                                      nucleus::format("unknown argument 'args.{}'", name)));
+                                            nucleus::format("unknown argument 'args.{}'", name)));
     }
     if(want_param)
         return unexpected(resolve_error(resolve_errc::out_of_scope_context,
-                                  "'args' referenced outside any function frame"));
+                                        "'args' referenced outside any function frame"));
     return unexpected(resolve_error(resolve_errc::unknown_category,
-                              nucleus::format("no frame or tokenizer for category '{}'", category)));
+                                    nucleus::format("no frame or tokenizer for category '{}'", category)));
 }
 
 token_result resolver_scope::dispatch_field(std::string_view category, std::string_view name)
@@ -139,7 +128,7 @@ token_result resolver_scope::dispatch_field(std::string_view category, std::stri
     if(const tokenizer *t = m_registry.find(category))
         return t->resolve_field(name);
     return unexpected(resolve_error(resolve_errc::unknown_category,
-                              nucleus::format("no frame or tokenizer for category '{}'", category)));
+                                    nucleus::format("no frame or tokenizer for category '{}'", category)));
 }
 
 token_result resolver_scope::dispatch_function(std::string_view category, std::string_view name,
@@ -148,7 +137,7 @@ token_result resolver_scope::dispatch_function(std::string_view category, std::s
     if(const tokenizer *t = m_registry.find(category))
         return t->resolve_function(name, args);
     return unexpected(resolve_error(resolve_errc::unknown_category,
-                              nucleus::format("no tokenizer for function category '{}'", category)));
+                                    nucleus::format("no tokenizer for function category '{}'", category)));
 }
 
 token_result resolver_scope::resolve_one(std::string_view token)
@@ -158,7 +147,8 @@ token_result resolver_scope::resolve_one(std::string_view token)
     // label is still on the chain, so the cycle guard fires instead of recursing
     // forever -- this is what makes a self/cyclic reference a named error.
     auto guard = m_guard.enter(std::string(token));
-    if(!guard) return unexpected(std::move(guard).error());
+    if(!guard)
+        return unexpected(std::move(guard).error());
 
     // Bound total substitutions across the whole load (orthogonal to the depth
     // cap): a bounded-depth exponential fanout is stopped by count, not depth.
@@ -170,54 +160,47 @@ token_result resolver_scope::resolve_one(std::string_view token)
     // flat category.name. Function-argument nesting (${f.g(${b})}) is left to the
     // per-argument resolve_all below. The two are told apart by whether a top-level
     // '(' opens an argument list.
-    std::string flattened;
+    std::string      flattened;
     std::string_view to_lex = token;
     if(auto head_inner = body_head_has_nested_token(token); head_inner)
     {
         auto expanded = resolve_all(*head_inner);
-        if(!expanded) return unexpected(std::move(expanded).error());
+        if(!expanded)
+            return unexpected(std::move(expanded).error());
         flattened = "${" + std::move(expanded).value() + "}";
-        to_lex = flattened;
+        to_lex    = flattened;
     }
 
     auto lexed = lex_token(to_lex);
-    if(!lexed) return unexpected(std::move(lexed).error());
+    if(!lexed)
+        return unexpected(std::move(lexed).error());
 
     token_result produced = lexed.value().is_function
-                                ? [&] {
-                                      std::vector<token_argument> resolved_args;
-                                      resolved_args.reserve(lexed.value().args.size());
-                                      for(const auto &arg : lexed.value().args)
-                                      {
-                                          token_argument out{arg.name, arg.is_list, {}};
-                                          out.values.reserve(arg.values.size());
-                                          for(const auto &value : arg.values)
-                                          {
-                                              auto r = resolve_all(value);
-                                              if(!r) return token_result(unexpected(std::move(r).error()));
-                                              out.values.push_back(std::move(r).value());
-                                          }
-                                          resolved_args.push_back(std::move(out));
-                                      }
-                                      return dispatch_function(lexed.value().category,
-                                                               lexed.value().name, resolved_args);
-                                  }()
-                                : dispatch_field(lexed.value().category, lexed.value().name);
+            ? [&]
+    {
+        auto args = resolve_arguments(*this, std::move(lexed.value().args));
+        if(!args)
+            return token_result(unexpected(std::move(args).error()));
+        return dispatch_function(lexed.value().category, lexed.value().name, args.value());
+    }()
+            : dispatch_field(lexed.value().category, lexed.value().name);
 
-    if(!produced) return produced;
+    if(!produced)
+        return produced;
 
     // Recursive-to-fixpoint: the produced text may itself still contain ${...}
     // (a binding whose value is a token, or the outer of a ${a${b}} once the
     // inner resolved). Resume from the first ${ so the already-literal prefix is
     // not rescanned; the re-expansion still runs under this token's live guard,
     // so a token that re-emits itself (splice at offset 0) stays a named cycle.
-    const std::string &out = produced.value();
-    const auto splice = out.find("${");
+    const std::string &out    = produced.value();
+    const auto         splice = out.find("${");
     if(splice == std::string::npos)
         return produced;
 
     auto tail = resolve_all(std::string_view(out).substr(splice));
-    if(!tail) return unexpected(std::move(tail).error());
+    if(!tail)
+        return unexpected(std::move(tail).error());
     return out.substr(0, splice) + std::move(tail).value();
 }
 
@@ -258,7 +241,7 @@ token_result resolver_scope::resolve_all(std::string_view input)
         {
             // Extract category from "${category.field}" (between "${" and first ".").
             const std::string_view body = token.substr(2, token.size() - 3);
-            const auto dot = body.find('.');
+            const auto             dot  = body.find('.');
             if(dot != std::string_view::npos && dot > 0)
             {
                 const std::string_view category = body.substr(0, dot);
@@ -275,7 +258,8 @@ token_result resolver_scope::resolve_all(std::string_view input)
         if(find_fallback_operator(token.substr(2, token.size() - 3)) != std::string_view::npos)
             return unexpected(pass_one_fallback_error(token));
         auto resolved = resolve_one(token);
-        if(!resolved) return unexpected(std::move(resolved).error());
+        if(!resolved)
+            return unexpected(std::move(resolved).error());
         result.append(resolved.value());
         pos = span->end + 1;
     }

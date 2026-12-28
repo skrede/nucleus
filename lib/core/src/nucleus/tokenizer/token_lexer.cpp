@@ -1,6 +1,8 @@
 #include "nucleus/tokenizer/brace_scan.h"
+#include "nucleus/tokenizer/token_head.h"
 #include "nucleus/tokenizer/token_lexer.h"
 
+#include <set>
 #include <cstddef>
 #include <cstdint>
 #include <utility>
@@ -8,92 +10,6 @@
 namespace nucleus {
 
 namespace {
-
-unexpected<resolve_error> parse_failure(std::string text)
-{
-    return unexpected(resolve_error(resolve_errc::parse_error, std::move(text)));
-}
-
-expected<std::string_view, resolve_error> strip_braces(std::string_view token)
-{
-    if(token.size() < 3 || !token.starts_with("${") || !token.ends_with("}"))
-        return unexpected(resolve_error(resolve_errc::parse_error,
-                                  "token is not enclosed in ${...}"));
-    return token.substr(2, token.size() - 3);
-}
-
-struct head_parse
-{
-    std::string_view category;
-    std::string_view name;
-    std::size_t paren_pos{};
-};
-
-// Supported nesting shapes (recursive-to-fixpoint, resolved before this lexer
-// runs on a flat head):
-//
-//   - Head-of-field nesting: `${cat.${x}}` -- the inner `${x}` resolves first,
-//     producing a flat `${cat.value}` field token that this lexer then parses.
-//     The resolver flattens this before calling lex_token (resolver_scope).
-//   - Function-argument nesting: `${f.g(${b})}` -- the inner `${b}` lives inside
-//     an argument list and is preserved here verbatim, then resolved per argument
-//     by the resolver. parse_args keeps it as one literal argument.
-//
-// NOT supported: a dynamically-named function, where a nested `${...}` forms the
-// function NAME ahead of a top-level '(' (e.g. `${cat.${x}(args)}`). The head is
-// never pre-flattened in that case, so the nested token would reach this lexer as
-// a literal function name. That is rejected here as a clean, named parse error
-// rather than dispatched with an unresolved `${...}` name.
-
-// Splits the body head into (category, name) and locates the first '(' (or npos
-// for field form). Rejects an empty category, an empty name, a name that still
-// carries a dot (a multi-dot head is malformed), and a dynamically-named function
-// (a nested ${...} in the function name -- an unsupported nesting shape).
-// Colon-scheme heads (abs: / rel:) are recognized before the dot-check; they
-// have no function form, so paren_pos is always npos for scheme refs.
-expected<head_parse, resolve_error> parse_head(std::string_view body)
-{
-    auto colon = body.find(':');
-    if(colon != std::string_view::npos && colon > 0)
-    {
-        auto scheme = body.substr(0, colon);
-        if(scheme == "abs" || scheme == "rel")
-        {
-            head_parse out;
-            out.category = scheme;
-            out.name     = body.substr(colon + 1);
-            out.paren_pos = std::string_view::npos;
-            if(out.name.empty())
-                return parse_failure("scheme ref body is empty after ':'");
-            return out;
-        }
-    }
-
-    auto dot = body.find('.');
-    if(dot == std::string_view::npos || dot == 0)
-        return unexpected(resolve_error(resolve_errc::parse_error,
-                                  "token body is missing a category.name head"));
-
-    head_parse out;
-    out.category = body.substr(0, dot);
-
-    auto paren = body.find('(', dot + 1);
-    auto name_end = (paren == std::string_view::npos) ? body.size() : paren;
-    out.name = body.substr(dot + 1, name_end - dot - 1);
-    out.paren_pos = paren;
-
-    if(out.name.empty() || out.name.find('.') != std::string_view::npos)
-        return unexpected(resolve_error(resolve_errc::parse_error,
-                                  "token name is empty or contains a dot"));
-    // A nested ${...} surviving into the name means a dynamically-named function
-    // (`${cat.${x}(args)}`): nesting in the head before a top-level '(' is not a
-    // supported shape. Reject it loudly rather than dispatch an unresolved name.
-    if(out.name.find("${") != std::string_view::npos)
-        return unexpected(resolve_error(resolve_errc::parse_error,
-                                  "dynamically-named functions are not supported: "
-                                  "a nested ${...} may not form a function name"));
-    return out;
-}
 
 void skip_ws(std::string_view body, std::size_t &i)
 {
@@ -162,12 +78,39 @@ expected<std::string, resolve_error> read_arg_name(std::string_view body, std::s
     if(i >= body.size() || body[i] != '=')
         return parse_failure("expected name=value in token argument list");
     std::string_view const raw = body.substr(start, i - start);
-    ++i;  // consume '='
+    ++i; // consume '='
     auto first = raw.find_first_not_of(" \t");
     if(first == std::string_view::npos)
         return parse_failure("empty argument name in token argument list");
     auto last = raw.find_last_not_of(" \t");
     return std::string(raw.substr(first, last - first + 1));
+}
+
+// Reads the scalars of a list whose '[' stands at i, up to and over its ']'.
+expected<std::vector<std::string>, resolve_error> read_list(std::string_view body, std::size_t &i)
+{
+    std::vector<std::string> elements;
+    skip_ws(body, ++i);
+    if(i < body.size() && body[i] == ']')
+    {
+        ++i;
+        return elements;
+    }
+    for(;;)
+    {
+        auto element = read_scalar(body, i, ",]");
+        if(!element)
+            return unexpected(std::move(element).error());
+        elements.push_back(std::move(element).value());
+        skip_ws(body, i);
+        if(i >= body.size())
+            return parse_failure("token argument list is not closed");
+        char const separator = body[i++];
+        if(separator == ']')
+            return elements;
+        if(separator != ',')
+            return parse_failure("expected ',' or ']' in list argument value");
+    }
 }
 
 // Reads one `name = value` argument. A value beginning with '[' is a list whose
@@ -176,7 +119,8 @@ expected<std::string, resolve_error> read_arg_name(std::string_view body, std::s
 expected<token_argument, resolve_error> read_arg(std::string_view body, std::size_t &i)
 {
     auto name = read_arg_name(body, i);
-    if(!name) return unexpected(std::move(name).error());
+    if(!name)
+        return unexpected(std::move(name).error());
 
     token_argument arg;
     arg.name = std::move(name).value();
@@ -184,26 +128,17 @@ expected<token_argument, resolve_error> read_arg(std::string_view body, std::siz
 
     if(i < body.size() && body[i] == '[')
     {
+        auto elements = read_list(body, i);
+        if(!elements)
+            return unexpected(std::move(elements).error());
+        arg.values  = std::move(elements).value();
         arg.is_list = true;
-        ++i;  // consume '['
-        skip_ws(body, i);
-        if(i < body.size() && body[i] == ']') { ++i; return arg; }
-        for(;;)
-        {
-            auto element = read_scalar(body, i, ",]");
-            if(!element) return unexpected(std::move(element).error());
-            arg.values.push_back(std::move(element).value());
-            skip_ws(body, i);
-            if(i >= body.size())
-                return parse_failure("token argument list is not closed");
-            if(body[i] == ',') { ++i; continue; }
-            if(body[i] == ']') { ++i; return arg; }
-            return parse_failure("expected ',' or ']' in list argument value");
-        }
+        return arg;
     }
 
     auto value = read_scalar(body, i, ",)");
-    if(!value) return unexpected(std::move(value).error());
+    if(!value)
+        return unexpected(std::move(value).error());
     arg.values.push_back(std::move(value).value());
     return arg;
 }
@@ -213,10 +148,11 @@ expected<token_argument, resolve_error> read_arg(std::string_view body, std::siz
 // An empty list `()` yields no arguments. Positional arguments are no longer a
 // valid form -- a value with no `name=` is a parse error.
 expected<std::vector<token_argument>, resolve_error> parse_args(std::string_view body,
-                                                                std::size_t open_paren)
+                                                                std::size_t      open_paren)
 {
     std::vector<token_argument> args;
-    std::size_t i = open_paren + 1;
+    std::set<std::string>       names;
+    std::size_t                 i = open_paren + 1;
     skip_ws(body, i);
     if(i < body.size() && body[i] == ')')
     {
@@ -228,16 +164,19 @@ expected<std::vector<token_argument>, resolve_error> parse_args(std::string_view
     for(;;)
     {
         auto arg = read_arg(body, i);
-        if(!arg) return unexpected(std::move(arg).error());
-        for(const auto &seen : args)
-            if(seen.name == arg.value().name)
-                return parse_failure("duplicate argument '" + arg.value().name
-                                     + "' in token call");
+        if(!arg)
+            return unexpected(std::move(arg).error());
+        if(!names.insert(arg.value().name).second)
+            return parse_failure("duplicate argument '" + arg.value().name + "' in token call");
         args.push_back(std::move(arg).value());
         skip_ws(body, i);
         if(i >= body.size())
             return parse_failure("token argument list is not closed");
-        if(body[i] == ',') { ++i; continue; }
+        if(body[i] == ',')
+        {
+            ++i;
+            continue;
+        }
         if(body[i] == ')')
         {
             ++i;
@@ -254,21 +193,24 @@ expected<std::vector<token_argument>, resolve_error> parse_args(std::string_view
 expected<lexed_token, resolve_error> lex_token(std::string_view token)
 {
     auto body = strip_braces(token);
-    if(!body) return unexpected(std::move(body).error());
+    if(!body)
+        return unexpected(std::move(body).error());
 
     auto head = parse_head(body.value());
-    if(!head) return unexpected(std::move(head).error());
+    if(!head)
+        return unexpected(std::move(head).error());
 
     lexed_token out;
     out.category = std::string(head.value().category);
-    out.name = std::string(head.value().name);
+    out.name     = std::string(head.value().name);
 
     if(head.value().paren_pos == std::string_view::npos)
         return out;
 
     out.is_function = true;
-    auto args = parse_args(body.value(), head.value().paren_pos);
-    if(!args) return unexpected(std::move(args).error());
+    auto args       = parse_args(body.value(), head.value().paren_pos);
+    if(!args)
+        return unexpected(std::move(args).error());
     out.args = std::move(args).value();
     return out;
 }
