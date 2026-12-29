@@ -49,7 +49,7 @@ std::string judged(const load_result &result)
 
 }
 
-TEST_CASE("two key paths never render one flag", "[known_failing][emit][!shouldfail]")
+TEST_CASE("two key paths never render one flag", "[emit]")
 {
     const std::vector<std::string> artifacts{rendered("server/2/port", "server[2]/port"),
                                              rendered("cluster/node/1/port", "cluster/node[1]/port")};

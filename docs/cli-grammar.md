@@ -33,14 +33,26 @@ repaired.
   form is accepted, and is the one delimiter that is itself the keyspace
   separator: the flag body and the key path are then the same string.
 
-Invertibility remains the host's contract: no schema segment may contain the
-chosen delimiter as a substring, exactly as no segment may contain `-` under the
-default.
+For reading, invertibility remains the host's contract: no schema segment may
+contain the chosen delimiter as a substring, exactly as no segment may contain `-`
+under the default. A flag splits at the first delimiter from the left, so under
+`--` the flag `--a---b` reads as `a/-b` and never as `a-/b`.
 
-The mapping is a pure bijection: the schema's `flag_of()` projects every
-declared key back to exactly one flag, so `emit_template` / `emit_document` /
-`generate_completion` and `argv_source` all share one grammar when given the
-same delimiter. See the *trio invariant* in the main README.
+The argv renderer does not rely on that contract. It refuses a key that has no flag
+of its own with `errc::malformed_source`, whatever other keys there are:
+
+- a key with a segment of digits only, such as `server/2/port`. Its flag
+  `--server-2-port` is that of `server[2]/port`. Rename the element, or use the
+  environment artifact, which holds the key path itself;
+- a key whose flag does not split back into its segments under the delimiter and the
+  space name, such as `a-b/c` under `-`, `a-/b` under `--`, or any key with the space name
+  `x.` under `.` or with one that is not a single segment. Choose another delimiter or space
+  name.
+
+Over everything that the renderer writes, the mapping is a bijection: each flag names one
+key and reads back as it. `emit_template` / `emit_document` / `generate_completion` and
+`argv_source` all share one grammar when given the same delimiter. See the
+*trio invariant* in the main README.
 
 ## Ordinal segment rule — repeated containers
 
@@ -195,6 +207,18 @@ only that instance and removes the fixed ordinal from the relative flag:
 `--port=8001`. Environment emission has no anchor setting; it emits exact
 concrete key paths such as `cluster/node[1]/port=8001`.
 
+A flag can hold one ordinal in front, that of the last segment of the anchor, and
+only a plain one, since a bracket needs a name before it. The renderer refuses every other
+key beneath an anchor that leaves an ordinal out, with `errc::malformed_source`:
+
+| Refused anchor | Key | Use in its place |
+|----------------|-----|------------------|
+| `cluster/node/way`: an ordinal above the last segment | `cluster/node[0]/way[1]/via` | `cluster/node[0]/way`, or `cluster/node` and above |
+| `cluster/server`, which holds the primary key: the ordinal needs a bracket | `cluster/server[0]/host` | `cluster/server[0]`, or `cluster` |
+
+The anchor `cluster/server` stays good for a selected instance, whose keys have no ordinal
+there: `cluster/server/host` renders as `--host=h`.
+
 The argv artifact of an instance selected by its primary key names no instance in
 its paths and gives the key instead: `--cluster-server-name=a --cluster-server-port=80`.
 It replays with the same selection, within the limits below. With another instance
@@ -231,10 +255,6 @@ These replays are refused:
 
 - an argv artifact holding an instance that a layer above the base added, whose
   plain ordinal is out of range in the base;
-- an argv artifact of keyed instances named by ordinal that is rendered under the anchor
-  of their container, `cluster/server`. The ordinal then leads the flag without a bracket,
-  `--0-host=h`, and reads as a key. Any anchor above the container, or one instance of it
-  such as `cluster/server[0]`, replays;
 - an environment artifact holding a collection merged by `merge_mode::unite`, whose
   identifiers the base already introduced;
 - an environment artifact of a selected instance whose key no source wrote, if it holds

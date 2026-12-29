@@ -421,7 +421,9 @@ takes an optional `cli_delimiter`, `key_path` anchor and `space_name`
 the `argv_source` it round-trips with. The space name is rendered into the flag
 prefix `--<space_name><delimiter>`, so a `space_name` carrying `=`, a carriage
 return (CR) or a line feed (LF) is rejected as `errc::malformed_source` while
-rendering, before any byte reaches the destination.
+rendering, before any byte reaches the destination. So is a key whose flag
+[does not read back as that key](cli-grammar.md#delimiter-grammar) under the given
+delimiter and space name.
 
 The `emit_*` conveniences render completely before attempting delivery through
 the shared adapter, so a render rejection is returned before the destination is

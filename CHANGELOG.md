@@ -1029,6 +1029,24 @@ additions. Entries describe behavior, not internals.
   was replayed over its base, with the recognizer of the space and without; it replays now. If
   you store argv artifacts with such flags, render them again. A configuration built with
   `config::from_values` knows no primary key, so all its containers keep the plain ordinal.
+- **Argv output refuses a key with a segment of digits only.** `server/2/port` fails with
+  `errc::malformed_source`, whether or not the configuration holds `server[2]/port`, which turns a
+  previously clean rendering into a failure. 0.4.2 wrote `--server-2-port` for both keys. An
+  artifact of `server/2/port` alone, which a space without elements loads, did replay. Give
+  the element another name, such as `s2`, or use the environment artifact.
+- **Argv output refuses a key whose flag does not split back into its segments** under the delimiter
+  and the space name, which turns a previously clean rendering into a failure. Under the delimiter
+  `--`, 0.4.2 wrote `--a---b` for `a-/b` and for `a/-b`, and it reads as `a/-b`; with the space name
+  `a-b` under `-` it wrote flags that read as flags of a space `a`. The error is
+  `errc::malformed_source` and names the key, the delimiter and the space name. Choose another
+  delimiter or space name. `a/-b` still renders.
+- **Argv output refuses an anchor that leaves an ordinal where no flag can hold it**: one above the
+  last segment of the anchor, as `cluster/node/way` over `cluster/node[0]/way[1]/via`, and one of
+  the container with the primary key, as `cluster/server` over `cluster/server[0]/host`. This is
+  `errc::malformed_source`, which turns a previously clean rendering into a failure. 0.4.2 wrote
+  `--0-1-via` and `--0-host`, and the replay under the same anchor was refused with
+  `errc::schema_violation`. Give the anchor the ordinal, `cluster/node[0]/way` or
+  `cluster/server[0]`, or place it further up, at `cluster`.
 
 ### XML emission
 

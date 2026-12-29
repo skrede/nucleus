@@ -8,6 +8,7 @@
 #include "nucleus/keyspace/key_path.h"
 
 #include <string>
+#include <vector>
 #include <cstddef>
 #include <utility>
 #include <string_view>
@@ -45,6 +46,21 @@ struct cli_assignment
 };
 
 using cli_normalize_result = expected<cli_assignment, std::string>;
+
+// The pieces of a flag body between the delimiters, taken greedily from the left: `a---b` splits under `--` into `a`
+// and `-b`. They view into `lhs`.
+inline std::vector<std::string_view> split_flag(std::string_view lhs, std::string_view delimiter)
+{
+    std::vector<std::string_view> pieces;
+    std::size_t                   start = 0;
+    for(std::size_t pos = lhs.find(delimiter); pos != std::string_view::npos; pos = lhs.find(delimiter, start))
+    {
+        pieces.push_back(lhs.substr(start, pos - start));
+        start = pos + delimiter.size();
+    }
+    pieces.push_back(lhs.substr(start));
+    return pieces;
+}
 
 // Normalizes a single argv token into a (key path -> value) assignment, applying
 // the rules above. Reports an error for tokens that are not `--` flags or that
@@ -87,18 +103,11 @@ inline cli_normalize_result normalize_arg(std::string_view raw,
 
     // Every delimiter occurrence -> path separator; everything else (including
     // `_`) passes through.
-    const std::string &delim = delimiter.str();
     std::string key_text;
-    key_text.reserve(lhs.size());
-    std::size_t start = 0;
-    for(std::size_t pos = lhs.find(delim); pos != std::string_view::npos;
-        pos = lhs.find(delim, start))
-    {
-        key_text.append(lhs.substr(start, pos - start));
-        key_text.push_back(key_path::separator);
-        start = pos + delim.size();
-    }
-    key_text.append(lhs.substr(start));
+    key_text.reserve(lhs.size() + 1);
+    for(const std::string_view piece : split_flag(lhs, delimiter.str()))
+        key_text.append(piece).push_back(key_path::separator);
+    key_text.pop_back();
 
     auto path = key_path::parse(key_text);
     if(!path)
