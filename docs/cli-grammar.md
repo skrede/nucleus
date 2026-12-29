@@ -257,6 +257,12 @@ the base. These two remain:
 | environment | a container of the selected instance [closed up](keyed-composition.md#primary-keyed-containers-without-a-merge-mode): `cluster/server/a/node[2]/label=L` loads `node[0]` | `node[0]` and `node[1]`, both `L` |
 | argv | a higher layer replaced an instance whole: `node[0]/{label=L, port=1}` under `node[0]/label=N` loads the label alone | `node[0]` with the label `N` and the port `1`, since a flag overrides one field |
 
+An environment or argv artifact cannot hold an empty container element, such as `<tls/>`
+in a document, since the configuration has no key for it. A
+[constraint group](constraint-groups.md#absent-containers) that only such an element
+satisfies is therefore satisfied by the base alone: over a base without the element the
+replay is refused. An XML document holds the element.
+
 These replays are refused:
 
 - an argv artifact holding an instance that a layer above the base added, whose

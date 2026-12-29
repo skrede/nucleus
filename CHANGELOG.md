@@ -122,43 +122,44 @@ additions. Entries describe behavior, not internals.
   indexed instance stayed in the result beside the selected one. This turns a previously
   clean load into a failure. Name all of them one way. Content that names no instance,
   such as `cluster/server/host`, still loads beside either, and every instance inherits it.
-- **An empty XML element on a declared container now stores nothing.** `<tls/>`, or one
-  that holds only whitespace or comments, used to store `cluster/server/auth/tls` as the
-  empty string; the key is now absent from the result, so the query API and the emitters
-  no longer see it &mdash; a silent value change. Text in a CDATA section is a value, even
-  an empty one, and is refused. An empty element on a leaf still stores the empty string.
-  Constraint groups count the container as present, as under 0.4.2: a `validate_group` on
-  it runs, and it is an active member of `mutually_exclusive`, `at_most`, `exactly`,
-  `at_least` and a `choice`, so `<tls/>` still chooses a mode. The repeated instance that
-  holds it still has its required fields checked. Nothing else sees it. A tree reference
-  to it finds no target, where 0.4.2 read the empty string, and an identity group no
-  longer counts `<r><tls/></r>` as a member that lacks its identifier; each can turn a
-  clean load into a failure or the reverse. A repeated instance of a later source that
-  holds only empty container elements replaces no instance of an earlier source at its
-  ordinal, and its elements join that instance: `<node><auth/></node>` above
+- **An empty XML element on a declared container now stores nothing.** `<tls/>`, or one that
+  holds only whitespace or comments, used to store `cluster/server/auth/tls` as the empty
+  string; the key is now absent from the result, so the query API and the flat emitters no
+  longer see it &mdash; a silent value change. Text in a CDATA section is a value, even an
+  empty one, and is refused. An empty element on a leaf still stores the empty string.
+  Constraint groups count the container as present, as under 0.4.2: a `validate_group` on it
+  runs, and it is an active member of `mutually_exclusive`, `at_most`, `exactly`, `at_least`
+  and a `choice`, so `<tls/>` still chooses a mode. The repeated instance that holds it
+  still has its required fields checked. Nothing else in a load sees it. A tree reference to it finds
+  no target, where 0.4.2 read the empty string, and an identity group no longer counts
+  `<r><tls/></r>` as a member that lacks its identifier; each can turn a clean load into a
+  failure or the reverse. A repeated instance of a later source that holds only empty
+  container elements replaces no instance of an earlier source at its ordinal, and its
+  elements join that instance: `<node><auth/></node>` above
   `<node><port>1</port></node><node><port>2</port></node>` loads `cluster/node[0]/port=1`
   and `cluster/node[1]/port=2`, where 0.4.2 replaced the first instance with
   `cluster/node[0]/auth` as the empty string &mdash; a silent value change. With `port`
   required in `node`, 0.4.2 refused that load, which turns a failure into a clean load. An
-  instance that holds a value beside such an element still replaces the earlier one whole.
-  A group therefore sees the elements of both: with `exactly(1)` over `tls` and `plain` on
-  the repeated `node`, `<node><plain/></node>` above `<node><tls><ca>c</ca></tls></node>`
-  is refused for two active members in `cluster/server/node[0]`, where 0.4.2 loaded
+  instance that holds a value beside such an element still replaces the earlier one whole. A
+  group therefore sees the elements of both: with `exactly(1)` over `tls` and `plain` on the
+  repeated `node`, `<node><plain/></node>` above `<node><tls><ca>c</ca></tls></node>` is
+  refused for two active members in `cluster/server/node[0]`, where 0.4.2 loaded
   `cluster/server/node[0]/plain` as the empty string, which turns a previously clean load
   into a failure. An empty element that the strain scope admits no longer hides what a
   source the scope keeps out displaced beneath it, on a container that does not repeat as
   well: under `container_open_until_next_strain`, with `<tls><ca>c</ca></tls>` in the
   selected server `a`, then `<tls/>` in `a` in two later sources, then a source that adds
   server `b` and holds `<tls><ca>d</ca></tls>` in `a`, the load gives
-  `cluster/server/tls/ca=c`, where 0.4.2 loaded `cluster/server/tls` as the empty string
-  and no `cluster/server/tls/ca` &mdash; a silent value change. An emitted document leaves
-  the element out, where 0.4.2 refused to emit the configuration, so a group that only the
-  element satisfied refuses the document when it is loaded again. A document source of
-  your own reports such a node with the new `value::empty_element()`; an empty string on a
-  container is refused, where 0.4.2 stored it. An empty element on the container that
-  holds the primary key, such as `<server/>`, names no instance and is not present for a
-  group, where 0.4.2 stored the empty string and counted it; this can turn a clean load
-  into a failure.
+  `cluster/server/tls/ca=c`, where 0.4.2 loaded `cluster/server/tls` as the empty string and
+  no `cluster/server/tls/ca` &mdash; a silent value change. An XML document holds the
+  element again, see "XML emission" below. An environment or argv artifact has no line for
+  it, where 0.4.2 wrote an empty value &mdash; changed emitted text without a diagnostic
+  &mdash; so a group that only the element satisfies needs it in the base of the replay. A
+  document source of your own reports such a node with the new `value::empty_element()`; an
+  empty string on a container is refused, where 0.4.2 stored it. An empty element on the
+  container that holds the primary key, such as `<server/>`, names no instance and is not
+  present for a group, where 0.4.2 stored the empty string and counted it; this can turn a
+  clean load into a failure.
 - **An XML child element named `extend` of a repeated instance is now read like any other
   element.** Under 0.4.2 `<node><extend>x</extend></node>` dropped it without an error;
   only the attribute `extend=` is grammar. It is refused with `errc::schema_violation` when
@@ -1078,6 +1079,18 @@ additions. Entries describe behavior, not internals.
   failure. Give the emitter a space name and read the document through
   `xml_source::with_space_name` with the same name. The name `config` keeps the root element
   that 0.4.2 wrote.
+- **A document that is nothing but an empty container element is written back without a space
+  name.** `<cluster/>` loads a configuration without a key, and the element names the root.
+  0.4.2 stored the empty string at `cluster`, and `render_document` refused the
+  configuration with `errc::malformed_source`. This turns a failure into a clean rendering.
+- **An XML document holds the empty container elements that the load saw.** `<auth><tls/></auth>`
+  is written with its `tls` element, so a constraint group that only the element satisfies
+  accepts the document. An instance that holds nothing else keeps its place, as in
+  `<node><tls/></node><node><port>1</port></node>`. 0.4.2 stored the element as the empty
+  string, and `render_document` refused the configuration with `errc::malformed_source`,
+  `schema path 'cluster/server/auth/tls' is structural and cannot carry a scalar`. This turns
+  a failure into a clean rendering. `render_document_schema_blind` wrote the element already.
+  A configuration built with `config::from_values` has no such element.
 - **XML output that its own reader would refuse or read as something else is no longer
   written.** Each of these returns `errc::malformed_source` naming the key, which turns a
   previously clean rendering into a failure:
@@ -1088,11 +1101,18 @@ additions. Entries describe behavior, not internals.
   - A name with and without an ordinal, such as `node/host` beside `node[0]/port`, from
     `render_document_schema_blind`. 0.4.2 wrote both into one element, or into two that the
     reader could not tell apart. Give every instance its ordinal.
+  - An instance of the container with the primary key that is named by ordinal, such as
+    `cluster/server[0]/host`, from `render_document_schema_blind` of a loaded configuration.
+    0.4.2 wrote an element without a key for each instance. One came back as
+    `cluster/server/host`, and of two its reader kept the last value without an error. Name the
+    instances by their key and select one, or use the environment or argv artifact. `render_document`
+    refuses such an instance as before.
   - Elements nested deeper than the 64 levels that the reader takes, with and without a
     schema, in documents and in templates. Declare a flatter structure.
   - A key path longer than the 4,096 characters that the reader takes since this release, with
     and without a schema, in documents and in templates. The text of a primary key counts in
-    every path of its instance. Shorten the names or the key.
+    every path of its instance, and without a schema it counts for a loaded configuration
+    alone. Shorten the names or the key.
 - **An XML template lists its elements in the order of their paths.** 0.4.2 listed them in the
   order of registration &mdash; changed emitted text without a diagnostic. Order means nothing
   to the reader; compare templates by their elements and not by their text.

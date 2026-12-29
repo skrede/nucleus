@@ -1,11 +1,19 @@
+#include "xml/empty_container_support.h"
 #include "xml/document_rendering_test_support.h"
 
+#include "known_failing/load_test_support.h"
+
+#include "nucleus/format.h"
 #include "nucleus/config_space.h"
 
 #include "nucleus/xml/xml_emitter.h"
 
 #include "nucleus/schema/anchor.h"
 #include "nucleus/schema/schema.h"
+
+#include "nucleus/runtime/runtime_source.h"
+
+#include "nucleus/config_source/source_stack.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -15,6 +23,8 @@
 
 using namespace nucleus;
 using namespace nucleus::document_rendering_test;
+using empty_container_test::marking_source;
+using known_failing::load_values;
 
 namespace {
 
@@ -39,9 +49,9 @@ std::string nested_document(std::size_t elements)
     return text;
 }
 
-config_space nested_space(std::size_t segments)
+config_space nested_space(std::size_t segments, std::vector<schema_element> elements = {})
 {
-    std::vector<schema_element> elements{element("a", anchor::root())};
+    elements.insert(elements.begin(), element("a", anchor::root()));
     for(std::size_t i = 1; i < segments; ++i)
         elements.push_back(element("a", anchor::keyspace(nested_path(i))));
     return sealed_space(elements);
@@ -130,4 +140,45 @@ TEST_CASE("the text of a key counts in every path of its instance", "[xml][emit]
     const std::string alone = filling("cluster/server/~/name", longest);
     check_reloads(xml::render_document(checked_config({{"cluster/server/name", alone}}), keyed_space()), {{"cluster/server/name", alone}}, "", keyed_space());
     check_refused(xml::render_document(checked_config({{"cluster/server/name", alone + "k"}}), keyed_space()), too_long);
+}
+
+TEST_CASE("the text of a key counts without a schema where a load tells which field is the key", "[xml][emit][path_length]")
+{
+    const std::string fits    = filling("cluster/server/~/address", longest);
+    const auto        written = [](const std::string &key)
+    { return xml::render_document_schema_blind(*load_values(keyed_space(), {{"cluster/server/" + key + "/name", key}, {"cluster/server/" + key + "/address", "1"}})); };
+    check_reloads(written(fits), {{"cluster/server/name", fits}, {"cluster/server/address", "1"}}, "", keyed_space());
+    check_refused(written(fits + "k"), "key 'cluster/server/address': its path " + too_long);
+    const auto unwritten = [](const std::string &key)
+    { return xml::render_document_schema_blind(*load_values(keyed_space(), {{"cluster/server/" + key + "/address", "1"}})); };
+    check_reloads(unwritten(fits), {{"cluster/server/name", fits}, {"cluster/server/address", "1"}}, "", keyed_space());
+    check_refused(unwritten(fits + "k"), "key 'cluster/server/address': its path " + too_long);
+}
+
+// The reader judges the depth of a container, and not that of a leaf.
+TEST_CASE("an empty container is written as deep as the reader takes it", "[xml][emit][depth][structural]")
+{
+    const config_space space   = nested_space(67, {element("z", anchor::keyspace("a"))});
+    const auto         written = [&space](std::size_t segments, const std::string &space_name)
+    { return xml::render_document(*load_config(space, source_stack{runtime_source({{"a/z", "1"}}), marking_source{{nested_path(segments)}}}), space, space_name); };
+    for(const std::string space_name : {"", "site"})
+    {
+        const std::size_t deepest = space_name.empty() ? 65 : 64;
+        check_reloads(written(deepest, space_name), {{"a/z", "1"}}, space_name, space);
+        check_refused(written(deepest + 1, space_name), "key '" + nested_path(deepest + 1) + "': its elements " + too_deep);
+    }
+}
+
+TEST_CASE("an empty container is written with a path as long as the reader takes it", "[xml][emit][path_length][structural]")
+{
+    const std::string name = filling("r/~", longest);
+    for(const std::string &each : {name, name + "k"})
+    {
+        const config_space space = sealed_space({element("r", anchor::root()), element(each, anchor::keyspace("r")), element("x", anchor::keyspace("r/" + each)), element("z", anchor::keyspace("r"))});
+        const rendering    text  = xml::render_document(*load_config(space, source_stack{runtime_source({{"r/z", "1"}}), marking_source{{"r/" + each}}}), space);
+        if(each == name)
+            check_reloads(text, {{"r/z", "1"}}, "", space);
+        else
+            check_refused(text, nucleus::format("key 'r/{}': its path {}", each, too_long));
+    }
 }

@@ -1290,10 +1290,13 @@ operation validates only what the configuration alone shows and is deliberately
 explicit at the call site. It refuses a name or a character that XML does not
 have, a value with fields beneath it, an ordinal gap, one name with and without
 an ordinal, elements nested deeper than 64 levels, a key path longer than
-4,096 characters, and a selected instance whose name finds no value where its key
-field is required. It cannot see that an element repeats, so a document with
-several siblings of one name loads only under the schema that declares them
-repeated.
+4,096 characters, an instance of the container with the primary key that is
+[named by ordinal](#ordinal-instances), and a selected instance whose name finds no
+value where its key field is required. Only a load tells it which container holds the
+key, so for a configuration built with `config::from_values` it checks neither of the
+last two and leaves the text of the key out of the path length. It cannot see that an
+element repeats, so a document with several siblings of one name loads only under the
+schema that declares them repeated.
 
 An XML document has one root element. A configuration with several top-level
 keys, or with none, therefore needs a space name, which names the root:
@@ -1303,6 +1306,17 @@ reads it back. Without the name the render fails with `errc::malformed_source`.
 `render_template` follows the same rule. It lists every declared element and
 every path declared with `register_schema`; the env and argv templates list
 elements only.
+
+A configuration loaded from `<cluster/>` alone has no key, and it is written back without
+a space name all the same, since that element names the root.
+
+An XML document holds the empty container elements that the load saw in what it kept, such
+as `<auth><tls/></auth>`, although the configuration has no key for them. A
+[constraint group](constraint-groups.md#absent-containers) that only the element
+satisfies therefore accepts the document too, and an instance that holds nothing else keeps
+its place among its siblings. Where another source gives the element content, only the
+content is written. A configuration built with `config::from_values` has no such element,
+and the flat formats [cannot hold one](cli-grammar.md#flat-replay-and-repeated-anchors).
 
 In XML a primary key is an attribute of its instance, unless its name is `inherit`
 or `extend`. Those two attributes are [grammar to the reader](api-implementations.md#xml_source),

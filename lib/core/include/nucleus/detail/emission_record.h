@@ -2,6 +2,7 @@
 #define HPP_GUARD_NUCLEUS_DETAIL_EMISSION_RECORD_H
 
 #include <string>
+#include <vector>
 #include <optional>
 
 namespace nucleus {
@@ -26,10 +27,14 @@ struct emission_record
 {
     // The path of the container that holds the primary key. Empty without a key and for one at the root, which has no ordinal.
     std::string keyed_container;
+    // The path of the key field, also of one at the root. Empty without a key.
+    std::string key_field;
     // Empty when a layer wrote the key field, the load selected no instance or the name does not resolve.
     std::optional<unwritten_key> unwritten;
     // The path of the key field where it is required and the name of the selected instance finds no value, otherwise empty.
     std::string required_without_name;
+    // The containers that an empty element made present, whether or not another source gives them content.
+    std::vector<std::string> marks;
 };
 
 const emission_record &emission_record_of(const config &loaded);

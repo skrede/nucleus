@@ -45,16 +45,17 @@ public:
     // Opens the first `elements` segments. `read_path` is the path under which the reader will judge the length.
     expected<void, error> open(const std::string &key, const std::vector<std::string> &segments, std::size_t elements, std::string_view read_path)
     {
+        if(auto valid = check_limits(key, segments.size() - 1, read_path); !valid)
+            return valid;
+        return descend(key, segments, elements);
+    }
+
+    // Opens every segment, the last one as a container that stays empty.
+    expected<void, error> open_empty(const std::string &key, const std::vector<std::string> &segments, std::string_view read_path)
+    {
         if(auto valid = check_limits(key, segments.size(), read_path); !valid)
             return valid;
-        std::size_t at = 0;
-        while(at < elements && at + 1 < m_open.size() && m_open[at + 1].segment == segments[at])
-            ++at;
-        m_open.erase(m_open.begin() + static_cast<std::ptrdiff_t>(at) + 1, m_open.end());
-        for(; at < elements; ++at)
-            if(auto appended = append(key, segments, at); !appended)
-                return appended;
-        return {};
+        return descend(key, segments, segments.size());
     }
 
     // The reader drops white space that stands alone, unless it stands in CDATA. A carriage return goes out as a reference, which is
@@ -84,14 +85,25 @@ private:
     std::size_t               m_roots;
     pugi::xml_document        m_document;
 
-    // The root has depth 0. The last segment is a leaf, whose depth the reader does not judge.
-    expected<void, error> check_limits(const std::string &key, std::size_t segments, std::string_view read_path) const
+    // The root has depth 0, and the reader does not judge the depth of a leaf.
+    expected<void, error> check_limits(const std::string &key, std::size_t containers, std::string_view read_path) const
     {
-        const std::size_t above_the_leaf = segments - 1 + (m_named ? 1 : 0);
-        if(above_the_leaf > max_element_depth + 1)
+        if(containers + (m_named ? 1 : 0) > max_element_depth + 1)
             return unexpected(xml_incompatible(key, nucleus::format("its elements nest deeper than the {} levels that the reader takes", max_element_depth)));
         if(exceeds_path_length(read_path))
             return unexpected(xml_incompatible(key, nucleus::format("its path is longer than the {} characters that the reader takes", max_path_length)));
+        return {};
+    }
+
+    expected<void, error> descend(const std::string &key, const std::vector<std::string> &segments, std::size_t elements)
+    {
+        std::size_t at = 0;
+        while(at < elements && at + 1 < m_open.size() && m_open[at + 1].segment == segments[at])
+            ++at;
+        m_open.erase(m_open.begin() + static_cast<std::ptrdiff_t>(at) + 1, m_open.end());
+        for(; at < elements; ++at)
+            if(auto appended = append(key, segments, at); !appended)
+                return appended;
         return {};
     }
 

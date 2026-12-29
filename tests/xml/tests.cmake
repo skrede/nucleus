@@ -60,6 +60,10 @@ nucleus_add_test(xml_declared_path_rendering_test
     SOURCES declared_path_rendering_test.cpp
     LINK nucleus::xml nucleus::runtime)
 
+nucleus_add_test(xml_empty_element_rendering_test
+    SOURCES empty_element_rendering_test.cpp
+    LINK nucleus::xml nucleus::runtime nucleus::env nucleus::argv)
+
 nucleus_add_test(xml_render_cost_test
     SOURCES render_cost_test.cpp ../known_failing/strain/counted_allocation.cpp ../known_failing/replaced_allocation.cpp
     LINK nucleus::xml nucleus::runtime)

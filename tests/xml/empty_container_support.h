@@ -3,15 +3,22 @@
 
 #include "support/builder_result_test_support.h"
 
+#include "nucleus/capability.h"
 #include "nucleus/config_space.h"
 
 #include "nucleus/schema/anchor.h"
 #include "nucleus/schema/schema.h"
 #include "nucleus/schema/constraint_group.h"
 
+#include "nucleus/keyspace/entry.h"
+#include "nucleus/keyspace/value.h"
+
+#include "nucleus/config_source/config_source.h"
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <string>
+#include <vector>
 #include <cstddef>
 #include <functional>
 
@@ -20,6 +27,21 @@ namespace nucleus::empty_container_test {
 using groups = std::function<void(config_space_builder &)>;
 
 inline const anchor below_auth = anchor::keyspace("cluster/server/auth");
+
+struct marking_source
+{
+    std::vector<std::string> paths;
+
+    capability_descriptor capabilities() const { return {capability::nesting, capability::duplicate_keys, capability::ordering}; }
+
+    config_source_result pull() const
+    {
+        config_source_batch batch;
+        for(const std::string &path : paths)
+            batch.entries.push_back(make_entry(path, value::empty_element(), capabilities()));
+        return batch;
+    }
+};
 
 // cluster / server (keyed when asked) / {auth / {tls / ca, plain / user, mode}, node[] / {tls / ca, plain / user}}
 inline config_space servers(const groups &extra, bool keyed = false)

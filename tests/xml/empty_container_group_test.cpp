@@ -5,7 +5,6 @@
 
 #include "nucleus/error.h"
 #include "nucleus/config.h"
-#include "nucleus/capability.h"
 #include "nucleus/config_node.h"
 #include "nucleus/config_space.h"
 
@@ -18,11 +17,7 @@
 
 #include "nucleus/runtime/runtime_source.h"
 
-#include "nucleus/keyspace/entry.h"
-#include "nucleus/keyspace/value.h"
-
 #include "nucleus/config_source/source_stack.h"
-#include "nucleus/config_source/config_source.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -39,21 +34,6 @@ namespace {
 
 const std::string both_active = refused_group("cluster/server/auth", "exactly", 2, "'tls', 'plain'");
 const std::string none_active = refused_group("cluster/server/auth", "exactly", 0, "none");
-
-struct marking_source
-{
-    std::vector<std::string> paths;
-
-    capability_descriptor capabilities() const { return {capability::nesting, capability::duplicate_keys, capability::ordering}; }
-
-    config_source_result pull() const
-    {
-        config_source_batch batch;
-        for(const std::string &path : paths)
-            batch.entries.push_back(make_entry(path, value::empty_element(), capabilities()));
-        return batch;
-    }
-};
 
 std::string marked(const config_space &space, std::vector<std::string> paths)
 {
@@ -117,7 +97,7 @@ TEST_CASE("an empty container element belongs to its instance", "[xml][structura
           both_active);
 }
 
-TEST_CASE("an empty container element is seen by constraint groups and the check for required fields alone and is not emitted", "[xml][structural][group]")
+TEST_CASE("an empty container element is seen by constraint groups and the check for required fields alone and is written back", "[xml][structural][group]")
 {
     const config_space space  = servers(bounded(group_bound::exactly, 1));
     const load_result  result = load_document(space, in_server("<auth><tls/><mode>${rel:tls ?? none}</mode></auth>"));
@@ -126,8 +106,8 @@ TEST_CASE("an empty container element is seen by constraint groups and the check
 
     const auto rendered = xml::render_document(result.value(), space);
     REQUIRE(rendered);
-    CHECK(rendered.value().find("tls") == std::string::npos);
-    CHECK(loaded(space, rendered.value()) == none_active);
+    CHECK(rendered.value().find("tls") != std::string::npos);
+    CHECK(loaded(space, rendered.value()) == "loaded cluster/server/auth/mode=none");
 
     const config_space logins = servers([](config_space_builder &builder)
                                         { REQUIRE(builder.register_element(unique_element("login", anchor::keyspace("cluster/server")))); }, true);

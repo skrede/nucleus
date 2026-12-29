@@ -21,6 +21,7 @@ enum class xml_representation
 {
     element,
     attribute,
+    empty_element,
 };
 
 struct validated_document_entry

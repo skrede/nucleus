@@ -51,11 +51,21 @@ bool is_directive_attribute(std::string_view name)
     return name == "inherit" || name == "extend";
 }
 
+xml_representation representation_of(std::string_view name, const std::vector<std::string> &values, bool primary)
+{
+    if(values.empty())
+        return xml_representation::empty_element;
+    return primary && !is_directive_attribute(name) ? xml_representation::attribute : xml_representation::element;
+}
+
 expected<void, error> append_entry(document_builder &builder, const validated_document_entry &entry, const instance_key &key)
 {
+    const std::string read_path = path_when_read(entry, key);
+    if(entry.representation == xml_representation::empty_element)
+        return builder.open_empty(entry.key, entry.segments, read_path);
     const bool        attribute = entry.representation == xml_representation::attribute;
     const std::size_t elements  = entry.segments.size() - (attribute ? 1 : 0);
-    if(auto opened = builder.open(entry.key, entry.segments, elements, path_when_read(entry, key)); !opened)
+    if(auto opened = builder.open(entry.key, entry.segments, elements, read_path); !opened)
         return opened;
     if(attribute)
         builder.put_attribute(entry.segments.back(), entry.values.front());
@@ -85,13 +95,12 @@ expected<validated_document_entry, error> make_document_entry(
         return unexpected(std::move(valid).error());
     if(auto valid = validate_xml_stored_values(key, values); !valid)
         return unexpected(std::move(valid).error());
-    const auto &segments = path.segments();
+    const auto              &segments       = path.segments();
+    const xml_representation representation = representation_of(segments.back(), values, primary);
     return validated_document_entry{key, std::move(values), segments,
                                     document_path_prefix(segments, segments.size(), true),
                                     document_path_prefix(segments, segments.size() - 1, false),
-                                    primary && !is_directive_attribute(segments.back()) ? xml_representation::attribute
-                                                                                        : xml_representation::element,
-                                    primary};
+                                    representation, primary};
 }
 
 expected<void, error> validate_primary_cardinality(

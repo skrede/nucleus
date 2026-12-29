@@ -16,6 +16,7 @@
 #include "nucleus/utility/display_controls.h"
 
 #include <string>
+#include <vector>
 #include <utility>
 #include <optional>
 #include <algorithm>
@@ -32,16 +33,21 @@ public:
     {
     }
 
-    detail::emission_record record_of(const instance_name &name) const
+    detail::emission_record record_of(const instance_name &name, std::vector<std::string> marks) const
     {
+        detail::emission_record record;
+        record.marks = std::move(marks);
+
         const auto key = std::ranges::find_if(m_schema.elements(), &schema_element::identity);
         if(key == m_schema.elements().end())
-            return {};
-        detail::emission_record record{key->container().str(), name.unwritten(), {}};
+            return record;
+        record.keyed_container = key->container().str();
+        record.key_field       = key->declared_path().str();
+        record.unwritten       = name.unwritten();
         if(record.unwritten)
             record.unwritten->refusal = refusal_of(*key, record.unwritten->name);
         if(key->required && name.finds_no_value())
-            record.required_without_name = key->declared_path().str();
+            record.required_without_name = record.key_field;
         return record;
     }
 

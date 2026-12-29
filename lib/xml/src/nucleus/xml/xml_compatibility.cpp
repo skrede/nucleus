@@ -1,10 +1,10 @@
+#include "nucleus/xml/path_checks.h"
 #include "nucleus/xml/schema_view.h"
 #include "nucleus/xml/xml_rendering.h"
 #include "nucleus/xml/document_leaves.h"
 
 #include "nucleus/error.h"
 #include "nucleus/config.h"
-#include "nucleus/format.h"
 #include "nucleus/expected.h"
 #include "nucleus/config_space.h"
 
@@ -23,43 +23,6 @@
 namespace nucleus::xml {
 
 namespace {
-expected<void, error> validate_role(const std::string &key,
-                                    const std::string &segment,
-                                    const std::string &path,
-                                    const schema_role &role)
-{
-    const bool indexed = key_path::is_indexed_segment(segment);
-    if(indexed && !role.repeated)
-        return unexpected(xml_incompatible(key, nucleus::format("ordinal appears on non-repeated schema path '{}'", path)));
-    if(!indexed && role.repeated)
-        return unexpected(xml_incompatible(key, nucleus::format("repeated schema path '{}' lacks a concrete ordinal", path)));
-    return {};
-}
-expected<bool, error> validate_schema_path(const std::string &key,
-                                           const key_path    &path,
-                                           const schema_view &view)
-{
-    if(path.empty())
-        return unexpected(xml_incompatible(key, "an empty key path has no XML element"));
-    std::string canonical;
-    schema_role leaf{};
-    for(std::size_t index = 0; index < path.size(); ++index)
-    {
-        const std::string &segment = path.segments()[index];
-        canonical                  = document_path_prefix(path.segments(), index + 1, true);
-        const auto found           = view.roles.find(canonical);
-        if(found == view.roles.end())
-            return unexpected(xml_incompatible(key, nucleus::format("unknown schema path '{}'", canonical)));
-        if(auto valid = validate_role(key, segment, canonical, found->second); !valid)
-            return unexpected(std::move(valid).error());
-        leaf = found->second;
-    }
-    if(leaf.structural)
-        return unexpected(xml_incompatible(key, nucleus::format("schema path '{}' is structural and cannot carry a scalar", canonical)));
-    if(leaf.primary && path.size() == 1)
-        return unexpected(xml_incompatible(key, "a primary key has no XML container"));
-    return leaf.primary;
-}
 error absent_key(const std::string &path)
 {
     return xml_incompatible(path, "required primary key is absent");
@@ -110,7 +73,7 @@ expected<validated_document_entry, error> entry_of(document_leaf leaf, Classifie
     auto path = key_path::parse(leaf.key);
     if(!path)
         return unexpected(xml_incompatible(leaf.key, path.error()));
-    auto primary = classify(leaf.key, path.value());
+    auto primary = classify(leaf, path.value());
     if(!primary)
         return unexpected(std::move(primary).error());
     return make_document_entry(leaf.key, path.value(), std::move(leaf.values), primary.value());
@@ -146,8 +109,8 @@ expected<validated_document_plan, error> validate_document(
     const schema_query_context context = space.query_context();
     const schema_view          view    = view_of(space, context);
     auto                       plan    = build_plan(config, space_name,
-                                                    [&view](const std::string &key, const key_path &path)
-                                                    { return validate_schema_path(key, path, view); });
+                                                    [&view](const document_leaf &leaf, const key_path &path)
+                                                    { return validate_schema_path(leaf, path, view); });
     if(!plan)
         return unexpected(std::move(plan).error());
     if(auto valid = validate_required_primary(plan.value(), view); !valid)
@@ -160,12 +123,22 @@ expected<validated_document_plan, error> validate_document(
 expected<validated_document_plan, error> validate_document_schema_blind(
         const config &config, std::string_view space_name)
 {
-    if(const std::string &path = detail::emission_record_of(config).required_without_name; !path.empty())
-        return unexpected(absent_key(path));
-    return build_plan(config, space_name,
-                      [](const std::string &, const key_path &)
-                              -> expected<bool, error>
-                      { return false; });
+    const detail::emission_record &record = detail::emission_record_of(config);
+    if(!record.required_without_name.empty())
+        return unexpected(absent_key(record.required_without_name));
+    const key_path keyed          = key_path::parse(record.keyed_container).value_or(key_path{});
+    const auto     refuse_ordinal = [&keyed](const document_leaf &leaf, const key_path &path) -> expected<bool, error>
+    {
+        if(auto valid = validate_keyed_instance(leaf.key, path, keyed); !valid)
+            return unexpected(std::move(valid).error());
+        return false;
+    };
+    auto plan = build_plan(config, space_name, refuse_ordinal);
+    // Set after the plan is built, since without a schema the key is written as an element.
+    if(plan)
+        for(validated_document_entry &entry : plan->entries)
+            entry.primary = entry.key == record.key_field;
+    return plan;
 }
 
 }
