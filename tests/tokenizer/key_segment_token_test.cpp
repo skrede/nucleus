@@ -58,10 +58,10 @@ config_space server_space()
 }
 
 // The flags of a load in which only `segment` names the server, or the error code and message.
-std::string flags_of(const std::string &segment)
+std::string flags_of(const std::string &segment, const load_options &options = {})
 {
     const std::string server = "cluster/server/" + segment;
-    const load_result loaded = load_values(server_space(), {{server + "/port", "1"}, {server + "/user", "port"}});
+    const load_result loaded = load_values(server_space(), {{server + "/port", "1"}, {server + "/user", "port"}}, options);
     if(!loaded)
         return outcome_with_reason(loaded);
     const auto rendered = argv::render_document(*loaded);
@@ -113,9 +113,26 @@ TEST_CASE("an instance name for which a tree tokenizer of the host fails is refu
     check_refused({{"${emit.broken}", "the host holds no text"}});
 }
 
+TEST_CASE("an absent target in an instance name does not hide the failure of a later token", "[reference][identity]")
+{
+    const std::string unknown = "unknown tree tokenizer category 'env'";
+    check_refused({{"${rel:none}${rel:port ?? ${rel:user}}", "nested token '${rel:user}' in a fallback arm is not resolved; quote the whole arm to use it as text"},
+                   {"${rel:none}-${rel:${rel:user}}", "nested token '${rel:user}' in an abs: or rel: path is not resolved; a path is read as written"},
+                   {"${rel:none}${abs:}", "invalid abs: path '': key path is empty"},
+                   {"${rel:none}${rel:port", "unterminated ${ in value"},
+                   {"${rel:none}${rel:it's}", "unterminated ${ in value: ' at offset 19 is never closed"},
+                   {"${rel:none}${emit.loop}", "cyclic reference: emit.loop -> emit.loop"},
+                   {"${rel:none}${emit.broken}", "the host holds no text"},
+                   {"${rel:none}${env.FOO}", unknown},
+                   {"${emit.absent}${env.FOO}", unknown},
+                   {"${server.port}-${env.FOO}", unknown},
+                   {"${rel:none}${rel:port}${env.FOO}", unknown}});
+}
+
 TEST_CASE("an instance name whose target is absent loads and gives no key flag", "[reference][identity]")
 {
-    for(const std::string segment : {"${rel:none}", "${rel:none ?? rel:other}", "${rel:none ?? }", "${rel:..}", "${server.port}", "${emit.absent}"})
+    for(const std::string segment : {"${rel:none}", "${rel:none ?? rel:other}", "${rel:none ?? }", "${rel:..}", "${server.port}", "${emit.absent}",
+                                     "${rel:none}${rel:none}", "${rel:none}-${rel:port}", "${rel:port}${rel:none}"})
     {
         INFO("segment: " << segment);
         CHECK(flags_of(segment) == "--cluster-server-port=1\n--cluster-server-user=port\n");
@@ -125,6 +142,16 @@ TEST_CASE("an instance name whose target is absent loads and gives no key flag",
 TEST_CASE("an instance name that resolves gives the key flag", "[reference][identity]")
 {
     CHECK(flags_of(R"(${rel:port ?? "${rel:user}"})") == "--cluster-server-name=1\n--cluster-server-port=1\n--cluster-server-user=port\n");
+}
+
+TEST_CASE("an instance name with an absent target charges each of its tokens once", "[reference][identity]")
+{
+    const std::string segment = "${rel:port}${rel:none}";
+    load_options      options;
+    options.expansion_budget = 2;
+    CHECK(flags_of(segment, options) == "--cluster-server-port=1\n--cluster-server-user=port\n");
+    options.expansion_budget = 1;
+    CHECK(flags_of(segment, options) == "unresolved_token: reference resolution failed for 'cluster/server/name', given as '" + segment + "': substitution budget (1) exceeded");
 }
 
 TEST_CASE("the name of an instance that is not selected cannot fail the load", "[reference][identity]")

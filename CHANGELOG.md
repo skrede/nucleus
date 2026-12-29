@@ -441,7 +441,8 @@ additions. Entries describe behavior, not internals.
   clean load into a failure. Write the name itself in the path, or quote the whole arm that
   holds a nested token to keep it as text, as in `${rel:port ?? "${rel:user}"}`. A name whose
   target is absent, such as `${rel:none}`, loads as before, and so does any other that fails with
-  `resolve_errc::missing_field`.
+  `resolve_errc::missing_field`, unless a further token of the name fails for another reason:
+  `${rel:none}${env.FOO}` fails the load as `${env.FOO}${rel:none}` does.
 - **The query context canonicalizes a path by the schema's rule.**
   `schema_query_context::canonicalize` now recognizes a path declared through
   `register_schema` and keeps an undeclared segment after the key; under 0.4.2 it

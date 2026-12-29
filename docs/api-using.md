@@ -667,8 +667,10 @@ without a name, and the load goes on. That is an absent target such as `${rel:no
 an empty last arm as in `${rel:none ?? }`, a field of the key's own tokenizer such as
 `${server.port}`, and a tree tokenizer of the host that reports
 `resolve_errc::missing_field`. Every other failure of the name fails the load with
-`errc::unresolved_token`. A path is not expanded, so a first-pass token such as
-`${env.FOO}` is an unknown category there and fails it too.
+`errc::unresolved_token`, wherever its token stands: `${rel:none}${rel:${rel:user}}` is
+refused. The one exception is a text that a tree tokenizer of the host returns, in which
+a token that finds no value hides a failure behind it. A path is not expanded, so a
+first-pass token such as `${env.FOO}` is an unknown category there and fails it too.
 
 See [`examples/references/tree_references.cpp`](../examples/references/tree_references.cpp) for live
 demonstrations of `abs:`, `rel:`, `??`, and `${dir.path}`.

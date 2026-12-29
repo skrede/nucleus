@@ -19,6 +19,7 @@
 #include "nucleus/schema/schema_validation.h"
 
 #include "nucleus/tokenizer/tokenizer.h"
+#include "nucleus/tokenizer/brace_scan.h"
 #include "nucleus/tokenizer/resolve_error.h"
 #include "nucleus/tokenizer/expansion_guard.h"
 #include "nucleus/tokenizer/substitution_budget.h"
@@ -29,8 +30,10 @@
 
 #include <string>
 #include <vector>
+#include <cstddef>
 #include <utility>
 #include <optional>
+#include <string_view>
 
 namespace nucleus {
 
@@ -66,7 +69,7 @@ public:
         if(m_key.empty())
             return {};
         const value       *held = m_building.find(m_identity);
-        const token_result name = m_own && held != nullptr ? token_result(std::string(held->text())) : resolved(m_key, budget);
+        const token_result name = m_own && held != nullptr ? token_result(std::string(held->text())) : resolved_name(budget);
         // A name that nothing compares may stay unresolved only where its target is absent.
         if(!name && (!m_open.empty() || name.error().code != resolve_errc::missing_field))
             return unexpected(unresolved(m_key, name.error()));
@@ -95,6 +98,31 @@ private:
     std::optional<detail::unwritten_key> m_unwritten;
     key_path                             m_identity;
     std::vector<stated_key>              m_open;
+
+    // Goes on behind an absent target, unlike resolve_value: a missing field is the one failure a name may keep, so it must not hide another.
+    token_result resolved_name(substitution_budget &budget) const
+    {
+        expansion_guard              guard;
+        tree_resolver_scope          scope(m_building, m_identity, budget, guard, {}, &m_tree_tokenizer);
+        std::string                  name;
+        std::optional<resolve_error> absent;
+        const std::string_view       key = m_key;
+        std::size_t                  pos = 0;
+        while(const std::optional<token_span> token = find_next_token(key, pos))
+        {
+            const token_result part = scope.resolve_value(key.substr(pos, token->end + 1 - pos));
+            if(part)
+                name += part.value();
+            else if(part.error().code != resolve_errc::missing_field)
+                return part;
+            else if(!absent)
+                absent = part.error();
+            pos = token->end + 1;
+        }
+        if(const std::size_t open = key.find("${", pos); open != std::string_view::npos)
+            return unexpected(unterminated_token_error(key, open + 2));
+        return absent ? token_result(unexpected(*absent)) : token_result(name.append(key.substr(pos)));
+    }
 
     token_result resolved(const std::string &text, substitution_budget &budget) const
     {
