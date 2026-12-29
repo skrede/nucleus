@@ -107,20 +107,19 @@ TEST_CASE("a server whose name its key field does not allow is not rendered, and
 {
     schema_element name = primary_key_element("name", anchor::keyspace("cluster/server"));
     name.allowed_values = {"b", "c"};
-    const values content{{"cluster/server/a/user", "u"}};
-    const config from = loaded(content, name);
-    for(const expected<std::string, error> &rendered : {argv::render_document(from), env::render_document(from)})
-    {
-        REQUIRE_FALSE(rendered);
-        CHECK(rendered.error().code == errc::malformed_source);
-        CHECK(rendered.error().message.starts_with("flat render: key 'cluster/server/name' does not take the name 'a' of the selected instance: "
-                                                   "field 'cluster/server/name' value 'a' is not one of the allowed values"));
-    }
+    const values      content{{"cluster/server/a/user", "u"}};
+    const config      from = loaded(content, name);
     const argv_source flags(std::vector<std::string>{"--cluster-server-name=a", "--cluster-server-user=u"});
     const load_result replayed = load_config(server_space(name), source_stack(runtime_source(content), flags));
     REQUIRE_FALSE(replayed);
     CHECK(replayed.error().code == errc::schema_violation);
     CHECK(replayed.error().message.find("field 'cluster/server/name' value 'a' is not one of the allowed values") != std::string::npos);
+    for(const expected<std::string, error> &rendered : {argv::render_document(from), env::render_document(from)})
+    {
+        REQUIRE_FALSE(rendered);
+        CHECK(rendered.error().code == errc::malformed_source);
+        CHECK(rendered.error().message.starts_with("flat render: key 'cluster/server/name' does not take the name 'a' of the selected instance: " + replayed.error().message));
+    }
 }
 
 TEST_CASE("the flat artifacts name a server whose key no layer wrote, and the configuration does not", "[schema][strain][replay]")

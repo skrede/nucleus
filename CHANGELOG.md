@@ -425,16 +425,32 @@ additions. Entries describe behavior, not internals.
   it, which turns a previously clean load into a failure. Render artifacts that 0.4.2 wrote
   again.
 
-  A name that its key field does not take is refused by all three renderers with
+  A name with which the load of the artifact would fail is refused by all three renderers with
   `errc::malformed_source`, which turns a previously clean rendering into a failure: one outside
   the allowed values, one that the converter of the field refuses, and one that a reference
   resolves to and that names no instance, such as a text with a `/`. The message names the key and
   the name. 0.4.2 left the key out. The flat renderers refuse a name with a line break as well, as
-  they refuse every such value. Rename the instance. To know the answer, a load that selects an
-  instance whose key no source wrote now runs the converter of the key field on the name, which
-  0.4.2 did not; its refusal does not fail the load. An instance whose key field stands at the root
-  of the keyspace, which 0.4.2 loaded without its content, is refused by `xml::render_document`,
-  since no element can hold that key; use the environment or argv artifact.
+  they refuse every such value. Rename the instance.
+
+  The same holds for a name whose presence breaks another rule: a constraint group, a host
+  validator of `validate_group`, or a keyref without a target. Under at most one of `name` and
+  `alias`, `cluster/server/a/alias=x` loads, and all three renderers refuse it with the reason
+  that a load of the name gives. This too turns a previously clean rendering into a failure:
+  0.4.2 left the key out, its environment and argv artifacts replayed over their base, and its
+  XML document loaded without a selection. An identity group in which another element has the
+  name counts as well. It refuses the load of an instance that holds a value and no name, so
+  this concerns only an instance that holds nothing but an empty container element. Let the rule
+  accept the key beside the content, or give the instance content that goes with a key.
+
+  To know the answer, a load that selects an instance whose key no source wrote now checks its
+  content once more with the key in it, and runs the converter of the key field on the name. A
+  host validator, which 0.4.2 ran once for each instance of its container, therefore runs twice in
+  such a load, so one that counts its calls or changes anything gives another result, without a
+  diagnostic. 0.4.2 did not run the converter there. No refusal of these checks fails the load.
+
+  An instance whose key field stands at the root of the keyspace, which 0.4.2 loaded without its
+  content, is refused by `xml::render_document`, since no element can hold that key; use the
+  environment or argv artifact.
 
   An instance whose name finds no value, as `cluster/server/${rel:label}/port=80` without a
   `label`, is still rendered without a key. Its document loads without a selection. If its key
@@ -1047,8 +1063,8 @@ additions. Entries describe behavior, not internals.
   was replayed over its base, with the recognizer of the space and without; it replays now. If
   you store argv artifacts with such flags, render them again. A configuration built with
   `config::from_values` knows no primary key, so all its containers keep the plain ordinal.
-- **Argv and environment output names the selected instance**, and refuses a name that its key
-  field does not take: see "A flat source may now restate the key of the selected instance" above.
+- **Argv and environment output names the selected instance**, and refuses a name with which a
+  load would refuse the artifact: see "A flat source may now restate the key of the selected instance" above.
 - **Argv output refuses a key with a segment of digits only.** `server/2/port` fails with
   `errc::malformed_source`, whether or not the configuration holds `server[2]/port`, which turns a
   previously clean rendering into a failure. 0.4.2 wrote `--server-2-port` for both keys. An
@@ -1072,8 +1088,8 @@ additions. Entries describe behavior, not internals.
 
 ### XML emission
 
-- **An XML document names the selected instance**, and a name that its key field does not take is
-  refused: see "A flat source may now restate the key of the selected instance" above.
+- **An XML document names the selected instance**, and a name with which a load would refuse the
+  document is refused: see "A flat source may now restate the key of the selected instance" above.
 - **XML output without a space name is refused unless it has exactly one root element.** A
   document of a configuration with several top-level keys or with no key, and a template of a
   space with several root elements or with none, return `errc::malformed_source`, and the

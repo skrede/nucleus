@@ -238,10 +238,19 @@ field out, such as `cluster/server/node`, leaves the flag out too, so its artifa
 name the instance.
 
 A load does not hold a name that only a path gives against the key field, but the artifact
-writes it there. So every renderer refuses, with `errc::malformed_source`, a name that the
-field does not take: one that is not an allowed value, does not convert or cannot name an
-instance, such as the text `x/y` of a reference. The message names the key and the name.
-Under an anchor that leaves the key field out, nothing is refused.
+writes it there. So every renderer refuses, with `errc::malformed_source`, a name with which
+the load of the artifact would fail:
+
+- one that the field does not take, since it is not an allowed value, does not convert or
+  cannot name an instance, such as the text `x/y` of a reference;
+- one whose presence breaks a [constraint group](constraint-groups.md#keys-that-no-source-wrote),
+  the validator of a `validate_group` included;
+- one that an identity group finds twice, or that as a keyref finds no target.
+
+With at most one of `name` and `alias` allowed in a server, `cluster/server/a/alias=x` loads,
+and no renderer writes it, since `cluster/server/name=a` beside the alias would not load. The
+message names the key and the name and holds the reason that the load would give. Under an
+anchor that leaves the key field out, nothing is refused.
 
 Replay equality is semantic: the exact concrete key set and stored strings are
 preserved, with numeric ordinal ordering, except in the cases below and for one key.

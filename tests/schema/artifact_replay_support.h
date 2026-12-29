@@ -101,11 +101,16 @@ inline source_handle flat_layer(artifact form, const std::string &text, const co
 }
 
 // An XML document stands in place of the base, a flat artifact over it.
-inline load_result replayed(artifact form, const std::string &text, const values &base, const config_space &space, const load_options &options = {})
+inline load_result replayed(artifact form, const std::string &text, source_handle base, const config_space &space, const load_options &options = {})
 {
     if(form == artifact::xml || form == artifact::blind_xml)
         return load_config(space, source_stack{xml_source::from(xml_source_options::of_string(text))}, options);
-    return load_config(space, source_stack(source_handle(runtime_source(base)), flat_layer(form, text, space)), options);
+    return load_config(space, source_stack(std::move(base), flat_layer(form, text, space)), options);
+}
+
+inline load_result replayed(artifact form, const std::string &text, const values &base, const config_space &space, const load_options &options = {})
+{
+    return replayed(form, text, source_handle(runtime_source(base)), space, options);
 }
 
 inline content content_of(const load_result &result)
@@ -124,6 +129,18 @@ inline void check_refused(const load_result &result, errc code, const std::strin
     REQUIRE_FALSE(result);
     CHECK(result.error().code == code);
     CHECK(result.error().message.find(reason) != std::string::npos);
+}
+
+// `key_of_server` does not take `name`, and the artifact says why.
+inline void check_key_refused(const rendering &text, const std::string &name, const std::string &reason)
+{
+    CAPTURE(name, reason);
+    REQUIRE_FALSE(text);
+    INFO(text.error().message);
+    CHECK(text.error().code == errc::malformed_source);
+    CHECK(text.error().message.find("key 'cluster/server/name'") != std::string::npos);
+    CHECK(text.error().message.find("the name '" + name + "' of the selected instance") != std::string::npos);
+    CHECK(text.error().message.find(reason) != std::string::npos);
 }
 
 }

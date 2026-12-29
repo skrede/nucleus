@@ -74,18 +74,12 @@ config_space space_with_registered_converter()
 
 void check_name_refused(const config_space &space, const values &base, const std::string &name, errc code, const std::string &reason)
 {
-    CAPTURE(name, reason);
     const load_result loaded = load_values(space, base);
     REQUIRE(loaded);
     for(const artifact form : every_artifact)
     {
         CAPTURE(form);
-        const rendering text = rendered(form, *loaded, space);
-        REQUIRE_FALSE(text);
-        CHECK(text.error().code == errc::malformed_source);
-        CHECK(text.error().message.find("key 'cluster/server/name'") != std::string::npos);
-        CHECK(text.error().message.find("the name '" + name + "' of the selected instance") != std::string::npos);
-        CHECK(text.error().message.find(reason) != std::string::npos);
+        check_key_refused(rendered(form, *loaded, space), name, reason);
     }
     check_refused(replayed(artifact::argv, "--cluster-server-name=" + name, base, space), code, reason);
     check_refused(replayed(artifact::env, "cluster/server/name=" + name, base, space), code, reason);

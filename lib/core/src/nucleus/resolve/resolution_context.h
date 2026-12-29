@@ -70,8 +70,8 @@ public:
             , m_marks(m_schema)
             , m_conversion(m_building, m_provenance, m_schema, m_converters, m_typed)
             , m_references(m_building, m_tree_tokenizer, m_budget)
-            , m_gate(m_building, m_schema, m_keyed_satisfied, m_marks, [this](bool marked)
-                     { return group_snapshot(marked); })
+            , m_gate(m_building, m_schema, m_keyed_satisfied, m_marks, [this](std::map<std::string, std::string> values)
+                     { return config{std::move(values), m_provenance}; })
             , m_divert(m_keyed, m_schema, m_layers, m_sweep)
             , m_slicing(m_building, m_provenance, m_schema, m_keyed, m_dispositions, m_keyed_satisfied, m_displaced, m_cli_ordinal,
                         m_tree_tokenizer, m_budget, m_marks, m_ledger, m_layers.lists())
@@ -142,7 +142,7 @@ public:
 
     config freeze(std::vector<degradation> degraded = {}) const
     {
-        return {owned_values(m_building), m_typed, m_provenance, std::move(degraded), key_acceptance(m_schema, m_converters).record_of(m_slicing.name(), m_marks.withdrawn())};
+        return {owned_values(m_building), m_typed, m_provenance, std::move(degraded), key_acceptance(m_building, m_gate, m_schema, m_converters).record_of(m_slicing.name(), m_marks.withdrawn())};
     }
 
     // 0 keeps the engine default. Must be set before fold(), the first of the two passes that
@@ -156,9 +156,6 @@ public:
     }
 
 private:
-    // config's snapshot constructor is private with this class as its only friend.
-    config group_snapshot(bool marked) const { return {m_marks.shown_in(owned_values(m_building), marked), m_provenance}; }
-
     const schema_registry         &m_schema;
     const tokenizer_registry      &m_tokenizer;
     const converter_registry      &m_converters;

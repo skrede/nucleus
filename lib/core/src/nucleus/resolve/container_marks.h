@@ -53,11 +53,10 @@ public:
         return marks;
     }
 
-    std::map<std::string, std::string> shown_in(std::map<std::string, std::string> values, bool shown) const
+    std::map<std::string, std::string> shown_in(std::map<std::string, std::string> values) const
     {
-        if(shown)
-            for(const std::string &mark : m_marks)
-                values.try_emplace(mark);
+        for(const std::string &mark : m_marks)
+            values.try_emplace(mark);
         return values;
     }
 

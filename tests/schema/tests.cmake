@@ -92,6 +92,7 @@ if(NUCLEUS_BUILD_SOURCE_XML)
     nucleus_add_test(unwritten_key_artifact_test
         SOURCES unwritten_key_artifact_test.cpp unnamed_instance_artifact_test.cpp
         LINK nucleus::xml nucleus::runtime nucleus::env nucleus::argv)
+    nucleus_add_test(key_verdict_sweep_test LINK nucleus::xml nucleus::runtime nucleus::env nucleus::argv)
     nucleus_add_test(strain_keyed_scope_test LINK nucleus::xml nucleus::runtime)
     nucleus_add_test(strain_keyed_inheritance_test LINK nucleus::xml nucleus::runtime)
     nucleus_add_test(two_form_element_test LINK nucleus::xml nucleus::runtime nucleus::argv)

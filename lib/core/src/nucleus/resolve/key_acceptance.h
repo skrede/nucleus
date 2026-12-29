@@ -1,6 +1,7 @@
 #ifndef HPP_GUARD_NUCLEUS_RESOLVE_KEY_ACCEPTANCE_H
 #define HPP_GUARD_NUCLEUS_RESOLVE_KEY_ACCEPTANCE_H
 
+#include "nucleus/resolve/schema_gate.h"
 #include "nucleus/resolve/instance_name.h"
 #include "nucleus/resolve/typed_conversion.h"
 
@@ -8,8 +9,10 @@
 
 #include "nucleus/detail/emission_record.h"
 
+#include "nucleus/keyspace/value.h"
+#include "nucleus/keyspace/keyspace.h"
+
 #include "nucleus/schema/schema.h"
-#include "nucleus/schema/value_pass.h"
 #include "nucleus/schema/schema_registry.h"
 #include "nucleus/schema/converter_registry.h"
 
@@ -23,12 +26,15 @@
 
 namespace nucleus {
 
-// Judges the name of a selected instance as a load judges the text of the key field, for the artifacts that write it there.
+// Judges the name of a selected instance as a load judges the text of the key field, for the artifacts that write it there. The
+// verdict on the rest of the content, which the added key can change, counts too.
 class key_acceptance
 {
 public:
-    key_acceptance(const schema_registry &schema, const converter_registry &converters)
-            : m_schema(schema)
+    key_acceptance(const keyspace &building, const schema_gate &gate, const schema_registry &schema, const converter_registry &converters)
+            : m_building(building)
+            , m_gate(gate)
+            , m_schema(schema)
             , m_converters(converters)
     {
     }
@@ -52,6 +58,8 @@ public:
     }
 
 private:
+    const keyspace           &m_building;
+    const schema_gate        &m_gate;
     const schema_registry    &m_schema;
     const converter_registry &m_converters;
 
@@ -67,8 +75,10 @@ private:
     {
         if(auto unusable = m_schema.key_fault(key.container().str(), name))
             return unusable;
-        if(auto disallowed = value_pass::allowed_value_fault(key, key.declared_path().str(), name))
-            return disallowed;
+        keyspace written = m_building;
+        written.set(key.declared_path(), value::owned(name));
+        if(auto judged = m_gate.validate(written); !judged)
+            return std::move(judged).error().message;
         const converter_registry::converter *converter = converter_for(key, m_converters);
         if(converter == nullptr)
             return std::nullopt;

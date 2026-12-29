@@ -138,6 +138,25 @@ builder.register_constraint_group(validate_group(
     }));
 ```
 
+A validator reports through its result alone. It must not count its calls or change
+anything, since one load can call it more than once for the same instance.
+
+### Keys that no source wrote
+
+A group sees the primary key of a selected instance as a member only where a source wrote the
+key field. `cluster/server/a/alias=x` with `a` selected has no `cluster/server/name`, so it
+loads under `at_most(1)` of `name` and `alias`. Every
+[artifact](cli-grammar.md#flat-replay-and-repeated-anchors) of that configuration would hold
+the name, so the load judges its content a second time with the key in it, by all groups and
+keyrefs. A refusal of this second pass does not fail the load. The renderers report it when
+they refuse the artifact.
+
+A `validate_group` validator therefore runs twice in a load that selects an instance whose key
+no source wrote, unless the first pass refuses the load, and once in every other load, for each
+instance of its container. In the second pass the key field holds the name, and nothing tells
+the validator that no source wrote it. There is no second pass for a name that finds no value
+or cannot name an instance, such as the text `x/y` of a reference.
+
 ## Identity groups
 
 An identity group declares a **namespace** that pools one identifier `field` across the

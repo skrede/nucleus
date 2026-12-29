@@ -1342,9 +1342,10 @@ spelled and anchored only as
 [CLI Grammar and Multi-Space Addressing](cli-grammar.md#ordinal-segment-rule--repeated-containers)
 defines. An overlay cannot remove what the base holds, some artifacts are refused
 over it, and the XML, environment and argv artifact of a selected instance adds the key
-field where no source wrote it, and is refused where that field does not take the name:
+field where no source wrote it, and is refused where a load would refuse the name in that
+field, be it for the field itself, a constraint group, an identity group or a keyref:
 [Flat replay and repeated anchors](cli-grammar.md#flat-replay-and-repeated-anchors)
-lists where a replay differs from the emitted configuration.
+lists these cases, and where a replay differs from the emitted configuration.
 
 The `emit_*` conveniences deliver the finished artifact to the destination's
 stream buffer, and succeed only when that stream buffer accepted every byte of
