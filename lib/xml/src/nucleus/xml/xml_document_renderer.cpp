@@ -15,6 +15,7 @@
 #include <cstddef>
 #include <utility>
 #include <algorithm>
+#include <string_view>
 
 namespace nucleus::xml {
 
@@ -29,7 +30,7 @@ struct instance_key
 
 instance_key key_of(const validated_document_plan &plan)
 {
-    const auto found = std::ranges::find(plan.entries, xml_representation::attribute, &validated_document_entry::representation);
+    const auto found = std::ranges::find(plan.entries, true, &validated_document_entry::primary);
     if(found == plan.entries.end())
         return {};
     return {found->parent_path + key_path::separator, found->values.front() + key_path::separator};
@@ -43,6 +44,12 @@ std::string path_when_read(const validated_document_entry &entry, const instance
     if(path.starts_with(key.instance))
         path.insert(key.instance.size(), key.text);
     return path;
+}
+
+// The reader takes these two attributes for its own grammar, and a child element of the same name for content.
+bool is_directive_attribute(std::string_view name)
+{
+    return name == "inherit" || name == "extend";
 }
 
 expected<void, error> append_entry(document_builder &builder, const validated_document_entry &entry, const instance_key &key)
@@ -84,8 +91,9 @@ expected<validated_document_entry, error> make_document_entry(
     return validated_document_entry{key, std::move(values), segments,
                                     document_path_prefix(segments, segments.size(), true),
                                     document_path_prefix(segments, segments.size() - 1, false),
-                                    primary ? xml_representation::attribute
-                                            : xml_representation::element};
+                                    primary && !is_directive_attribute(segments.back()) ? xml_representation::attribute
+                                                                                        : xml_representation::element,
+                                    primary};
 }
 
 expected<void, error> validate_primary_cardinality(
@@ -94,7 +102,7 @@ expected<void, error> validate_primary_cardinality(
     std::set<std::string> parents;
     for(const validated_document_entry &entry : plan.entries)
     {
-        if(entry.representation != xml_representation::attribute)
+        if(!entry.primary)
             continue;
         if(entry.values.size() != 1 || !parents.insert(entry.parent_path).second)
             return unexpected(xml_incompatible(

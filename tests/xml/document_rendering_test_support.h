@@ -30,11 +30,11 @@ using xml_persist_test::checked_config;
 using rendering = expected<std::string, error>;
 using values    = std::map<std::string, std::string>;
 
-inline load_result loaded(const std::string &document, const std::string &space_name = "", const config_space &space = sealed_space({}))
+inline load_result loaded(const std::string &document, const std::string &space_name = "", const config_space &space = sealed_space({}), const load_options &options = {})
 {
     xml_source source = xml_persist_test::xml_of(document);
     source.with_space_name(space_name);
-    return load_config(space, source_stack{std::move(source)});
+    return load_config(space, source_stack{std::move(source)}, options);
 }
 
 inline rendering blind(values given, const std::string &space_name = "")

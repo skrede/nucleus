@@ -53,7 +53,11 @@ nucleus_add_test(identity_contract_test LINK nucleus::xml)
 nucleus_add_test(location_token_wiring_test LINK nucleus::xml)
 
 nucleus_add_test(xml_document_rendering_test
-    SOURCES document_rendering_test.cpp document_limits_test.cpp
+    SOURCES document_rendering_test.cpp document_limits_test.cpp key_rendering_test.cpp
+    LINK nucleus::xml nucleus::runtime)
+
+nucleus_add_test(xml_declared_path_rendering_test
+    SOURCES declared_path_rendering_test.cpp
     LINK nucleus::xml nucleus::runtime)
 
 nucleus_add_test(xml_render_cost_test

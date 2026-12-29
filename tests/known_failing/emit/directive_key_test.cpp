@@ -67,7 +67,7 @@ std::string what_reads_back(const std::string &key)
 
 // docs/api-using.md: "reloading with the same sealed schema and format settings preserves the exact concrete key set and
 // stored strings". A refusal at registration, at build or at emit leaves no document to reload, so it passes as well.
-TEST_CASE("a primary key named like a document directive never yields a document that reads back differently", "[known_failing][emit][!shouldfail]")
+TEST_CASE("a primary key named like a document directive never yields a document that reads back differently", "[emit]")
 {
     std::vector<std::string> misread;
     for(const std::string &key : directive_names())

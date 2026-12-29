@@ -51,12 +51,13 @@ TEST_CASE("xml emit rejects a key segment that is not a valid XML name",
     }
 }
 
-TEST_CASE("xml emit rejects a value carrying a control byte or a bare CR",
+TEST_CASE("xml emit rejects a value carrying a control byte",
           "[emit][seam][xml]")
 {
     for(const std::string &value : {std::string("a\x01"
                                                 "b"),
-                                    std::string("a\rb")})
+                                    std::string("a\x1F"
+                                                "b")})
     {
         auto [result, emitted] = emit_one_schema_blind("server/host", value);
         REQUIRE_FALSE(result);

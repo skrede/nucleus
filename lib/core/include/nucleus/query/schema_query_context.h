@@ -12,6 +12,7 @@
 #include <map>
 #include <span>
 #include <string>
+#include <vector>
 #include <utility>
 #include <optional>
 #include <functional>
@@ -97,6 +98,12 @@ public:
     std::string_view primary_key_container() const { return m_pkey_container; }
 
     std::string canonicalize(std::string_view resolved_path) const { return m_projection.canonical(resolved_path).declared; }
+
+    // Every path that the schema declares, by an element or by its path, with every path that leads to one; sorted.
+    std::vector<std::string> declared_paths() const { return m_projection.declared_paths(); }
+
+    // Why `key` cannot name an instance of `container`; nullopt when it can.
+    std::optional<std::string> key_fault(std::string_view container, std::string_view key) const { return m_projection.key_fault(container, key); }
 
 private:
     schema_projection                               m_projection;

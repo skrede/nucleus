@@ -149,6 +149,28 @@ TEST_CASE("the projection of a schema marks its repeated elements", "[schema][pr
     }
 }
 
+TEST_CASE("the declared paths hold every path that leads to one, once and sorted", "[schema][projection]")
+{
+    schema_defined_nodes declared;
+    declared.insert("cluster/x/y/z");
+    declared.insert("cluster/x/y");
+    declared.insert("cluster-b/port");
+    schema_projection projection(declared);
+    projection.set_key("cluster/server", "name");
+
+    CHECK(projection.declared_paths() == std::vector<std::string>{"cluster", "cluster-b", "cluster-b/port", "cluster/server", "cluster/server/name", "cluster/x", "cluster/x/y", "cluster/x/y/z"});
+    CHECK(schema_projection().declared_paths().empty());
+}
+
+TEST_CASE("the query context lists elements and registered paths and judges a key by them", "[schema][projection]")
+{
+    const schema_query_context context = space_of(keyed_server()).query_context();
+
+    CHECK(context.declared_paths() == std::vector<std::string>{"cluster", "cluster/server", "cluster/server/meta", "cluster/server/name", "cluster/server/port", "cluster/server/route", "cluster/server/route/port"});
+    CHECK_FALSE(context.key_fault("cluster/server", "a"));
+    CHECK(context.key_fault("cluster/server", "meta").value_or("").find("collides with a declared element") != std::string::npos);
+}
+
 TEST_CASE("the registry, its projection and the query context canonicalize alike", "[schema][projection]")
 {
     struct expected_path

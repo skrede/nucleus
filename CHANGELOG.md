@@ -212,8 +212,10 @@ additions. Entries describe behavior, not internals.
   `schema_query_context::role_of` reports a container for an element or a path that has only
   such children, where it reported a leaf, and `is_repeated_container` is true for a repeated
   one &mdash; a silent value change for role selectors. Env and argv templates no longer list
-  such a container as a field. Rendering an XML document that holds a value on one returns
-  `errc::malformed_source`, which turns a previously clean rendering into a failure.
+  such a container as a field, and they leave out the declared path itself; an XML document
+  and an XML template hold it, as the section on XML emission says. Rendering an XML document
+  that holds a value on such a container returns `errc::malformed_source`, which turns a
+  previously clean rendering into a failure.
 - **An XML document whose anonymous instance holds a repeated container now loads.**
   Every instance keeps its ordinal. Under 0.4.2 the load failed with
   `errc::malformed_source`, so this turns a failure into a clean load. When the selected
@@ -1045,6 +1047,30 @@ additions. Entries describe behavior, not internals.
 - **An XML template lists its elements in the order of their paths.** 0.4.2 listed them in the
   order of registration &mdash; changed emitted text without a diagnostic. Order means nothing
   to the reader; compare templates by their elements and not by their text.
+- **XML documents hold the paths declared with `register_schema`.** `render_document` wrote
+  only what is declared by elements: with `register_schema("cluster/node/port")`, 0.4.2 and a
+  configuration that holds `cluster/node[0]/port` gave `errc::malformed_source`,
+  `unknown schema path 'cluster/node/port'`. The path, and every element that leads to it, is
+  now written and read back. This turns a failure into a clean rendering.
+- **An XML template lists the paths declared with `register_schema`.** 0.4.2 left them out
+  &mdash; changed emitted text without a diagnostic. A declared path with a segment that is no
+  XML name now refuses the template with `errc::malformed_source`, as an element does, which
+  turns a previously clean rendering into a failure. Rename the segment.
+- **A carriage return in a value is written to XML as `&#13;`.** 0.4.2 refused the value with
+  `errc::malformed_source`, though its own reader took the reference. The value reloads
+  unchanged. This turns a failure into a clean rendering. Env and argv output still refuse it,
+  because it would end the line.
+- **A primary key named `inherit` or `extend` is written to XML as a child element**
+  &mdash; changed emitted text without a diagnostic. 0.4.2 wrote an attribute, which its own
+  reader took as inheritance grammar: it refused the document, unless the key was a valid
+  value of `extend`, or lost the key without an error where `inherit` stood on the root.
+  Every other primary key stays an attribute.
+- **XML output refuses the text of a primary key that cannot name an instance.** With a
+  schema, a key that is empty, holds a `/`, is shaped like an ordinal or equals a declared
+  child of its container returns `errc::malformed_source` with the reason that a load gives.
+  No configuration loaded under that schema holds one; `config::from_values` can. 0.4.2 wrote
+  it, and the reader of this release refuses each such document. This turns a previously clean
+  rendering into a failure. Rename the instance.
 
 ### Tokenizer
 

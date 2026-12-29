@@ -1282,7 +1282,10 @@ std::cout << xml.value();
 
 Ordinary XML document rendering is schema-aware: pass the same sealed space
 used to load the configuration. It checks every concrete path and repeated role
-before producing XML. The weaker `render_document_schema_blind(config)`
+before producing XML, for registered elements and for paths declared with
+`register_schema` alike. It also refuses the text of a primary key that cannot
+name an instance, such as one with a `/`, with the reason that a load gives. The
+weaker `render_document_schema_blind(config)`
 operation validates only what the configuration alone shows and is deliberately
 explicit at the call site. It refuses a name or a character that XML does not
 have, a value with fields beneath it, an ordinal gap, one name with and without
@@ -1296,7 +1299,15 @@ keys, or with none, therefore needs a space name, which names the root:
 `render_document(config, space, "site")` writes
 `<site><alpha>…</alpha><beta>…</beta></site>`, and `with_space_name("site")`
 reads it back. Without the name the render fails with `errc::malformed_source`.
-`render_template` follows the same rule.
+`render_template` follows the same rule. It lists every declared element and
+every path declared with `register_schema`; the env and argv templates list
+elements only.
+
+In XML a primary key is an attribute of its instance, unless its name is `inherit`
+or `extend`. Those two attributes are [grammar to the reader](api-implementations.md#xml_source),
+so such a key is written as a child element. A carriage return in a value is written as the
+reference `&#13;`, since a parser reads a raw one as a line feed; the flat
+formats, where it would end the line, refuse the value.
 
 Checked delivery has the same distinction between the two operations:
 

@@ -12,6 +12,7 @@
 #include "nucleus/keyspace/key_path.h"
 #include "nucleus/keyspace/ordinal_sort_key.h"
 
+#include <map>
 #include <string>
 #include <vector>
 #include <cstddef>
@@ -52,6 +53,20 @@ std::string join_values(const std::vector<std::string> &values)
     return joined;
 }
 
+// pugixml writes a carriage return as a reference in an attribute, but as it is in text, where a parser reads it as a line feed.
+// Every one left in the output belongs to a value.
+std::string with_carriage_returns_as_references(const std::string &text)
+{
+    std::string referenced;
+    referenced.reserve(text.size());
+    for(const char character : text)
+        if(character == '\r')
+            referenced += "&#13;";
+        else
+            referenced.push_back(character);
+    return referenced;
+}
+
 struct declared_element
 {
     key_path                 path;
@@ -60,22 +75,24 @@ struct declared_element
 
 std::vector<declared_element> elements_in_order(const config_space &space)
 {
-    std::vector<declared_element> elements;
+    std::map<std::string, std::vector<std::string>> allowed;
     for(const schema_element &element : space.schema_elements())
-        elements.push_back({element.declared_path(), element.allowed_values});
+        allowed.emplace(element.declared_path().str(), element.allowed_values);
+    std::vector<declared_element> elements;
+    for(const std::string &path : space.query_context().declared_paths())
+        elements.push_back({key_path::parse(path).value(), allowed[path]});
     std::ranges::stable_sort(elements, {}, [](const declared_element &element)
                              { return ordinal_sort_key(element.path.str()); });
     return elements;
 }
 
-expected<void, error> validate_template_element(const schema_element &element)
+expected<void, error> validate_template_element(const declared_element &element)
 {
-    const key_path    declared = element.declared_path();
-    const std::string subject  = declared.str();
+    const std::string subject = element.path.str();
     // A declared path is an anchor path: it names elements, never instances, so the
     // template emits each segment verbatim and validates the same text it emits. The
     // document surface reads base_name instead because its input is an instance path.
-    for(const std::string &segment : declared.segments())
+    for(const std::string &segment : element.path.segments())
         if(!is_valid_xml_name(segment))
             return unexpected(xml_grammar_error(subject, nucleus::format("segment '{}' is not a valid XML name", segment)));
     return validate_xml_annotations(subject, element.allowed_values);
@@ -83,12 +100,12 @@ expected<void, error> validate_template_element(const schema_element &element)
 
 // The public template surface emits the whole schema, so invalid content anywhere
 // in it blocks success rather than being skipped over.
-expected<void, error> validate_template(const config_space &space,
-                                        std::string_view    space_name)
+expected<void, error> validate_template(const std::vector<declared_element> &elements,
+                                        std::string_view                     space_name)
 {
     if(auto valid = validate_xml_space_name(space_name); !valid)
         return unexpected(std::move(valid).error());
-    for(const schema_element &element : space.schema_elements())
+    for(const declared_element &element : elements)
         if(auto valid = validate_template_element(element); !valid)
             return unexpected(std::move(valid).error());
     return {};
@@ -131,16 +148,17 @@ expected<std::string, error> serialize_xml(const pugi::xml_document &document,
     std::string   output;
     string_writer writer(output);
     document.save(writer, "  ", flags, pugi::encoding_utf8);
-    return output;
+    return with_carriage_returns_as_references(output);
 }
 
 expected<std::string, error> render_xml_template(
         const config_space &space, std::string_view space_name)
 {
-    if(auto valid = validate_template(space, space_name); !valid)
+    const std::vector<declared_element> elements = elements_in_order(space);
+    if(auto valid = validate_template(elements, space_name); !valid)
         return unexpected(std::move(valid).error());
     document_builder builder{std::string(space_name)};
-    for(const declared_element &element : elements_in_order(space))
+    for(const declared_element &element : elements)
     {
         const std::string path = element.path.str();
         if(auto opened = builder.open(path, element.path.segments(), element.path.size(), path); !opened)

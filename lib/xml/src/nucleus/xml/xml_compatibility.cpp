@@ -1,3 +1,4 @@
+#include "nucleus/xml/schema_view.h"
 #include "nucleus/xml/xml_rendering.h"
 
 #include "nucleus/error.h"
@@ -6,58 +7,21 @@
 #include "nucleus/expected.h"
 #include "nucleus/config_space.h"
 
-#include "nucleus/query/node_role.h"
 #include "nucleus/query/schema_query_context.h"
-
-#include "nucleus/schema/schema.h"
 
 #include "nucleus/keyspace/key_path.h"
 #include "nucleus/keyspace/ordinal_sort_key.h"
 
-#include <map>
 #include <set>
 #include <string>
 #include <vector>
 #include <utility>
-#include <optional>
 #include <algorithm>
 #include <string_view>
 
 namespace nucleus::xml {
 
 namespace {
-struct schema_role
-{
-    bool repeated;
-    bool structural;
-    bool primary;
-};
-struct required_primary
-{
-    std::string path;
-    std::string parent;
-    std::string name;
-};
-struct schema_view
-{
-    std::map<std::string, schema_role> roles;
-    std::optional<required_primary>    required;
-};
-schema_view view_of(const config_space &space)
-{
-    const schema_query_context roles = space.query_context();
-    schema_view                view;
-    for(const schema_element &element : space.schema_elements())
-    {
-        const std::string path = element.declared_path().str();
-        const node_role   role = roles.role_of(path);
-        view.roles.emplace(path, schema_role{element.repeated, role != node_role::leaf && role != node_role::primary_key, element.identity});
-        if(element.identity && element.required)
-            view.required = required_primary{path, element.container().str(),
-                                             element.name};
-    }
-    return view;
-}
 expected<void, error> validate_role(const std::string &key,
                                     const std::string &segment,
                                     const std::string &path,
@@ -128,6 +92,15 @@ expected<void, error> validate_required_primary(
     }
     return validate_primary_presence(*view.required, instances, present);
 }
+expected<void, error> validate_key_text(
+        const validated_document_plan &plan, const schema_query_context &context)
+{
+    for(const validated_document_entry &entry : plan.entries)
+        if(entry.primary)
+            if(auto fault = context.key_fault(context.primary_key_container(), entry.values.front()))
+                return unexpected(xml_incompatible(entry.key, *std::move(fault)));
+    return {};
+}
 std::vector<std::string> ordered_keys(const config &config)
 {
     std::vector<std::string> keys = config.keys();
@@ -166,13 +139,16 @@ expected<validated_document_plan, error> validate_document(
         const config &config, const config_space &space,
         std::string_view space_name)
 {
-    const schema_view view = view_of(space);
-    auto              plan = build_plan(config, space_name,
-                                        [&view](const std::string &key, const key_path &path)
-                                        { return validate_schema_path(key, path, view); });
+    const schema_query_context context = space.query_context();
+    const schema_view          view    = view_of(space, context);
+    auto                       plan    = build_plan(config, space_name,
+                                                    [&view](const std::string &key, const key_path &path)
+                                                    { return validate_schema_path(key, path, view); });
     if(!plan)
         return unexpected(std::move(plan).error());
     if(auto valid = validate_required_primary(plan.value(), view); !valid)
+        return unexpected(std::move(valid).error());
+    if(auto valid = validate_key_text(plan.value(), context); !valid)
         return unexpected(std::move(valid).error());
     return plan;
 }

@@ -3,12 +3,14 @@
 
 #include "nucleus/schema/schema_defined_nodes.h"
 
+#include "nucleus/keyspace/key_path.h"
 #include "nucleus/keyspace/canonical_path.h"
 #include "nucleus/keyspace/key_value_rule.h"
 
 #include <map>
 #include <set>
 #include <string>
+#include <vector>
 #include <cstddef>
 #include <utility>
 #include <optional>
@@ -97,6 +99,16 @@ public:
     {
         return key_value_fault(container, key, [this](const std::string &node)
                                { return m_declared.contains_text(node); });
+    }
+
+    // The declared paths with every path that leads to one, sorted.
+    std::vector<std::string> declared_paths() const
+    {
+        std::set<std::string> paths;
+        for(const key_path &declared : m_declared.surface())
+            for(key_path at = declared; !at.empty() && paths.insert(at.str()).second;)
+                at = at.parent();
+        return {paths.begin(), paths.end()};
     }
 
     // Declared nodes alone leave a projection empty: without a key or a repeated

@@ -145,14 +145,6 @@ inline bool is_valid_xml_text(std::string_view text)
     return true;
 }
 
-// A parser normalizes a literal carriage return in character data to a line feed,
-// so a stored value carrying one cannot survive an emit/read round trip even
-// though #xD is itself a legal Char.
-inline bool is_round_trippable_xml_text(std::string_view text)
-{
-    return is_valid_xml_text(text) && text.find('\r') == std::string_view::npos;
-}
-
 inline error xml_grammar_error(std::string_view subject, std::string_view reason)
 {
     return error{errc::malformed_source,
@@ -175,7 +167,7 @@ inline expected<void, error> validate_xml_stored_values(
         std::string_view subject, const std::vector<std::string> &values)
 {
     for(const std::string &value : values)
-        if(!is_round_trippable_xml_text(value))
+        if(!is_valid_xml_text(value))
             return unexpected(xml_grammar_error(subject, "value carries text XML cannot represent"));
     return {};
 }

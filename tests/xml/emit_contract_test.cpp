@@ -165,14 +165,14 @@ TEST_CASE("safe XML enforces primary-key requiredness and cardinality",
     }
 }
 
-TEST_CASE("a malformed name never reaches the emitter and a value is checked before mutation",
+TEST_CASE("a malformed name never reaches the emitter and a control byte is refused before mutation",
           "[xml][emit][contract][matrix]")
 {
     nucleus::config_space_builder builder;
     CHECK_FALSE(builder.register_element(
             nucleus::element("bad name", nucleus::anchor::root())));
     const nucleus::config_space space = make_document_space();
-    check_safe_rejection(space, {{"cluster/node/port", "a\rb"}},
+    check_safe_rejection(space, {{"cluster/node/port", "a\x01"}},
                          "cluster/node/port");
 }
 

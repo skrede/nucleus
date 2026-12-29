@@ -31,6 +31,7 @@ struct validated_document_entry
     std::string              canonical_path;
     std::string              parent_path;
     xml_representation       representation;
+    bool                     primary;
 };
 
 struct validated_document_plan

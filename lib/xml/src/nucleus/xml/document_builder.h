@@ -57,7 +57,8 @@ public:
         return {};
     }
 
-    // The reader drops white space that stands alone, unless it stands in CDATA.
+    // The reader drops white space that stands alone, unless it stands in CDATA. A carriage return goes out as a reference, which is
+    // no white space to the reader and which CDATA cannot hold.
     void put_value(const std::string &value)
     {
         const bool whitespace = !value.empty() && value.find_first_not_of(" \t\n") == std::string::npos;
