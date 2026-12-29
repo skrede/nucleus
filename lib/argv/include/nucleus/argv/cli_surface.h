@@ -41,7 +41,7 @@ namespace nucleus {
 // The result of normalizing one token: the mapped key path and its value text.
 struct cli_assignment
 {
-    key_path key;
+    key_path    key;
     std::string value;
 };
 
@@ -65,41 +65,36 @@ inline std::vector<std::string_view> split_flag(std::string_view lhs, std::strin
 // Normalizes a single argv token into a (key path -> value) assignment, applying
 // the rules above. Reports an error for tokens that are not `--` flags or that
 // have an empty/ malformed key.
-inline cli_normalize_result normalize_arg(std::string_view raw,
-                                                        const cli_delimiter &delimiter = {})
+inline cli_normalize_result normalize_arg(std::string_view     raw,
+                                          const cli_delimiter &delimiter = {})
 {
     if(!raw.starts_with("--"))
-        return unexpected(std::string("CLI argument '") + std::string(raw)
-                    + "' does not start with '--'");
+        return unexpected(std::string("CLI argument '") + std::string(raw) + "' does not start with '--'");
 
     const std::string_view body = raw.substr(2);
     if(body.empty())
         return unexpected(std::string("CLI argument '--' has no flag body"));
 
     std::string_view lhs;
-    std::string value;
+    std::string      value;
     if(auto eq = body.find('='); eq != std::string_view::npos)
     {
-        lhs = body.substr(0, eq);
+        lhs   = body.substr(0, eq);
         value = std::string(body.substr(eq + 1));
     }
     else
     {
-        lhs = body;
+        lhs   = body;
         value = "true"; // bare flag = truthy presence
     }
 
     if(lhs.empty())
-        return unexpected(std::string("CLI argument '") + std::string(raw)
-                    + "' has an empty flag name");
+        return unexpected(std::string("CLI argument '") + std::string(raw) + "' has an empty flag name");
 
     // A raw separator would survive the mapping and forge path structure the
     // delimiter did not spell, breaking invertibility.
-    if(!delimiter.is_separator()
-       && lhs.find(key_path::separator) != std::string_view::npos)
-        return unexpected(std::string("CLI argument '") + std::string(raw)
-                    + "' contains the keyspace separator '/'; the delimiter is '"
-                    + delimiter.str() + "'");
+    if(!delimiter.is_separator() && lhs.find(key_path::separator) != std::string_view::npos)
+        return unexpected(std::string("CLI argument '") + std::string(raw) + "' contains the keyspace separator '/'; the delimiter is '" + delimiter.str() + "'");
 
     // Every delimiter occurrence -> path separator; everything else (including
     // `_`) passes through.
