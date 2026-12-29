@@ -187,7 +187,7 @@ example grant reaches line counts and nothing else.
 
 It exists because ctags emits no function tag for a macro-introduced body, so until the gate was
 taught to walk them by brace depth it had measured none of the lines holding nearly all the test
-logic. Of the 1996 bodies under `tests/` the median is 11 lines and the longest is 60, so 60 refuses
+logic. Of the 2190 bodies under `tests/` the median is 11 lines and the longest is 60, so 60 refuses
 what no readable scenario needs while leaving setup-heavy integration cases room.
 
 The test-case-body exemption moves no figure in "Where the count stands". Those count registered
@@ -201,7 +201,7 @@ None.
 
 ## Carried — library files over the 200-line ceiling
 
-11 of 234 units.
+11 of 243 units.
 
 | File | Lines |
 |---|---|
@@ -210,7 +210,7 @@ None.
 | `lib/core/include/nucleus/config.h` | 487 |
 | `lib/core/include/nucleus/schema/converters.h` | 392 |
 | `lib/core/include/nucleus/config_space.h` | 298 |
-| `lib/core/src/nucleus/resolve/chain_walker.h` | 285 |
+| `lib/core/src/nucleus/resolve/chain_walker.h` | 284 |
 | `lib/core/src/nucleus/tokenizer/resolver_scope.cpp` | 272 |
 | `lib/core/src/nucleus/tokenizer/tree_resolver_scope.cpp` | 259 |
 | `lib/core/src/nucleus/tokenizer/token_lexer.cpp` | 218 |
@@ -219,7 +219,7 @@ None.
 
 ## Carried — test files over the 200-line ceiling
 
-32 of 448 units. Test units are held to the same ceiling.
+32 of 462 units. Test units are held to the same ceiling.
 
 Two rows here rose to close the pathname expansion the generated bash completion performed
 over its own candidates, and one of the two rose again for the zsh description escaper.
@@ -342,10 +342,10 @@ sets the decomposition problem.
 | `lib/core/src/nucleus/tokenizer/tokenizer.cpp` | 1 | 63 |
 | `lib/core/src/nucleus/tokenizer/resolver_scope.cpp` | 3 | 62 |
 | `lib/core/src/nucleus/tokenizer/builtin_tokenizers.cpp` | 1 | 60 |
-| `lib/argv/include/nucleus/argv/cli_surface.h` | 1 | 57 |
 | `lib/core/include/nucleus/config.h` | 1 | 52 |
 | `lib/core/include/nucleus/config_source/feature_gate.h` | 2 | 47 |
 | `lib/core/src/nucleus/tokenizer/token_lexer.cpp` | 3 | 46 |
+| `lib/argv/include/nucleus/argv/cli_surface.h` | 1 | 45 |
 | `lib/core/src/nucleus/resolve/configuration_space.cpp` | 3 | 39 |
 | `lib/argv/include/nucleus/argv/argv_source.h` | 1 | 38 |
 | `lib/core/include/nucleus/diagnostics/key_suggester.h` | 2 | 33 |

@@ -54,6 +54,7 @@ public:
 
     static capability_descriptor capabilities();
     config_source_result pull();
+    xml_source &with_space_name(std::string_view name);
     void apply_projection(const schema_projection &projection);
     inherit_declaration inheritance() const;   // callable after pull()
 };
@@ -63,7 +64,8 @@ How it realizes the seams:
 
 - **Tree → keyspace.** Nested elements become `/`-separated key paths; an
   element's attributes and pure-text leaf children (plain character data or
-  CDATA sections) become values. The root element name anchors the path; under
+  CDATA sections) become values, except for the attributes `inherit` and `extend`, which are
+  [inheritance grammar](#xml_inheritance). The root element name anchors the path; under
   `with_space_name` it is checked and left out, so the children and the attributes
   of the root are top-level keys. The walk caps element nesting at 64 levels;
   deeper documents are rejected as malformed. It caps a key path at 4,096 characters too,
@@ -169,7 +171,7 @@ How it realizes the seams:
   only empty containers, `<node><tls/></node>`, is an instance, and its required fields are
   judged. A repeated leaf without text is the empty string, and `<server/>` on the
   container that holds the primary key adds nothing.
-- **Inheritance.** It is the only shipped source that participates in
+- <a id="xml_inheritance"></a>**Inheritance.** It is the only shipped source that participates in
   inheritance chains, via two grammar attributes:
   - `inherit=` on the **document root** populates `inheritance()`:
     `inherit="path/to/parent.xml"` → `kind::parent_path` (the chain walker
@@ -346,7 +348,8 @@ argv.delimit_with(delim);
 - An anchor makes EVERY flag relative to a fixed path prefix, so a keyspace under
   one never-changing root drops it from the whole flag surface (`--host=x` →
   `server/host`). The recognizer still sees the full path, and the emitter and
-  `generate_completion` accept the same anchor — keys outside it are not
+  `generate_completion` accept the same anchor, [with one exception](cli-grammar.md#ordinal-segment-rule--repeated-containers)
+  — keys outside it are not
   addressable in the anchored grammar and are skipped:
 
 ```cpp

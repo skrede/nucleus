@@ -45,7 +45,7 @@ std::string nested_document(std::size_t elements)
 {
     std::string text = "1";
     for(std::size_t i = 0; i < elements; ++i)
-        text = "<a>" + text + "</a>";
+        text.insert(0, "<a>").append("</a>");
     return text;
 }
 
@@ -85,7 +85,8 @@ TEST_CASE("an element is written as deep as the reader takes it", "[xml][emit][d
 
 TEST_CASE("the schema does not lift the depth, in a document or in a template", "[xml][emit][depth][template]")
 {
-    const config_space fits = nested_space(66), deeper = nested_space(67);
+    const config_space fits   = nested_space(66);
+    const config_space deeper = nested_space(67);
     check_reloads(xml::render_document(checked_config({{nested_path(66), "1"}}), fits), {{nested_path(66), "1"}}, "", fits);
     check_refused(xml::render_document(checked_config({{nested_path(67), "1"}}), deeper), too_deep);
     CHECK(xml::render_template(fits));
@@ -102,8 +103,8 @@ TEST_CASE("a path is written as long as the reader takes it", "[xml][emit][path_
             name += letter;
         const std::string more = name + letter;
         check_reloads(blind({{"r/" + name, "1"}}), {{"r/" + name, "1"}});
-        check_refused(blind({{"r/" + more, "1"}}), "key 'r/" + more + "': its path " + too_long);
-        check_unreadable("<r><" + more + ">1</" + more + "></r>", "exceeds the length cap (4096 characters)");
+        check_refused(blind({{"r/" + more, "1"}}), nucleus::format("key 'r/{}': its path {}", more, too_long));
+        check_unreadable(nucleus::format("<r><{0}>1</{0}></r>", more), "exceeds the length cap (4096 characters)");
         check_reloads(blind({{"r/" + name, "1"}}, "site"), {{"r/" + name, "1"}}, "site");
         check_refused(blind({{"r/" + more, "1"}}, "site"), too_long);
         CHECK(xml::render_template(sealed_space({element("r", anchor::root()), element(name, anchor::keyspace("r"))})));
@@ -134,8 +135,8 @@ TEST_CASE("the text of a key counts in every path of its instance", "[xml][emit]
         const auto        rendered = [&path](const std::string &key)
         { return xml::render_document(checked_config({{"cluster/server/name", key}, {path, "1"}}), keyed_space()); };
         check_reloads(rendered(fits), {{"cluster/server/name", fits}, {path, "1"}}, "", keyed_space());
-        check_refused(rendered(fits + "k"), "key '" + path + "': its path " + too_long);
-        check_unreadable("<cluster><server name=\"" + fits + "k\"><" + field + ">1</" + field + "></server></cluster>", "exceeds the length cap (4096 characters)", "", keyed_space());
+        check_refused(rendered(fits + "k"), nucleus::format("key '{}': its path {}", path, too_long));
+        check_unreadable(nucleus::format(R"(<cluster><server name="{0}k"><{1}>1</{1}></server></cluster>)", fits, field), "exceeds the length cap (4096 characters)", "", keyed_space());
     }
     const std::string alone = filling("cluster/server/~/name", longest);
     check_reloads(xml::render_document(checked_config({{"cluster/server/name", alone}}), keyed_space()), {{"cluster/server/name", alone}}, "", keyed_space());

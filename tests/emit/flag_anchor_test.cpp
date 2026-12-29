@@ -56,10 +56,8 @@ expected<std::string, error> flags_beneath(const std::string &anchored_at, const
     return argv::render_document(from, {}, key_path::parse(anchored_at).value());
 }
 
-// The base holds the same paths with other values, so an artifact that is ignored does not pass for one that replays.
-std::string replayed(const config_space &space, const std::string &anchored_at, const values &content)
+argv_source anchored_flags(const config_space &space, const std::string &anchored_at, const expected<std::string, error> &rendered)
 {
-    const auto rendered = flags_beneath(anchored_at, loaded(space, content));
     REQUIRE(rendered);
     std::vector<std::string> lines;
     std::istringstream       input(*rendered);
@@ -67,10 +65,16 @@ std::string replayed(const config_space &space, const std::string &anchored_at, 
         lines.push_back(line);
     argv_source flags(lines);
     flags.anchor_at(key_path::parse(anchored_at).value()).recognize_with(recognizer_of(space));
+    return flags;
+}
+
+// The base holds the same paths with other values, so an artifact that is ignored does not pass for one that replays.
+std::string replayed(const config_space &space, const std::string &anchored_at, const values &content)
+{
     values base;
     for(const auto &[path, value] : content)
         base.emplace_back(path, "old");
-    return outcome_with_reason(load_config(space, source_stack{runtime_source(base), std::move(flags)}));
+    return outcome_with_reason(load_config(space, source_stack{runtime_source(base), anchored_flags(space, anchored_at, flags_beneath(anchored_at, loaded(space, content)))}));
 }
 
 void check_refused(const std::string &anchored_at, const config &from, const std::string &segment, const std::string &key)
@@ -113,4 +117,22 @@ TEST_CASE("the anchor of a keyed container has flags only without an ordinal", "
     const values selected{{"cluster/server/host", "h"}};
     CHECK(flags_beneath("cluster/server", loaded(space, selected)).value() == "--host=h\n");
     CHECK(replayed(space, "cluster/server", selected) == "loaded cluster/server/host=h");
+}
+
+// docs/cli-grammar.md, "Flat replay and repeated anchors".
+TEST_CASE("an anchor that leaves the key out leaves a unique value to every instance", "[emit][argv][anchor]")
+{
+    const anchor       server = anchor::keyspace("cluster/server");
+    const config_space space  = sealed_space({element("cluster", anchor::root()), element("server", anchor::keyspace("cluster")), primary_key_element("name", server),
+                                              element("auth", server), unique_element("user", anchor::keyspace("cluster/server/auth"))});
+    const values       base{{"cluster/server/a/auth/user", "ua"}, {"cluster/server/b/auth/user", "ub"}};
+    const load_options select_a{.selection = "a"};
+    const auto         over_base = [&](const std::string &anchored_at)
+    {
+        const load_result original = load_values(space, base, select_a);
+        REQUIRE(original);
+        return outcome_with_reason(load_config(space, source_stack{runtime_source(base), anchored_flags(space, anchored_at, flags_beneath(anchored_at, *original))}, select_a));
+    };
+    CHECK(over_base("cluster/server") == "loaded cluster/server/auth/user=ua cluster/server/name=a");
+    CHECK(over_base("cluster/server/auth") == "layering_violation: unique field 'auth/user' in container 'cluster/server' has duplicate value 'ua' across instances: 'a', 'b'");
 }

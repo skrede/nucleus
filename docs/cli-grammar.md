@@ -51,8 +51,8 @@ of its own with `errc::malformed_source`, whatever other keys there are:
 
 Over everything that the renderer writes, the mapping is a bijection: each flag names one
 key and reads back as it. `emit_template` / `emit_document` / `generate_completion` and
-`argv_source` all share one grammar when given the same delimiter. See the
-*trio invariant* in the main README.
+`argv_source` all share one grammar when given the same delimiter, anchor and space name:
+the *trio invariant*.
 
 ## Ordinal segment rule — repeated containers
 
@@ -177,7 +177,11 @@ wildcard: after the user types `--cluster-node-2`, the sub-path completions
 (`-port`, etc.) are offered for any ordinal in the accepted domain. Completion scripts
 have no knowledge of the actual instance count at the time they are generated. They
 offer the plain ordinal and never a bracket; a repeated leaf is offered without an
-ordinal, as `--cluster-tag`.
+ordinal, as `--cluster-tag`. `generate_completion` does not make the checks of the argv renderer:
+with a space name that is not a single segment, and with an anchor whose flags
+[cannot hold an ordinal](#flat-replay-and-repeated-anchors), such as `cluster/node/way`, it offers
+flags that no source takes. It refuses an anchor with an ordinal on the container that holds the
+primary key, `cluster/server[0]`, which the renderer and the source accept.
 
 ### Flat replay and repeated anchors
 
@@ -396,7 +400,7 @@ each source's pull.
 |--------|----------------|---------|
 | XML document | Root element name (`with_space_name("alpha")`) | `<alpha><x>1</x></alpha>` or `<alpha x="1"/>` → key `x` |
 | argv | First flag segment (`multispace_argv_source`) | `--alpha-x=1` → key `x` |
-| Env prefix | Environment variable prefix (env_source prefix filter) | `ALPHA_X=1` → key `x` |
+| Env prefix | Environment variable prefix, which the host strips when it fills an `env_source` | `ALPHA_X=1` → key `x` |
 
 In an XML document only the name of the root element is the identity token. Its
 attributes are fields of the space, as its children are, apart from `inherit`,

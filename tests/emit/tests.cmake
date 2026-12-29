@@ -9,6 +9,7 @@ nucleus_add_test(flat_emit_round_trip_test
 nucleus_add_test(flag_spelling_test
     SOURCES flag_spelling_test.cpp flag_anchor_test.cpp
     LINK nucleus::env nucleus::argv nucleus::runtime)
+nucleus_add_test(overlay_limit_test LINK nucleus::env nucleus::argv nucleus::runtime)
 nucleus_add_test(emitter_contract_test LINK nucleus::env nucleus::argv)
 
 if(NUCLEUS_BUILD_SOURCE_XML)

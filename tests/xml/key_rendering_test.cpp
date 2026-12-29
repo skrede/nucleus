@@ -2,6 +2,7 @@
 #include "xml/document_rendering_test_support.h"
 
 #include "nucleus/error.h"
+#include "nucleus/format.h"
 #include "nucleus/config_space.h"
 
 #include "nucleus/xml/xml_emitter.h"
@@ -94,8 +95,8 @@ TEST_CASE("the text of a key that names no instance is refused with the reason o
             CAPTURE(key, field);
             const config_space space = servers_keyed_by(field);
             check_refused(xml::render_document(checked_config({{"cluster/server/" + field, key}, {"cluster/server/host", "h"}}), space),
-                          "xml emit: key 'cluster/server/" + field + "': primary-key value '" + key + "' " + subject + reason);
-            const load_result read = loaded("<cluster><server><" + field + ">" + key + "</" + field + "><host>h</host></server></cluster>", "", space);
+                          nucleus::format("xml emit: key 'cluster/server/{}': primary-key value '{}' {}{}", field, key, subject, reason));
+            const load_result read = loaded(nucleus::format("<cluster><server><{0}>{1}</{0}><host>h</host></server></cluster>", field, key), "", space);
             REQUIRE_FALSE(read);
             CHECK(read.error().code == errc::schema_violation);
             CHECK(read.error().message.find(subject + reason) != std::string::npos);

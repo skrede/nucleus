@@ -52,12 +52,14 @@ struct xml_source_options
 
 // A document source backed by pugixml. It walks the parsed tree into keyspace
 // entries: nested elements become `/`-separated key paths, and an element's
-// attributes and pure-text leaf children become values. Every value is a VIEW
-// into the document arena (the pugixml pool), and the batch returned by pull()
-// MUST carry, in its retained_buffer, ownership of the arena its view-values
-// point into. Resolution copies values out and only then drops the batch; until
-// then the arena is pinned. A document source that returned views without pinning
-// the arena would dangle the instant the batch outlived the parser.
+// attributes and pure-text leaf children become values, except for the attributes
+// `inherit` of the root and `extend` of a keyed instance, which are inheritance
+// grammar. Every value is a VIEW into the document arena (the pugixml pool), and
+// the batch returned by pull() MUST carry, in its retained_buffer, ownership of
+// the arena its view-values point into. Resolution copies values out and only then
+// drops the batch; until then the arena is pinned. A document source that returned
+// views without pinning the arena would dangle the instant the batch outlived the
+// parser.
 //
 // This is the ONLY place pugixml is reachable; nothing of pugixml appears in the
 // interface, so the core never sees it. Plain struct satisfying the source concept

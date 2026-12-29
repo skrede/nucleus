@@ -109,7 +109,8 @@ std::string replayed_in_any_order(const values &base, flags given, const argv::e
     const std::string ordered = replayed(servers(base), given, {}, form);
     argv_source       blind(given);
     blind.delimit_with(form.delimiter).anchor_at(form.anchor);
-    CHECK(outcome_with_reason(load_config(server_space(), source_stack(servers(base), source_handle(std::move(blind))))) == ordered);
+    const auto unrecognized = load_config(server_space(), source_stack(servers(base), source_handle(std::move(blind))));
+    CHECK(outcome_with_reason(unrecognized) == ordered);
     std::ranges::reverse(given);
     CHECK(replayed(servers(base), given, {}, form) == ordered);
     return ordered;

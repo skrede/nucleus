@@ -2,6 +2,7 @@
 
 #include "nucleus/error.h"
 #include "nucleus/config.h"
+#include "nucleus/format.h"
 #include "nucleus/expected.h"
 #include "nucleus/config_space.h"
 
@@ -82,12 +83,15 @@ std::vector<small_key> small_keys()
     for(const std::string &first : segments)
     {
         for(const std::string &second : segments)
-            keys.push_back({first + "/2/" + second, holding(first + "/2/" + second)});
+        {
+            const std::string between = nucleus::format("{}/2/{}", first, second);
+            keys.push_back({between, holding(between)});
+        }
         for(const std::string &head : {first, first + "[2]"})
         {
             keys.push_back({head, holding(head)});
             for(const std::string &second : segments)
-                for(const std::string &key : {head + "/" + second, head + "/" + second + "[2]"})
+                for(const std::string &key : {nucleus::format("{}/{}", head, second), nucleus::format("{}/{}[2]", head, second)})
                     keys.push_back({key, holding(key)});
         }
     }

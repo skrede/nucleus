@@ -301,8 +301,8 @@ additions. Entries describe behavior, not internals.
   a repeated flag it kept the last value only. The values are now at `tag[0]`, `tag[1]` and so on
   &mdash; a silent value change. Read the list by its ordinals. Beside `--cluster-node[0]-tag=x` in
   one layer the list is `x` and `y`, where 0.4.2 refused the load. An element ordinal beside the
-  flag, `--cluster-node-0-tag[1]=z`, is refused as before, now with `errc::layering_violation`
-  &mdash; a changed error code.
+  flag, `--cluster-node-0-tag[1]=z`, is refused as before, however the two flags spell the instance,
+  now with `errc::layering_violation` &mdash; a changed error code.
 - **An instance that a flag adds behind a plain ordinal now closes up with the others.** This
   concerns a repeated container that the selected instance writes into. Over
   `cluster/server/a/node[0]/{port=1, way[0]/port=2}`, `--cluster-server-node-0-way[5]-port=9`
@@ -430,7 +430,9 @@ additions. Entries describe behavior, not internals.
   the allowed values, one that the converter of the field refuses, and one that a reference
   resolves to and that names no instance, such as a text with a `/`. The message names the key and
   the name. 0.4.2 left the key out. The flat renderers refuse a name with a line break as well, as
-  they refuse every such value. Rename the instance. An instance whose key field stands at the root
+  they refuse every such value. Rename the instance. To know the answer, a load that selects an
+  instance whose key no source wrote now runs the converter of the key field on the name, which
+  0.4.2 did not; its refusal does not fail the load. An instance whose key field stands at the root
   of the keyspace, which 0.4.2 loaded without its content, is refused by `xml::render_document`,
   since no element can hold that key; use the environment or argv artifact.
 
@@ -1065,6 +1067,8 @@ additions. Entries describe behavior, not internals.
   `--0-1-via` and `--0-host`, and the replay under the same anchor was refused with
   `errc::schema_violation`. Give the anchor the ordinal, `cluster/node[0]/way` or
   `cluster/server[0]`, or place it further up, at `cluster`.
+- **`split_flag` is a new function in `nucleus/argv/cli_surface.h`.** It splits the body of a flag at
+  the delimiter as `normalize_arg` does.
 
 ### XML emission
 
@@ -1090,7 +1094,10 @@ additions. Entries describe behavior, not internals.
   string, and `render_document` refused the configuration with `errc::malformed_source`,
   `schema path 'cluster/server/auth/tls' is structural and cannot carry a scalar`. This turns
   a failure into a clean rendering. `render_document_schema_blind` wrote the element already.
-  A configuration built with `config::from_values` has no such element.
+  A configuration built with `config::from_values` has no such element. Rendered with another space,
+  one that declares the element without children, the document is refused with
+  `errc::malformed_source`, where 0.4.2 wrote it, which turns a previously clean rendering into a
+  failure. Render with the space that loaded the configuration.
 - **XML output that its own reader would refuse or read as something else is no longer
   written.** Each of these returns `errc::malformed_source` naming the key, which turns a
   previously clean rendering into a failure:
@@ -1140,6 +1147,10 @@ additions. Entries describe behavior, not internals.
   No configuration loaded under that schema holds one; `config::from_values` can. 0.4.2 wrote
   it, and the reader of this release refuses each such document. This turns a previously clean
   rendering into a failure. Rename the instance.
+- **`schema_query_context` answers two more questions about the schema**, for a format module of your
+  own: `declared_paths()` lists every declared path with the paths that lead to one, and
+  `key_fault()` says why a text cannot name an instance. `schema_projection` has `declared_paths()`
+  too.
 
 ### Tokenizer
 

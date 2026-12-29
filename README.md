@@ -85,8 +85,9 @@ for the full grammar reference, setup example, and cross-format envelope table.
 instances each occupy a distinct zero-based ordinal slot in the resolved keyspace
 (`cluster/node[0]/port`, `cluster/node[1]/port`); nesting composes
 (`node[0]/route[1]/...`). A higher-precedence source layer replaces each
-instance it addresses and leaves the rest in place. CLI flags address instances
-via a plain ordinal segment (`--cluster-node-0-port=v`); a later same-rank flag
+instance it addresses and leaves the rest in place. A CLI flag overrides one field of
+an instance via a plain ordinal segment (`--cluster-node-0-port=v`), and gives an instance
+as any other source does via a bracket (`--cluster-node[0]-port=v`); a later same-rank flag
 wins without weakening higher-rank source authority. Raw and typed gathers may
 fix any subset of ordinals, span every omitted dimension, and sort the complete
 numeric ordinal tuple. See

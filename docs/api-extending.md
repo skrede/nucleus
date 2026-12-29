@@ -864,6 +864,9 @@ using cli_normalize_result = expected<cli_assignment, std::string>;
 // "--a-b-c=v" -> {a/b/c, v} under the default delimiter "-"
 cli_normalize_result normalize_arg(std::string_view raw,
                                    const cli_delimiter &delimiter = {});
+
+// "a---b" -> {"a", "-b"} under "--"; the pieces view into lhs
+std::vector<std::string_view> split_flag(std::string_view lhs, std::string_view delimiter);
 ```
 
 Every delimiter occurrence maps to the keyspace separator; the split is on the
