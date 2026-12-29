@@ -39,9 +39,9 @@ token_result emitted(const tree_access &access)
     if(field == "loop")
         return std::string("${emit.loop}");
     if(field == "broken")
-        return unexpected(resolve_error(resolve_errc::type_mismatch, "the host holds no text"));
+        return nucleus::unexpected(resolve_error(resolve_errc::type_mismatch, "the host holds no text"));
     if(field == "absent")
-        return unexpected(resolve_error(resolve_errc::missing_field, "the host holds no such field"));
+        return nucleus::unexpected(resolve_error(resolve_errc::missing_field, "the host holds no such field"));
     return "${emit." + field + "x}";
 }
 
