@@ -516,7 +516,8 @@ A flat source may name the instances by ordinal instead: `cluster/server[0]/port
 `errc::schema_violation`. Nothing is selected: every instance is in the result under its
 ordinal, and a selection is refused with `errc::invalid_selection`. On the command line the
 bracket is written out, `--cluster-server[0]-port`, because `--cluster-server-0-port` reads
-`0` as a key; a source that refuses unknown flags takes neither.
+`0` as a key. A source with the [recognizer](#space) of the space takes the first and refuses
+the second.
 
 Content that names no instance, such as `cluster/server/host`, is a template here too, whatever
 source gives it. Every instance named by ordinal inherits it, and it is not in the result beside
@@ -787,7 +788,7 @@ returns the schema-surface predicate an `argv_source` uses to reject undeclared
 flags. The closure shares the space's immutable state and keeps it alive, so it
 stays valid after the space is moved, reassigned or destroyed. It always answers
 for the schema it was taken from; after reassigning the space, take a new
-recognizer. A flag that spells an ordinal in brackets is refused too, see
+recognizer. It accepts an ordinal on the elements that have instances, plain or in brackets, see
 [CLI Grammar](cli-grammar.md#ordinal-segment-rule--repeated-containers). See
 [`examples/cli/argv_recognizer.cpp`](../examples/cli/argv_recognizer.cpp).
 

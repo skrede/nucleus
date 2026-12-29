@@ -59,7 +59,7 @@ schema_registry node_registry()
 
 const std::string max_ordinal = std::to_string(key_path::max_ordinal);
 const std::string max_digits  = std::to_string(max_ordinal.size());
-const std::string bound_check = "            (( ${#digits} <= " + max_digits + " )) && (( 10#$digits <= " + max_ordinal + " )) || return 1\n";
+const std::string bound_check = "            (( ${#digits} <= " + max_digits + " )) && (( 10#$digits <= " + max_ordinal + " )) && [[ $digits != 0?* ]] || return 1\n";
 
 // The pinned zsh script for a schema crossing one repeated container. A drift here is
 // intentional and must be reviewed -- it means the projection or the zsh emitter changed.

@@ -318,6 +318,22 @@ additions. Entries describe behavior, not internals.
   bracketed one in a container that closes up: `--cluster-server-node-0-way-5-via=x` behind the
   first flag is now refused as out of range, where 0.4.2 loaded it, which turns a previously clean
   load into a failure. Write the position at which the instance loads, `way-1`.
+- **An `argv_source` with `recognizer_of(space)` now accepts an ordinal in brackets.** The bracket
+  may stand on a repeated container, on a repeated leaf and on a container whose instances are named
+  by ordinal, beside plain ordinals too: `--cluster-node[0]-port=9`, `--cluster-tag[0]=a`,
+  `--cluster-node-0-tag[0]=a`, `--cluster-server[0]-host=h`. Each loads what it loads without the
+  recognizer. `--cluster-node[5]-port=1` adds the instance `node[5]`, and `--cluster-node[0]-port=9`
+  replaces `node[0]` whole, where the plain `--cluster-node-0-port=9` changes the port alone. Under
+  0.4.2 the recognizer refused every flag with a bracket as unknown, with `errc::schema_violation`;
+  this turns a failure into a clean load. A bracket on an element that has no instances, such as
+  `--cluster[0]-mode=v`, is refused as before.
+- **A plain ordinal with a leading zero is now refused, from every source.** `--cluster-node-00-port=9`
+  and `--cluster-node-01-port=9` are unknown flags for an `argv_source` with the recognizer,
+  `errc::schema_violation`. Without it, and for `cluster/node/01/port` from a runtime or environment
+  source, the load returns `errc::malformed_source` naming the segment. Under 0.4.2 `00` named the
+  first instance and `01` the second. This turns a previously clean load into a failure. Write the
+  ordinal without the zero, `--cluster-node-1-port=9`. The generated bash and zsh completions no
+  longer complete a flag behind such an ordinal.
 - **A plain ordinal overrides one field only when argv writes it.** From a runtime or
   environment source, or a source of your own, `cluster/node/0/port=9` now names the instance
   as `cluster/node[0]/port=9` does and replaces it whole: over `node[0]/{label=L, port=1}` it
@@ -1196,9 +1212,9 @@ additions. Entries describe behavior, not internals.
   environment, still supplies one value per repeated leaf per layer: a second value fails
   with `errc::layering_violation`, now with the text used outside a keyed collection.
 - **An argv artifact emitted from such a configuration is now refused on reload.** The
-  emitter writes the leaf with its ordinals, as it does for a repeated leaf outside a keyed
-  collection, and the argv recognizer does not yet accept a flag that indexes a repeated
-  leaf. Under 0.4.2 the artifact reloaded, carrying the one value the merge had kept. This
+  emitter writes the leaf with plain ordinals, as it does for a repeated leaf outside a keyed
+  collection, and the argv recognizer accepts an ordinal on a repeated leaf in brackets
+  only. Under 0.4.2 the artifact reloaded, carrying the one value the merge had kept. This
   turns a previously clean load into a failure.
 - **A path below a keyed instance must name an instance of every repeated element on it.**
   `endpoints/output[0]/hop/host=h` (a repeated `hop` inside the output) and

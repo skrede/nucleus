@@ -38,7 +38,7 @@ schema_registry node_registry()
 
 const std::string max_ordinal = std::to_string(key_path::max_ordinal);
 const std::string max_digits  = std::to_string(max_ordinal.size());
-const std::string bound_check = "            [ ${#digits} -le " + max_digits + " ] && [ \"$digits\" -le " + max_ordinal + " ] || return 1\n";
+const std::string bound_check = "            [ ${#digits} -le " + max_digits + " ] && [ \"$digits\" -le " + max_ordinal + " ] && [ \"${digits#0?}\" = \"$digits\" ] || return 1\n";
 
 // The pinned bash script for a schema crossing one repeated container. A drift here is
 // intentional and must be reviewed -- it means the projection or the bash emitter changed.

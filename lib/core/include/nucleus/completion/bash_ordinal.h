@@ -47,7 +47,7 @@ inline constexpr std::string_view bash_walker_tail = R"(            name="$name$
 inline std::string bash_ordinal_walker()
 {
     const std::string bound = std::to_string(key_path::max_ordinal);
-    const std::string check = "[ ${#digits} -le " + std::to_string(bound.size()) + " ] && [ \"$digits\" -le " + bound + " ]";
+    const std::string check = "[ ${#digits} -le " + std::to_string(bound.size()) + " ] && [ \"$digits\" -le " + bound + R"( ] && [ "${digits#0?}" = "$digits" ])";
     return std::string(bash_walker_head) + "            " + check + " || return 1\n" + std::string(bash_walker_tail);
 }
 

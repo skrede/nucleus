@@ -53,8 +53,25 @@ FQN keyspace path:
 --cluster-node-1-port=v  ⇄  cluster/node[1]/port
 ```
 
+**Which elements take which spelling.** A flag can also write the bracket out, on every
+element that has instances. The two spellings may stand in one flag, as in
+`--cluster-node-0-tag[0]=v`:
+
+| Element | Plain ordinal | Bracket |
+|---------|---------------|---------|
+| repeated container | `--cluster-node-0-port=v` | `--cluster-node[0]-port=v` |
+| repeated leaf | none | `--cluster-tag[0]=v` |
+| container with a primary key, its instances [named by ordinal](api-using.md#ordinal-instances) | none: `--cluster-server-0-port=v` reads `0` as a key | `--cluster-server[0]-port=v` |
+
+An ordinal on any other element is refused, such as the bracket in `--cluster[0]-mode=v`,
+and so is a second one for the same container, as in `--cluster-node-0-0-port=v`.
+
 **Accepted ordinal domain.** An instance ordinal is 1 to 10 decimal digits
-whose value is no greater than `key_path::max_ordinal`, which is 4294967295. A
+without a leading zero, whose value is no greater than `key_path::max_ordinal`,
+which is 4294967295. So `0` names the first instance, `00` and `01` name none, and
+each instance has one plain spelling. A source with the recognizer of the space
+refuses a leading zero as an unknown flag. From every other source it is a
+malformed key path, `cluster/node/00/port` from a runtime source included. A
 longer digit run, or a larger value, is rejected as a malformed key path: it is
 never truncated and never wrapped, in either direction of the bijection. The
 bound is not arbitrary. It is the largest ordinal every supported platform
@@ -68,22 +85,26 @@ state one figure.
 digit-led segment that immediately follows a repeated container is therefore
 unambiguously an ordinal index, making the bijection invertible.
 
-**argv is override-only for collections.** argv can set or replace a field at
+**A plain ordinal in argv is override-only.** It can set or replace a field at
 an in-range index; it cannot create new instances or extend a collection.
-Supplying an out-of-range index is a loud pull error that names the actual
-instance count. To populate a repeated container, use an XML source or
-`runtime_source` (which carry the `duplicate_keys` capability needed to create
-instances).
+Supplying an out-of-range index is a loud error that names the actual
+instance count. To add an instance, write the bracket or use another source.
 
 Only `argv_source` and the views of `multispace_argv_source` override by a plain
 ordinal. From any other source, a source of your own that wraps `argv_source`
 included, `cluster/node/0/port` names the instance as `cluster/node[0]/port` does:
 it replaces `node[0]` whole, or adds it when no lower layer holds it.
 
-A flag that spells every ordinal in brackets is an entry like that of any other source.
+A flag that spells every ordinal in brackets is an entry like that of any other source, with
+`recognize_with(nucleus::recognizer_of(space))` or without. `--cluster-node[5]-port=1` adds
+`node[5]` when no lower layer holds it, and `--cluster-node[0]-port=1` replaces the first instance
+whole: over `node[0]/{label=L, port=8}` it leaves the port alone and no label. To change one field
+and keep the others, use the plain ordinal. A flag for a list of the instance,
+`--cluster-node[0]-tag[0]=z`, keeps the other fields, and so does one for a field of a keyed
+instance, `--cluster-server[0]-port=v`.
 
-A flag with a bracket needs an `argv_source` without the recognizer of the space: with
-`recognize_with(nucleus::recognizer_of(space))` the source refuses it as an unknown flag.
+zsh reads an unquoted `[0]` as a pattern, so quote a bracketed flag that you type there:
+`'--cluster-node[0]-port=1'`.
 
 List ordinals from `0` without a gap give a [whole list](keyed-composition.md#the-three-modes),
 however a flag spells the instance around it. Over the tags `a` and `b`, both
@@ -132,8 +153,10 @@ refused when none does. In one layer an override that names an instance,
 
 **Completion.** The completion script treats the index position as a digit
 wildcard: after the user types `--cluster-node-2`, the sub-path completions
-(`-port`, etc.) are offered for any digit value. Completion scripts have no
-knowledge of the actual instance count at the time they are generated.
+(`-port`, etc.) are offered for any ordinal in the accepted domain. Completion scripts
+have no knowledge of the actual instance count at the time they are generated. They
+offer the plain ordinal and never a bracket; a repeated leaf is offered without an
+ordinal, as `--cluster-tag`.
 
 ### Flat replay and repeated anchors
 

@@ -62,7 +62,7 @@ TEST_CASE("two instances of a container render two flags", "[emit]")
     REQUIRE(rendered("cluster/node[0]/port", "cluster/node[1]/port") == "--cluster-node-0-port=1\n--cluster-node-1-port=2\n");
 }
 
-TEST_CASE("an argv ordinal with leading zeros is refused", "[known_failing][emit][!shouldfail]")
+TEST_CASE("an argv ordinal with leading zeros is refused", "[emit]")
 {
     const std::vector<std::string> outcomes{judged(loaded_with("--cluster-node-00-port=90")), judged(loaded_with("--cluster-node-01-port=90"))};
     REQUIRE(outcomes == std::vector<std::string>{"refused", "refused"});

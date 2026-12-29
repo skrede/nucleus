@@ -55,7 +55,7 @@ inline constexpr std::string_view zsh_walker_tail = R"(            name+=$digits
 inline std::string zsh_ordinal_walker()
 {
     const std::string bound = std::to_string(key_path::max_ordinal);
-    const std::string check = "(( ${#digits} <= " + std::to_string(bound.size()) + " )) && (( 10#$digits <= " + bound + " ))";
+    const std::string check = "(( ${#digits} <= " + std::to_string(bound.size()) + " )) && (( 10#$digits <= " + bound + " )) && [[ $digits != 0?* ]]";
     return std::string(zsh_walker_head) + "            " + check + " || return 1\n" + std::string(zsh_walker_tail);
 }
 

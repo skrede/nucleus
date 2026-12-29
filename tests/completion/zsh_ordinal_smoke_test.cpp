@@ -117,7 +117,10 @@ const std::vector<ordinal_row> port_rows{
         {"myapp --cluster-node-2-portx", {}, "myapp --cluster-node-2-portx", "myapp --cluster-node-2-portx"},
         {max_typed, {max_typed.substr(6) + "port"}, max_typed + "port ", max_typed + "port "},
         {"myapp --cluster-node-4294967296-", {}, "myapp --cluster-node-4294967296-", "myapp --cluster-node-4294967296-"},
-        {"myapp --cluster-node-0000000002-", {"--cluster-node-0000000002-port"}, "myapp --cluster-node-0000000002-port ", "myapp --cluster-node-0000000002-port "},
+        {"myapp --cluster-node-0-", {"--cluster-node-0-port"}, "myapp --cluster-node-0-port ", "myapp --cluster-node-0-port "},
+        {"myapp --cluster-node-00-", {}, "myapp --cluster-node-00-", "myapp --cluster-node-00-"},
+        {"myapp --cluster-node-02-", {}, "myapp --cluster-node-02-", "myapp --cluster-node-02-"},
+        {"myapp --cluster-node-0000000002-", {}, "myapp --cluster-node-0000000002-", "myapp --cluster-node-0000000002-"},
         {"myapp --cluster-node-2-port=5 --cluster-node-3-", {"--cluster-node-3-port"}, "myapp --cluster-node-2-port=5 --cluster-node-3-port ", "myapp --cluster-node-2-port=5 --cluster-node-3-port "},
 };
 const std::vector<ordinal_row> level_rows{

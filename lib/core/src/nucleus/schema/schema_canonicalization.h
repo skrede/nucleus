@@ -13,6 +13,7 @@
 #include <span>
 #include <string>
 #include <vector>
+#include <utility>
 #include <optional>
 #include <algorithm>
 #include <string_view>
@@ -71,33 +72,42 @@ inline bool keyed_instance_path(const key_path &container, const key_path &path,
 
 inline bool ordinal_segment(const std::string &segment)
 {
-    return !segment.empty() && std::ranges::all_of(segment, [](char c)
-                                                   { return c >= '0' && c <= '9'; });
+    const bool padded = segment.size() > 1 && segment.starts_with('0');
+    return !segment.empty() && !padded && std::ranges::all_of(segment, [](char c)
+                                                              { return c >= '0' && c <= '9'; });
 }
 
-// Recognizes a CLI plain-ordinal path: a path where a digit-only segment following
-// a repeated container prefix stands for an ordinal index.
-// "--cluster-node-0-endpoint-port=90" maps to "cluster/node/0/endpoint/port"; that
-// is recognized here as equivalent to "cluster/node/endpoint/port".
+// The declared path that a flag addresses: "cluster/node/endpoint/port" for "cluster/node/0/endpoint/port" and for
+// "cluster/node[0]/endpoint/port". Nothing if a bracket stands on an element that does not repeat.
+inline std::optional<std::string> without_ordinals(const key_path &path, std::span<const schema_element> declared,
+                                                   const std::set<std::string> &containers)
+{
+    std::string collapsed;
+    bool        awaits_ordinal = false;
+    for(const std::string &segment : path.segments())
+    {
+        if(std::exchange(awaits_ordinal, false) && ordinal_segment(segment))
+            continue;
+        if(!collapsed.empty())
+            collapsed += key_path::separator;
+        collapsed += key_path::base_name(segment);
+        const bool indexed = key_path::is_indexed_segment(segment);
+        if(indexed && !holds_instances(declared, collapsed))
+            return std::nullopt;
+        awaits_ordinal = !indexed && containers.contains(collapsed);
+    }
+    return collapsed;
+}
+
+// A node that only a deeper declared path implies is recognized only where the path holds an ordinal.
 inline bool recognizes_with_ordinal(const key_path                 &path,
                                     std::span<const schema_element> declared,
                                     const schema_defined_nodes     &defined)
 {
     if(defined.declares(path.str()))
-        return true; // already a declared path
-    const std::set<std::string> containers = repeated_containers(declared, defined);
-    std::string                 collapsed;
-    for(const std::string &segment : path.segments())
-    {
-        // An ordinal segment selects an instance of the repeated container above
-        // it; the declared path does not include it.
-        if(ordinal_segment(segment) && containers.contains(collapsed))
-            continue;
-        if(!collapsed.empty())
-            collapsed += key_path::separator;
-        collapsed += segment;
-    }
-    return collapsed != path.str() && defined.contains_text(collapsed);
+        return true;
+    const std::optional<std::string> addressed = without_ordinals(path, declared, repeated_containers(declared, defined));
+    return addressed && *addressed != path.str() && defined.contains_text(*addressed);
 }
 
 }

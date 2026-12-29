@@ -182,6 +182,10 @@ private:
             return unexpected(error{errc::malformed_source, nucleus::format("source '{}': malformed key path '{}': CLI ordinal segment "
                                                                             "'{}' is above the maximum ordinal {}",
                                                                             state.label, state.source_path, segment, key_path::max_ordinal)});
+        if(segment.size() > 1 && segment.starts_with('0'))
+            return unexpected(error{errc::malformed_source, nucleus::format("source '{}': malformed key path '{}': CLI ordinal segment "
+                                                                            "'{}' has a leading zero",
+                                                                            state.label, state.source_path, segment)});
         return *ordinal;
     }
 };
