@@ -69,7 +69,7 @@ TEST_CASE("a configuration that selects no instance gets no key flag", "[schema]
     CHECK(flags_of(config::from_values({{"cluster/server/user", "u"}}).value()) == "--cluster-server-user=u\n");
 }
 
-TEST_CASE("a key that a layer wrote is rendered once, and one that does not resolve not at all", "[schema][strain][replay]")
+TEST_CASE("a key that a layer wrote is rendered once, and one whose target is absent not at all", "[schema][strain][replay]")
 {
     CHECK(flags_of(loaded({{"cluster/server/a/name", "a"}, {"cluster/server/a/user", "u"}})) == "--cluster-server-name=a\n--cluster-server-user=u\n");
     CHECK(flags_of(loaded({{"cluster/server/a/user", "u"}, {"cluster/server/name", "a"}})) == "--cluster-server-name=a\n--cluster-server-user=u\n");

@@ -630,11 +630,27 @@ of the body, every later `??` included: `${abs:a(b ?? "x"}` fails the load, sinc
 names the path `a(b ?? "x"`.
 
 An arm naming a tree tokenizer with an argument list, such as
-`?? server.port(x=1)`, fails the load rather than falling through. An arm holding a
-dot outside quotes is read as a tree-tokenizer dispatch, and one with a `(` after
-the dot is refused even when its list does not parse, so quote floor text that
-contains a dot: `?? "v1.2 (beta)"`. A dot inside a quoted run marks no dispatch:
-`?? 'a.b'(x)` yields the text `'a.b'(x)`, quotes included.
+`?? server.port(x=1)`, fails the load rather than falling through. Quote floor text
+that contains a dot: `?? "v1.2 (beta)"`. Without the quotes, an arm behind a `??`
+that is no path is read by its dots and parentheses:
+
+- An arm with one dot, outside quotes, with text on both sides of it and no `(`
+  behind it is a tree tokenizer dispatch. It fails the load when nobody registered
+  the category, as in `?? v1.2` and `?? (beta) v1.2`.
+- A `(` behind the dot, both outside quotes, fails the load, whether or not a list
+  follows it: `?? v1.2 (beta)`. An arm that begins with the dot is exempt, so
+  `?? .5 (beta)` is text.
+- If another such `(` stands before the dot, the one behind it fails the load only
+  where it opens an argument list that reads up to the end of the arm, with no second
+  dot in front of it: `?? (beta) v1.2 (x=1)`. Otherwise the arm is text, as in
+  `?? (beta) v1.2 (x)`.
+- Without a `(` behind the dot, an arm with more than one dot is text, as in
+  `?? 10.0.0.1`, and so is one that begins or ends with its only dot, as in `?? .5`
+  and `?? 5.`.
+
+A dot inside a quoted run marks no dispatch: `?? 'a.b'(x)` yields the text
+`'a.b'(x)`, quotes included. Beside a dot outside quotes it counts as a second one,
+so `?? v1.2 'x.y'` is text.
 
 An unquoted arm may not hold a nested `${...}`. `${abs:a/none ?? node-${abs:a/b}}`
 fails the load with `errc::unresolved_token` and a message that names
@@ -643,6 +659,16 @@ arm has a value. Quote the whole arm to use such text:
 `${abs:a/none ?? "${abs:a/b}"}` yields the text `${abs:a/b}`. An `abs:` or `rel:`
 path is read as written, so a nested token inside one is refused as well, in the
 first arm too: `${abs:a/${abs:a/sel}}` fails the load, with or without a `??`.
+
+The same holds for a token in the path of a key that names the selected
+[instance](#keying): `cluster/server/${rel:port ?? ${rel:user}}/port=1` fails the load.
+Where no entry gives the key field, a name that finds no value leaves the instance
+without a name, and the load goes on. That is an absent target such as `${rel:none}`,
+an empty last arm as in `${rel:none ?? }`, a field of the key's own tokenizer such as
+`${server.port}`, and a tree tokenizer of the host that reports
+`resolve_errc::missing_field`. Every other failure of the name fails the load with
+`errc::unresolved_token`. A path is not expanded, so a first-pass token such as
+`${env.FOO}` is an unknown category there and fails it too.
 
 See [`examples/references/tree_references.cpp`](../examples/references/tree_references.cpp) for live
 demonstrations of `abs:`, `rel:`, `??`, and `${dir.path}`.

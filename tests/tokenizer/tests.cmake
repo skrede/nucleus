@@ -15,6 +15,7 @@ nucleus_add_test(reference_fallback_test
     SOURCES reference_fallback_test.cpp reference_fallback_arguments_test.cpp dispatch_reading_test.cpp
     LINK nucleus::runtime)
 nucleus_add_test(nested_arm_refusal_test LINK nucleus::runtime)
+nucleus_add_test(key_segment_token_test LINK nucleus::runtime nucleus::argv)
 nucleus_add_test(expansion_byte_budget_test LINK nucleus::runtime)
 nucleus_add_test(builtin_output_size_test)
 nucleus_add_test(builtin_output_cap_test

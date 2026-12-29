@@ -67,8 +67,8 @@ public:
             return {};
         const value       *held = m_building.find(m_identity);
         const token_result name = m_own && held != nullptr ? token_result(std::string(held->text())) : resolved(m_key, budget);
-        // A name that nothing compares may stay unresolved, but not because a budget of the load ran out.
-        if(!name && (!m_open.empty() || name.error().code == resolve_errc::budget_exceeded))
+        // A name that nothing compares may stay unresolved only where its target is absent.
+        if(!name && (!m_open.empty() || name.error().code != resolve_errc::missing_field))
             return unexpected(unresolved(m_key, name.error()));
         for(const stated_key &each : m_open)
         {

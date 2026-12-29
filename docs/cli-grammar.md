@@ -163,10 +163,11 @@ selected it is refused with `errc::layering_violation`, because the
 
 The key flag is there even if no source wrote the key field: `cluster/server/a/port=80`
 renders both flags above. A name that a path gives by a reference is rendered as it
-resolves; one that does not resolve gets no flag. An anchor that leaves the key field
-out, such as `cluster/server/node`, leaves the flag out too, so its artifact cannot
-name the instance. The environment artifact holds only what the configuration holds,
-so it gives no key that no source wrote.
+resolves. One that [finds no value](api-using.md#tree-references), such as an absent
+target, gets no flag; any other failure of a name fails the load. An anchor that leaves
+the key field out, such as `cluster/server/node`, leaves the flag out too, so its
+artifact cannot name the instance. The environment artifact holds only what the
+configuration holds, so it gives no key that no source wrote.
 
 Replay equality is semantic: the exact concrete key set and stored strings are
 preserved, with numeric ordinal ordering, except in the cases below and for one key.

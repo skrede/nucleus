@@ -416,13 +416,11 @@ additions. Entries describe behavior, not internals.
   Where only the paths name the instance, a reference that resolves to another name fails with
   `errc::schema_violation`, also in a layer below another key field. A name that is itself a
   reference in a path, `cluster/server/${rel:host}/host=web`, is resolved for the comparison: the
-  key field `web` loads as before, `api` fails with `errc::schema_violation`, and a name that does
-  not resolve fails with `errc::unresolved_token` once a key field is given. 0.4.2 loaded each of
-  these without comparing, so this turns a previously clean load into a failure, with the same
-  remedy. A path is not expanded, so a first-pass token such as `${env.FOO}` never
-  resolves there: `cluster/server/${env.FOO}/host=web` with the key field `web` fails with
-  `errc::unresolved_token`, where 0.4.2 loaded it, which turns a previously clean load into a
-  failure. Write the name itself in the path.
+  key field `web` loads as before, `api` fails with `errc::schema_violation`, and a name whose
+  target is absent, `cluster/server/${rel:none}/host=web`, fails with `errc::unresolved_token` once
+  a key field is given. 0.4.2 loaded each of these without comparing, so this turns a previously
+  clean load into a failure, with the same remedy. A name that fails for another reason, such as
+  `${env.FOO}`, needs no key field to fail the load; the next entry lists those.
 
   The comparison is charged to the substitution budget of the load, on top of what the value
   itself costs. With `a` selected, `cluster/server/a/port=1`, `cluster/label=a` and
@@ -432,6 +430,18 @@ additions. Entries describe behavior, not internals.
   gives the name: `cluster/server/${rel:port}/port=1` and
   `cluster/server/${rel:port}/user=${rel:port}` take two substitutions. This turns a previously
   clean load into a failure. Raise `expansion_budget`.
+- **An instance name that only a path gives now has to resolve, unless its target is absent.**
+  `cluster/server/${rel:port ?? ${rel:user}}/port=1` fails the load with `errc::unresolved_token`
+  naming the nested token, and so does `cluster/server/${rel:${rel:user}}/port=1`, whose path holds
+  one. The same goes for a name with an unknown category, one whose text does not parse, such as
+  an open `${`, a cycle, an expansion that exceeds the depth cap, and a failure of a tree tokenizer
+  of the host other than `resolve_errc::missing_field`. A path is not expanded, so a first-pass
+  token is an unknown category there: `cluster/server/${env.FOO}/host=web` fails. 0.4.2 loaded each
+  of them without a diagnostic and left the instance without its name. This turns a previously
+  clean load into a failure. Write the name itself in the path, or quote the whole arm that
+  holds a nested token to keep it as text, as in `${rel:port ?? "${rel:user}"}`. A name whose
+  target is absent, such as `${rel:none}`, loads as before, and so does any other that fails with
+  `resolve_errc::missing_field`.
 - **The query context canonicalizes a path by the schema's rule.**
   `schema_query_context::canonicalize` now recognizes a path declared through
   `register_schema` and keeps an undeclared segment after the key; under 0.4.2 it
@@ -1023,8 +1033,9 @@ additions. Entries describe behavior, not internals.
 - **A dot inside quotes no longer marks a tree tokenizer in a fallback arm.**
   `${abs:a/none ?? 'a.b'(x)}` now yields the text `'a.b'(x)`, and `?? 'it.s' ok` yields
   `'it.s' ok`, quotes included. Under 0.4.2 both failed with `errc::unresolved_token`, so
-  this turns a failure into a clean load. A dot outside quotes still marks one: `?? v1.2`
-  is refused as an unknown tree tokenizer category.
+  this turns a failure into a clean load. A dot outside quotes still marks one in an arm of
+  the form `category.field`: `?? v1.2` is refused as an unknown tree tokenizer category,
+  while `?? 10.0.0.1` is text as before.
 - **The error for a `??` in a token that cannot carry one says where it is valid.**
   `${env.NAME ?? "x"}`, `${ abs:a ?? "x"}` and `${"x" ?? y}` still fail the load with
   `errc::unresolved_token`; the message is now `?? is valid only in a token that starts
