@@ -23,6 +23,15 @@
 
 namespace nucleus {
 
+// The element's own converter wins; a typed element carrying none falls back to the registry. Absent for an untyped element, and for a
+// typed one no converter covers at all.
+inline const converter_registry::converter *converter_for(const schema_element &el, const converter_registry &converters)
+{
+    if(!el.type_identity.has_value())
+        return nullptr;
+    return el.converter ? &el.converter : converters.find(el.type_identity.value());
+}
+
 // The typed conversion pass. It BORROWS the keyspace it reads text out of, the
 // provenance it names the offending layer from, the schema whose elements
 // declare the types, the converter registry that supplies the fallback
@@ -31,14 +40,14 @@ class typed_conversion
 {
 public:
     typed_conversion(const keyspace &building, const provenance &prov,
-                     const schema_registry &schema,
-                     const converter_registry &converters,
+                     const schema_registry           &schema,
+                     const converter_registry        &converters,
                      std::map<std::string, std::any> &typed)
-        : m_building(building)
-        , m_provenance(prov)
-        , m_schema(schema)
-        , m_converters(converters)
-        , m_typed(typed)
+            : m_building(building)
+            , m_provenance(prov)
+            , m_schema(schema)
+            , m_converters(converters)
+            , m_typed(typed)
     {
     }
 
@@ -50,7 +59,7 @@ public:
     {
         for(const schema_element &el : m_schema.elements())
         {
-            const converter_registry::converter *conv = converter_for(el);
+            const converter_registry::converter *conv = converter_for(el, m_converters);
             if(conv == nullptr)
                 continue;
             if(auto done = convert_element(el.declared_path().str(), *conv); !done)
@@ -66,18 +75,6 @@ private:
     const converter_registry        &m_converters;
     std::map<std::string, std::any> &m_typed;
 
-    // The element's own converter wins; a typed element carrying none falls back
-    // to the registry. Absent for an untyped element, and for a typed one no
-    // converter covers at all.
-    const converter_registry::converter *
-    converter_for(const schema_element &el) const
-    {
-        if(!el.type_identity.has_value())
-            return nullptr;
-        return el.converter ? &el.converter
-                            : m_converters.find(el.type_identity.value());
-    }
-
     // For both repeated elements and non-repeated elements that live under a
     // repeated container, every indexed path whose canonical form matches the
     // declared path is converted independently. A non-repeated leaf under a
@@ -85,7 +82,7 @@ private:
     // at the plain declared path at all; its values live at cluster/node[0]/port,
     // cluster/node[1]/port and so on.
     expected<void, resolve_fold_error>
-    convert_element(const std::string &path_str,
+    convert_element(const std::string                   &path_str,
                     const converter_registry::converter &conv)
     {
         bool found_any_indexed = false;
@@ -125,13 +122,11 @@ private:
     resolve_fold_error conversion_failure(const std::string &path_str,
                                           const std::string &reason) const
     {
-        std::string layer_label = "unknown layer";
-        const origin *orig = m_provenance.of(path_str);
+        std::string   layer_label = "unknown layer";
+        const origin *orig        = m_provenance.of(path_str);
         if(orig != nullptr)
             layer_label = orig->layer;
-        return error{errc::failed_conversion, nucleus::format(
-            "conversion failed for '{}': {} (layer: {})",
-            path_str, reason, layer_label)};
+        return error{errc::failed_conversion, nucleus::format("conversion failed for '{}': {} (layer: {})", path_str, reason, layer_label)};
     }
 };
 

@@ -410,19 +410,34 @@ additions. Entries describe behavior, not internals.
   &mdash; again a previously clean load that becomes a failure. If only the second document gives
   a host, and it is `x`, `b` has none and `a` loads, as under 0.4.2.
 
-  `argv::render_document` now names the selected instance even if no source wrote its key field.
-  With `a` selected, `cluster/server/a/port=80` renders `--cluster-server-name=a` beside
-  `--cluster-server-port=80`, where 0.4.2 rendered the port alone &mdash; changed emitted text
-  without a diagnostic. The configuration replayed from the flags holds `cluster/server/name`,
-  which the original lacks. Without the flag, a replay over a base in which another server states
-  the same `unique` field would now be refused as a duplicate, as that of the environment artifact
-  is: `cluster/server/user=ua` over `cluster/server/a/user=ua` and `cluster/server/b/user=ub` fails
-  the load with `errc::layering_violation`, where 0.4.2 loaded it, which turns a previously clean
-  load into a failure. Add `cluster/server/name=a` to that artifact. Two flag artifacts that
-  0.4.2 gave and replayed now fail: a name with a line break fails the rendering with
-  `errc::malformed_source`, and a name outside the allowed values of the key field fails the
-  replay with `errc::schema_violation`, or with `errc::failed_conversion` where the converter of
-  the field refuses it. Rename the instance.
+  Every artifact now names the selected instance even if no source wrote its key field. With `a`
+  selected, `cluster/server/a/port=80` renders `--cluster-server-name=a` in argv,
+  `cluster/server/name=a` in the environment and `<server name="a">` in XML beside the port,
+  where 0.4.2 rendered the port alone &mdash; changed emitted text without a diagnostic. The
+  configuration loaded from the artifact holds `cluster/server/name`, which the original lacks,
+  and nothing else is added. The XML document now loads under the selection of `a`, which 0.4.2
+  refused with `errc::invalid_selection`. With a `required` key field 0.4.2 refused to write the
+  document at all, which turns a failure into a clean rendering. Without the key, an environment
+  or argv artifact would now be refused as a duplicate over a base in which another server states
+  the same `unique` field: `cluster/server/user=ua` over `cluster/server/a/user=ua` and
+  `cluster/server/b/user=ub` fails the load with `errc::layering_violation`, where 0.4.2 loaded
+  it, which turns a previously clean load into a failure. Render artifacts that 0.4.2 wrote
+  again.
+
+  A name that its key field does not take is refused by all three renderers with
+  `errc::malformed_source`, which turns a previously clean rendering into a failure: one outside
+  the allowed values, one that the converter of the field refuses, and one that a reference
+  resolves to and that names no instance, such as a text with a `/`. The message names the key and
+  the name. 0.4.2 left the key out. The flat renderers refuse a name with a line break as well, as
+  they refuse every such value. Rename the instance. An instance whose key field stands at the root
+  of the keyspace, which 0.4.2 loaded without its content, is refused by `xml::render_document`,
+  since no element can hold that key; use the environment or argv artifact.
+
+  An instance whose name finds no value, as `cluster/server/${rel:label}/port=80` without a
+  `label`, is still rendered without a key. Its document loads without a selection. If its key
+  field is `required`, no load accepts the document, and `xml::render_document_schema_blind` now
+  refuses it with `errc::malformed_source`, as `xml::render_document` does, which turns a
+  previously clean rendering into a failure. Write the key field.
 - **A flat key field that names another instance than the selected one is now refused.** With
   `a` selected, `cluster/server/name=b` in a higher, the same or a lower layer fails the load
   with `errc::layering_violation`, whether or not the instance writes the field itself. Under
@@ -1029,6 +1044,8 @@ additions. Entries describe behavior, not internals.
   was replayed over its base, with the recognizer of the space and without; it replays now. If
   you store argv artifacts with such flags, render them again. A configuration built with
   `config::from_values` knows no primary key, so all its containers keep the plain ordinal.
+- **Argv and environment output names the selected instance**, and refuses a name that its key
+  field does not take: see "A flat source may now restate the key of the selected instance" above.
 - **Argv output refuses a key with a segment of digits only.** `server/2/port` fails with
   `errc::malformed_source`, whether or not the configuration holds `server[2]/port`, which turns a
   previously clean rendering into a failure. 0.4.2 wrote `--server-2-port` for both keys. An
@@ -1050,6 +1067,8 @@ additions. Entries describe behavior, not internals.
 
 ### XML emission
 
+- **An XML document names the selected instance**, and a name that its key field does not take is
+  refused: see "A flat source may now restate the key of the selected instance" above.
 - **XML output without a space name is refused unless it has exactly one root element.** A
   document of a configuration with several top-level keys or with no key, and a template of a
   space with several root elements or with none, return `errc::malformed_source`, and the

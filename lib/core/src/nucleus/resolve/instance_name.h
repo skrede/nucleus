@@ -82,12 +82,15 @@ public:
                 return unexpected(m_own ? read_only_identity(m_identity.str(), each.rank) : disagreement(stated.value(), name.value()));
         }
         if(held == nullptr && name)
-            m_unwritten = detail::unwritten_key{m_identity.str(), name.value()};
+            m_unwritten = detail::unwritten_key{m_identity.str(), name.value(), std::nullopt};
         return {};
     }
 
     // Empty when a layer wrote the key field or the key does not resolve.
     const std::optional<detail::unwritten_key> &unwritten() const { return m_unwritten; }
+
+    // Whether an instance is selected whose key does not resolve and stands in no key field.
+    bool finds_no_value() const { return !m_key.empty() && !m_unwritten && m_building.find(m_identity) == nullptr; }
 
 private:
     bool                                 m_own;

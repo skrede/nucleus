@@ -13,6 +13,7 @@
 
 #include "nucleus/config_source/source_stack.h"
 
+#include <map>
 #include <string>
 #include <cstdint>
 #include <optional>
@@ -64,20 +65,27 @@ inline load_result loaded(std::string_view document, const xml_case &at)
     return load_config(space_of(at), source_stack{source_of(document, at)}, options_of(at));
 }
 
-inline std::string shown_values(const config &loaded)
+using shown_leaves = std::map<std::string, std::optional<std::string>>;
+
+inline shown_leaves leaves_of(const config &loaded)
+{
+    shown_leaves leaves;
+    for(const std::string &key : loaded.keys())
+        leaves.emplace(key, loaded.get(key));
+    return leaves;
+}
+
+inline std::string shown_values(const shown_leaves &leaves)
 {
     std::string text = "loaded:";
-    for(const std::string &key : loaded.keys())
-    {
-        const std::optional<std::string> value = loaded.get(key);
+    for(const auto &[key, value] : leaves)
         text += " " + escaped_text(key) + (value ? "='" + escaped_text(*value) + "'" : " without a value");
-    }
     return text;
 }
 
 inline std::string outcome(const load_result &result)
 {
-    return result ? shown_values(*result) : "refused: " + to_string(result.error());
+    return result ? shown_values(leaves_of(*result)) : "refused: " + to_string(result.error());
 }
 
 }

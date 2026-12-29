@@ -1,5 +1,6 @@
 #include "nucleus/xml/schema_view.h"
 #include "nucleus/xml/xml_rendering.h"
+#include "nucleus/xml/document_leaves.h"
 
 #include "nucleus/error.h"
 #include "nucleus/config.h"
@@ -7,16 +8,16 @@
 #include "nucleus/expected.h"
 #include "nucleus/config_space.h"
 
+#include "nucleus/detail/emission_record.h"
+
 #include "nucleus/query/schema_query_context.h"
 
 #include "nucleus/keyspace/key_path.h"
-#include "nucleus/keyspace/ordinal_sort_key.h"
 
 #include <set>
 #include <string>
 #include <vector>
 #include <utility>
-#include <algorithm>
 #include <string_view>
 
 namespace nucleus::xml {
@@ -59,15 +60,17 @@ expected<bool, error> validate_schema_path(const std::string &key,
         return unexpected(xml_incompatible(key, "a primary key has no XML container"));
     return leaf.primary;
 }
+error absent_key(const std::string &path)
+{
+    return xml_incompatible(path, "required primary key is absent");
+}
 expected<void, error> validate_primary_presence(
         const required_primary &required, const std::set<std::string> &instances,
         const std::set<std::string> &present)
 {
     for(const std::string &instance : instances)
         if(!present.contains(instance))
-            return unexpected(xml_incompatible(
-                    instance + '/' + required.name,
-                    "required primary key is absent"));
+            return unexpected(absent_key(instance + '/' + required.name));
     return {};
 }
 expected<void, error> validate_required_primary(
@@ -101,12 +104,16 @@ expected<void, error> validate_key_text(
                 return unexpected(xml_incompatible(entry.key, *std::move(fault)));
     return {};
 }
-std::vector<std::string> ordered_keys(const config &config)
+template<typename Classifier>
+expected<validated_document_entry, error> entry_of(document_leaf leaf, Classifier classify)
 {
-    std::vector<std::string> keys = config.keys();
-    std::stable_sort(keys.begin(), keys.end(), [](const std::string &left, const std::string &right)
-                     { return ordinal_sort_key(left) < ordinal_sort_key(right); });
-    return keys;
+    auto path = key_path::parse(leaf.key);
+    if(!path)
+        return unexpected(xml_incompatible(leaf.key, path.error()));
+    auto primary = classify(leaf.key, path.value());
+    if(!primary)
+        return unexpected(std::move(primary).error());
+    return make_document_entry(leaf.key, path.value(), std::move(leaf.values), primary.value());
 }
 template<typename Classifier>
 expected<validated_document_plan, error> build_plan(
@@ -114,16 +121,13 @@ expected<validated_document_plan, error> build_plan(
 {
     if(auto valid = validate_xml_space_name(space_name); !valid)
         return unexpected(std::move(valid).error());
+    auto leaves = document_leaves(config);
+    if(!leaves)
+        return unexpected(std::move(leaves).error());
     validated_document_plan plan{{}, std::string(space_name)};
-    for(const std::string &key : ordered_keys(config))
+    for(document_leaf &leaf : leaves.value())
     {
-        auto path = key_path::parse(key);
-        if(!path)
-            return unexpected(xml_incompatible(key, path.error()));
-        auto primary = classify(key, path.value());
-        if(!primary)
-            return unexpected(std::move(primary).error());
-        auto entry = make_document_entry(config, key, path.value(), primary.value());
+        auto entry = entry_of(std::move(leaf), classify);
         if(!entry)
             return unexpected(std::move(entry).error());
         plan.entries.push_back(std::move(entry).value());
@@ -156,6 +160,8 @@ expected<validated_document_plan, error> validate_document(
 expected<validated_document_plan, error> validate_document_schema_blind(
         const config &config, std::string_view space_name)
 {
+    if(const std::string &path = detail::emission_record_of(config).required_without_name; !path.empty())
+        return unexpected(absent_key(path));
     return build_plan(config, space_name,
                       [](const std::string &, const key_path &)
                               -> expected<bool, error>

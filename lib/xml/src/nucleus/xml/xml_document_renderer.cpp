@@ -3,7 +3,6 @@
 #include "nucleus/xml/document_builder.h"
 
 #include "nucleus/error.h"
-#include "nucleus/config.h"
 #include "nucleus/format.h"
 #include "nucleus/expected.h"
 
@@ -79,12 +78,11 @@ bool entry_matches_parent(const validated_document_entry &entry,
 }
 
 expected<validated_document_entry, error> make_document_entry(
-        const config &config, const std::string &key, const key_path &path,
-        bool primary)
+        const std::string &key, const key_path &path,
+        std::vector<std::string> values, bool primary)
 {
     if(auto valid = validate_xml_name_segments(key, path.segments()); !valid)
         return unexpected(std::move(valid).error());
-    std::vector<std::string> values = config.get_all(key);
     if(auto valid = validate_xml_stored_values(key, values); !valid)
         return unexpected(std::move(valid).error());
     const auto &segments = path.segments();

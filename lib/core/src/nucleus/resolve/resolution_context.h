@@ -8,6 +8,7 @@
 #include "nucleus/resolve/keyed_divert.h"
 #include "nucleus/resolve/resolve_types.h"
 #include "nucleus/resolve/strain_ledger.h"
+#include "nucleus/resolve/key_acceptance.h"
 #include "nucleus/resolve/repeated_sweep.h"
 #include "nucleus/resolve/strain_slicing.h"
 #include "nucleus/resolve/container_marks.h"
@@ -26,7 +27,6 @@
 #include "nucleus/keyspace/provenance.h"
 
 #include "nucleus/schema/schema_registry.h"
-#include "nucleus/schema/schema_containers.h"
 #include "nucleus/schema/converter_registry.h"
 
 #include "nucleus/config_source/degradation.h"
@@ -142,7 +142,7 @@ public:
 
     config freeze(std::vector<degradation> degraded = {}) const
     {
-        return {owned_values(m_building), m_typed, m_provenance, std::move(degraded), {primary_keyed_container(m_schema.elements()).str(), m_slicing.name().unwritten()}};
+        return {owned_values(m_building), m_typed, m_provenance, std::move(degraded), key_acceptance(m_schema, m_converters).record_of(m_slicing.name())};
     }
 
     // 0 keeps the engine default. Must be set before fold(), the first of the two passes that

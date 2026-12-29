@@ -219,24 +219,30 @@ key beneath an anchor that leaves an ordinal out, with `errc::malformed_source`:
 The anchor `cluster/server` stays good for a selected instance, whose keys have no ordinal
 there: `cluster/server/host` renders as `--host=h`.
 
-The argv artifact of an instance selected by its primary key names no instance in
-its paths and gives the key instead: `--cluster-server-name=a --cluster-server-port=80`.
-It replays with the same selection, within the limits below. With another instance
-selected it is refused with `errc::layering_violation`, because the
-[key field](api-using.md#keying) has to name the selected one.
+The artifact of an instance selected by its primary key names no instance in its paths
+and gives the key instead: `--cluster-server-name=a --cluster-server-port=80` in argv,
+`cluster/server/name=a` and `cluster/server/port=80` in the environment. It replays with
+the same selection, within the limits below. With another instance selected it is refused
+with `errc::layering_violation`, because the [key field](api-using.md#keying) has to name
+the selected one.
 
-The key flag is there even if no source wrote the key field: `cluster/server/a/port=80`
-renders both flags above. A name that a path gives by a reference is rendered as it
-resolves. One that [finds no value](api-using.md#tree-references), such as an absent
-target, gets no flag; any other failure of a name fails the load. An anchor that leaves
-the key field out, such as `cluster/server/node`, leaves the flag out too, so its
-artifact cannot name the instance. The environment artifact holds only what the
-configuration holds, so it gives no key that no source wrote.
+The key is there even if no source wrote the key field: `cluster/server/a/port=80` renders
+both entries above. A name that a path gives by a reference is rendered as it resolves. One
+that [finds no value](api-using.md#tree-references), such as an absent target, gives no key
+in any format; any other failure of a name fails the load. An anchor that leaves the key
+field out, such as `cluster/server/node`, leaves the flag out too, so its artifact cannot
+name the instance.
+
+A load does not hold a name that only a path gives against the key field, but the artifact
+writes it there. So every renderer refuses, with `errc::malformed_source`, a name that the
+field does not take: one that is not an allowed value, does not convert or cannot name an
+instance, such as the text `x/y` of a reference. The message names the key and the name.
+Under an anchor that leaves the key field out, nothing is refused.
 
 Replay equality is semantic: the exact concrete key set and stored strings are
 preserved, with numeric ordinal ordering, except in the cases below and for one key.
 Where no source wrote the key field, the configuration has no `cluster/server/name`,
-and the one replayed from its argv artifact does. Schema
+and the one replayed from any of its artifacts does, that one leaf more. Schema
 converters rerun and load metadata such as provenance and degradations are
 recomputed rather than encoded in the artifact.
 
@@ -257,21 +263,20 @@ These replays are refused:
   plain ordinal is out of range in the base;
 - an environment artifact holding a collection merged by `merge_mode::unite`, whose
   identifiers the base already introduced;
-- an environment artifact of a selected instance whose key no source wrote, if it holds
-  a `unique` field that another instance of the base states too: it names no instance,
-  so its value counts for both. `cluster/server/user=ua` over `cluster/server/a/user=ua`
-  and `cluster/server/b/user=ub` is such a duplicate. Add the entry
-  `cluster/server/name=a` to the artifact, or write the key field in the base before
-  you render it. An argv artifact without the key flag is refused in the same way;
-- an argv artifact of an instance whose name its key field does not accept, because it is
-  not an allowed value or does not convert. A name that only a path gives is not
-  checked, and the flag is.
+- an artifact of a selected instance that holds no key, if it holds a `unique` field that
+  another instance of the base states too: it names no instance, so its value counts for
+  both. That is an environment or argv artifact of an instance whose name finds no value,
+  as `cluster/server/${rel:label}/user=ua` without a `label`, over a base with
+  `cluster/server/b/user=ub`, and an argv artifact whose anchor leaves the key field out.
+  Write the key field in the base before you render the first, and move the anchor up for
+  the second.
 
 An XML document emitted from the configuration needs no base: load it in place of
-the base, and select an instance by its resolved name. If no source wrote the key
-field, the document holds no name: load it without a selection, since one is refused
-with `errc::invalid_selection`. Keyed instances named by
-ordinal have no XML form.
+the base, and select an instance by its resolved name. The document of an instance whose
+name finds no value holds no key: load it without a selection, which gives the same
+configuration, since one is refused with `errc::invalid_selection`. Keyed instances named
+by ordinal have no XML form, and `xml::render_document` refuses an instance whose key field
+stands at the root of the keyspace.
 
 ## Multi-space CLI addressing
 

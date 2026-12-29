@@ -71,16 +71,17 @@ public:
             report_duplicates(declared, pool.second, instances, out);
     }
 
-private:
-    static void check_value(const schema_element &el, const std::string &instance_path,
-                            const std::string &actual, std::vector<schema_violation> &out)
+    // Why the field at `instance_path` cannot hold `actual`; nullopt when it can.
+    static std::optional<std::string> allowed_value_fault(const schema_element &el, const std::string &instance_path, const std::string &actual)
     {
+        if(el.allowed_values.empty())
+            return std::nullopt;
         const bool admissible = std::any_of(
                 el.allowed_values.begin(), el.allowed_values.end(),
                 [&](const std::string &a)
                 { return a == actual; });
         if(admissible)
-            return;
+            return std::nullopt;
         std::string reason = nucleus::format(
                 "field '{}' value '{}' is not one of the allowed values",
                 instance_path, actual);
@@ -88,7 +89,15 @@ private:
                                                       el.allowed_values.size());
         if(auto nearest = suggest_keys(actual, candidates, 1); !nearest.empty())
             reason += nucleus::format(" (did you mean '{}'?)", nearest.front());
-        out.push_back(schema_violation{instance_path, std::move(reason)});
+        return reason;
+    }
+
+private:
+    static void check_value(const schema_element &el, const std::string &instance_path,
+                            const std::string &actual, std::vector<schema_violation> &out)
+    {
+        if(auto fault = allowed_value_fault(el, instance_path, actual))
+            out.push_back(schema_violation{instance_path, *std::move(fault)});
     }
 
     static void report_duplicates(const std::string &declared, const std::string &text,

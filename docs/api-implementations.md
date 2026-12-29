@@ -439,7 +439,8 @@ flush, no rollback — is stated in
 
 `render_template` projects a **sealed space's declared schema** into a blank
 document template; `render_document` projects a **resolved configuration** into
-a populated one. A repeated path emits one entry per value in numeric ordinal
+a populated one, with the key of a selected instance also where no source wrote
+[its key field](cli-grammar.md#flat-replay-and-repeated-anchors). A repeated path emits one entry per value in numeric ordinal
 order in every format. The flat formats preserve concrete ordinals as overlays;
 their spelling is defined only by
 [CLI Grammar and Multi-Space Addressing](cli-grammar.md#ordinal-segment-rule--repeated-containers).

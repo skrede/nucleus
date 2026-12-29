@@ -2,14 +2,17 @@
 #define HPP_GUARD_NUCLEUS_DETAIL_FLAT_RECORD_H
 
 #include "nucleus/detail/expected.h"
+#include "nucleus/detail/emission_record.h"
 
 #include "nucleus/error.h"
+#include "nucleus/config.h"
 #include "nucleus/format.h"
 #include "nucleus/expected.h"
 
 #include <string>
 #include <vector>
 #include <cstddef>
+#include <optional>
 #include <string_view>
 
 namespace nucleus::detail {
@@ -62,6 +65,23 @@ inline expected<void, error> validate_flat_value(std::string_view key,
     return unexpected(error{errc::malformed_source, nucleus::format("flat render: value for key '{}' carries an embedded newline or carriage "
                                                                     "return",
                                                                     key)});
+}
+
+inline expected<void, error> validate_unwritten_key(const unwritten_key &key)
+{
+    if(!key.refusal)
+        return {};
+    return unexpected(error{errc::malformed_source, nucleus::format("flat render: key '{}' {}", key.path, *key.refusal)});
+}
+
+inline expected<std::vector<std::string>, error> flat_values_of(const config &config, const std::string &key)
+{
+    const std::optional<unwritten_key> &unwritten = emission_record_of(config).unwritten;
+    if(!unwritten || unwritten->path != key)
+        return config.get_all(key);
+    if(auto valid = validate_unwritten_key(*unwritten); !valid)
+        return unexpected(valid.error());
+    return std::vector{unwritten->name};
 }
 
 inline void append_flat_line(std::string &output, std::string_view prefix,

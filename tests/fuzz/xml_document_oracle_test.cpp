@@ -22,12 +22,12 @@ using nucleus::keyspace_entry;
 using nucleus::fuzz::case_of;
 using nucleus::fuzz::conservation_violation;
 using nucleus::fuzz::declared_violation;
-using nucleus::fuzz::lacks_selected_key;
 using nucleus::fuzz::loaded;
 using nucleus::fuzz::outcome;
 using nucleus::fuzz::path_rule;
 using nucleus::fuzz::read_value;
 using nucleus::fuzz::refusal_violation;
+using nucleus::fuzz::replay_violation;
 using nucleus::fuzz::scanned_value;
 using nucleus::fuzz::well_formedness_violation;
 using nucleus::fuzz::without_ordinals;
@@ -152,21 +152,18 @@ TEST_CASE("the oracle judges a document that is not ASCII and one with a DOCTYPE
     }
 }
 
-TEST_CASE("a selected instance without a written key is the one document whose failure to load again is passed", "[fuzz]")
+TEST_CASE("the document of a selected instance has to name it where no layer wrote its key", "[fuzz]")
 {
     constexpr std::string_view keyless = "<cluster><server><a><port>1</port></a></server></cluster>";
     CHECK(outcome(loaded(keyless, case_of('4'))) == "loaded: cluster/server/port='1'");
     CHECK(xml_document_violation(keyless, '4') == std::nullopt);
-    const nucleus::load_result first  = loaded(keyless, case_of('4'));
-    const nucleus::load_result named  = loaded("<cluster><server name='a' port='1'/></cluster>", case_of('4'));
-    const nucleus::load_result lost   = loaded("<cluster><server port='1'/></cluster>", case_of('4'));
-    const nucleus::load_result broken = loaded("<cluster>", case_of('4'));
-    REQUIRE(first);
-    REQUIRE(named);
-    CHECK(lacks_selected_key(*first, lost, case_of('4')));
-    CHECK_FALSE(lacks_selected_key(*first, lost, case_of('0')));
-    CHECK_FALSE(lacks_selected_key(*first, lost, case_of('5')));
-    CHECK_FALSE(lacks_selected_key(*first, named, case_of('4')));
-    CHECK_FALSE(lacks_selected_key(*first, broken, case_of('4')));
-    CHECK_FALSE(lacks_selected_key(*named, lost, case_of('4')));
+    for(const std::uint8_t options : {std::uint8_t{'0'}, std::uint8_t{'4'}})
+    {
+        const nucleus::load_result first = loaded(keyless, case_of(options));
+        REQUIRE(first);
+        CHECK(replay_violation(*first, "<cluster><server name='a' port='1'/></cluster>", case_of(options)) == std::nullopt);
+        CHECK(replay_violation(*first, "<cluster><server port='1'/></cluster>", case_of(options)));
+        CHECK(replay_violation(*first, "<cluster><server name='a' port='1'/><host>h</host></cluster>", case_of(options)));
+        CHECK(replay_violation(*first, "<cluster><server name='b' port='1'/></cluster>", case_of(options)));
+    }
 }

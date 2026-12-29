@@ -51,8 +51,8 @@ std::string document_path_prefix(const std::vector<std::string> &segments,
 expected<void, error> validate_xml_space_name(std::string_view space_name);
 
 expected<validated_document_entry, error> make_document_entry(
-        const config &config, const std::string &key, const key_path &path,
-        bool primary);
+        const std::string &key, const key_path &path,
+        std::vector<std::string> values, bool primary);
 
 expected<void, error> validate_primary_cardinality(
         const validated_document_plan &plan);

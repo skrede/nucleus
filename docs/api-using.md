@@ -1289,8 +1289,9 @@ weaker `render_document_schema_blind(config)`
 operation validates only what the configuration alone shows and is deliberately
 explicit at the call site. It refuses a name or a character that XML does not
 have, a value with fields beneath it, an ordinal gap, one name with and without
-an ordinal, elements nested deeper than 64 levels and a key path longer than
-4,096 characters. It cannot see that an element repeats, so a document with
+an ordinal, elements nested deeper than 64 levels, a key path longer than
+4,096 characters, and a selected instance whose name finds no value where its key
+field is required. It cannot see that an element repeats, so a document with
 several siblings of one name loads only under the schema that declares them
 repeated.
 
@@ -1326,8 +1327,9 @@ concrete repeated paths as replayable overlays over the same structural base,
 spelled and anchored only as
 [CLI Grammar and Multi-Space Addressing](cli-grammar.md#ordinal-segment-rule--repeated-containers)
 defines. An overlay cannot remove what the base holds, some artifacts are refused
-over it, and the argv artifact of a selected instance adds the key field where no
-source wrote it: [Flat replay and repeated anchors](cli-grammar.md#flat-replay-and-repeated-anchors)
+over it, and the XML, environment and argv artifact of a selected instance adds the key
+field where no source wrote it, and is refused where that field does not take the name:
+[Flat replay and repeated anchors](cli-grammar.md#flat-replay-and-repeated-anchors)
 lists where a replay differs from the emitted configuration.
 
 The `emit_*` conveniences deliver the finished artifact to the destination's

@@ -102,13 +102,20 @@ TEST_CASE("a name with a line break has no flag, so the rendering fails", "[sche
     CHECK(flags_of(loaded({{"cluster/server/a=b/user", "u"}})) == "--cluster-server-name=a=b\n--cluster-server-user=u\n");
 }
 
-// Without a key field nothing holds the name that its path gives against the values that the field allows.
-TEST_CASE("the flags of a server whose name its key field does not allow are refused on replay", "[schema][strain][replay]")
+// A load holds the name that a path gives against no value that the key field allows, so only a renderer can refuse it.
+TEST_CASE("a server whose name its key field does not allow is not rendered, and its flags would be refused on replay", "[schema][strain][replay]")
 {
     schema_element name = primary_key_element("name", anchor::keyspace("cluster/server"));
     name.allowed_values = {"b", "c"};
     const values content{{"cluster/server/a/user", "u"}};
-    CHECK(flags_of(loaded(content, name)) == "--cluster-server-name=a\n--cluster-server-user=u\n");
+    const config from = loaded(content, name);
+    for(const expected<std::string, error> &rendered : {argv::render_document(from), env::render_document(from)})
+    {
+        REQUIRE_FALSE(rendered);
+        CHECK(rendered.error().code == errc::malformed_source);
+        CHECK(rendered.error().message.starts_with("flat render: key 'cluster/server/name' does not take the name 'a' of the selected instance: "
+                                                   "field 'cluster/server/name' value 'a' is not one of the allowed values"));
+    }
     const argv_source flags(std::vector<std::string>{"--cluster-server-name=a", "--cluster-server-user=u"});
     const load_result replayed = load_config(server_space(name), source_stack(runtime_source(content), flags));
     REQUIRE_FALSE(replayed);
@@ -116,7 +123,7 @@ TEST_CASE("the flags of a server whose name its key field does not allow are ref
     CHECK(replayed.error().message.find("field 'cluster/server/name' value 'a' is not one of the allowed values") != std::string::npos);
 }
 
-TEST_CASE("only the flags name a server whose key no layer wrote", "[schema][strain][replay]")
+TEST_CASE("the flat artifacts name a server whose key no layer wrote, and the configuration does not", "[schema][strain][replay]")
 {
     const config from = loaded(server_a);
     CHECK(outcome(load_values(server_space(primary_key_element("name", anchor::keyspace("cluster/server"))), server_a)) ==
@@ -125,7 +132,8 @@ TEST_CASE("only the flags name a server whose key no layer wrote", "[schema][str
     CHECK(from.size() == 2);
     CHECK_FALSE(from.contains("cluster/server/name"));
     CHECK(from.degradations().empty());
-    CHECK(text_of(env::render_document(from)) == "cluster/server/node[0]/port=1\ncluster/server/user=ua\n");
+    CHECK(flags_of(from) == "--cluster-server-name=a\n--cluster-server-node-0-port=1\n--cluster-server-user=ua\n");
+    CHECK(text_of(env::render_document(from)) == "cluster/server/name=a\ncluster/server/node[0]/port=1\ncluster/server/user=ua\n");
 }
 
 TEST_CASE("a copy and the target of a move render the flags of the original", "[schema][strain][replay]")

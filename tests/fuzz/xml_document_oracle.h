@@ -14,6 +14,8 @@
 #include "nucleus/expected.h"
 #include "nucleus/config_space.h"
 
+#include "nucleus/detail/emission_record.h"
+
 #include "nucleus/keyspace/entry.h"
 
 #include "nucleus/xml/xml_source.h"
@@ -28,7 +30,6 @@
 #include <vector>
 #include <cstdint>
 #include <optional>
-#include <algorithm>
 #include <string_view>
 
 namespace nucleus::fuzz {
@@ -81,28 +82,23 @@ inline std::optional<std::string> encoding_violation(const std::string &text, co
     return std::nullopt;
 }
 
-// A known gap in the emitter: a selected instance may take its key from the selection alone. No value of the configuration
-// holds the key then, so the emitted document names no instance to select.
-inline bool lacks_selected_key(const config &first, const load_result &again, const xml_case &at)
+// The document names its instance also where no layer wrote the key field, so it holds that one leaf more.
+inline std::optional<std::string> replay_violation(const config &first, const std::string &emitted, const xml_case &at)
 {
-    if(!at.selects || at.open || again || again.error().code != errc::invalid_selection)
-        return false;
-    const std::string beneath = std::string(keyed_container(at)) + "/";
-    return !first.get(beneath + "name") && std::ranges::any_of(first.keys(), [&beneath](const std::string &key)
-                                                               { return key.starts_with(beneath); });
+    shown_leaves wanted = leaves_of(first);
+    if(const auto &unwritten = detail::emission_record_of(first).unwritten)
+        wanted.emplace(unwritten->path, unwritten->name);
+    const std::string before = shown_values(wanted), after = outcome(loaded(emitted, at));
+    if(before != after)
+        return "the emitted document gives another outcome: " + before + " | " + escaped_text(emitted) + " | " + after;
+    return std::nullopt;
 }
 
 inline std::optional<std::string> reload_violation(const config &first, const xml_case &at)
 {
     const std::string_view             name    = at.named ? "site" : "";
     const expected<std::string, error> emitted = at.open ? xml::render_document_schema_blind(first, name) : xml::render_document(first, space_of(at), name);
-    if(!emitted)
-        return refusal_violation(emitted.error().message);
-    const load_result again  = loaded(*emitted, at);
-    const std::string before = shown_values(first), after = outcome(again);
-    if(before != after && !lacks_selected_key(first, again, at))
-        return "the emitted document gives another outcome: " + before + " | " + escaped_text(*emitted) + " | " + after;
-    return std::nullopt;
+    return emitted ? replay_violation(first, *emitted, at) : refusal_violation(emitted.error().message);
 }
 
 inline std::optional<std::string> text_violation(std::string_view document, const xml_case &at, const load_result &first)
