@@ -431,7 +431,7 @@ flush, no rollback — is stated in
 
 | Header | Owned renderers | Checked delivery | Rendering |
 |--------|-----------------|------------------|-----------|
-| `"nucleus/xml/xml_emitter.h"`   | `nucleus::xml::render_template` / `render_document`   | `emit_template` / `emit_document` | nested XML; anchor-path nesting; constrained leaves annotated with their allowed set; a repeated path keeps all its values as sibling elements |
+| `"nucleus/xml/xml_emitter.h"`   | `nucleus::xml::render_template` / `render_document`   | `emit_template` / `emit_document` | nested XML; anchor-path nesting; constrained leaves annotated with their allowed set; a repeated path keeps all its values as sibling elements; one root element, so several top-level keys or none need a space name |
 | `"nucleus/env/env_emitter.h"`   | `nucleus::env::render_template` / `render_document`   | `emit_template` / `emit_document` | flat `KEY=value` lines, one per resolved value; the template emits one blank `KEY=` per declared leaf with an `# allowed: a\|b\|c` annotation on constrained leaves |
 | `"nucleus/argv/argv_emitter.h"` | `nucleus::argv::render_template` / `render_document`  | `emit_template` / `emit_document` | flat `--KEY=value` lines: the key joined by the `cli_delimiter` (default `-`), the exact flags `argv_source` parses back |
 

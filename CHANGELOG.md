@@ -1016,6 +1016,36 @@ additions. Entries describe behavior, not internals.
   relative path, or one through a link, that leads to a name the code page does not hold fails in
   the same way. On other systems nothing changes.
 
+### XML emission
+
+- **XML output without a space name is refused unless it has exactly one root element.** A
+  document of a configuration with several top-level keys or with no key, and a template of a
+  space with several root elements or with none, return `errc::malformed_source`, and the
+  message says to give a space name. 0.4.2 wrapped them in an element `config` that nothing
+  declared: `alpha/x` and `beta/y` came back as `config/alpha/x` and `config/beta/y`, and an
+  empty configuration as the key `config`. This turns a previously clean rendering into a
+  failure. Give the emitter a space name and read the document through
+  `xml_source::with_space_name` with the same name. The name `config` keeps the root element
+  that 0.4.2 wrote.
+- **XML output that its own reader would refuse or read as something else is no longer
+  written.** Each of these returns `errc::malformed_source` naming the key, which turns a
+  previously clean rendering into a failure:
+  - A value with a field beneath it, such as `a` beside `a/b`, from
+    `render_document_schema_blind`. The reader refuses text beside elements, and where the
+    value of `a` was empty, 0.4.2 lost the key without an error. Give the value a name of its
+    own.
+  - A name with and without an ordinal, such as `node/host` beside `node[0]/port`, from
+    `render_document_schema_blind`. 0.4.2 wrote both into one element, or into two that the
+    reader could not tell apart. Give every instance its ordinal.
+  - Elements nested deeper than the 64 levels that the reader takes, with and without a
+    schema, in documents and in templates. Declare a flatter structure.
+  - A key path longer than the 4,096 characters that the reader takes since this release, with
+    and without a schema, in documents and in templates. The text of a primary key counts in
+    every path of its instance. Shorten the names or the key.
+- **An XML template lists its elements in the order of their paths.** 0.4.2 listed them in the
+  order of registration &mdash; changed emitted text without a diagnostic. Order means nothing
+  to the reader; compare templates by their elements and not by their text.
+
 ### Tokenizer
 
 - **The bytes that token expansion produces in one load are now bounded.** A load whose

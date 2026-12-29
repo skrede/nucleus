@@ -1283,8 +1283,22 @@ std::cout << xml.value();
 Ordinary XML document rendering is schema-aware: pass the same sealed space
 used to load the configuration. It checks every concrete path and repeated role
 before producing XML. The weaker `render_document_schema_blind(config)`
-operation validates only universal XML representability and is deliberately
-explicit at the call site. Checked delivery has the same distinction:
+operation validates only what the configuration alone shows and is deliberately
+explicit at the call site. It refuses a name or a character that XML does not
+have, a value with fields beneath it, an ordinal gap, one name with and without
+an ordinal, elements nested deeper than 64 levels and a key path longer than
+4,096 characters. It cannot see that an element repeats, so a document with
+several siblings of one name loads only under the schema that declares them
+repeated.
+
+An XML document has one root element. A configuration with several top-level
+keys, or with none, therefore needs a space name, which names the root:
+`render_document(config, space, "site")` writes
+`<site><alpha>…</alpha><beta>…</beta></site>`, and `with_space_name("site")`
+reads it back. Without the name the render fails with `errc::malformed_source`.
+`render_template` follows the same rule.
+
+Checked delivery has the same distinction between the two operations:
 
 ```cpp
 auto delivered = nucleus::xml::emit_document(config, space, std::cout);

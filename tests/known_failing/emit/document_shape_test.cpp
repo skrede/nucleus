@@ -66,7 +66,7 @@ std::string rendered_blind(std::map<std::string, std::string> values)
 
 }
 
-TEST_CASE("a configuration with several root elements and no space name is not emitted", "[known_failing][emit][!shouldfail]")
+TEST_CASE("a configuration with several root elements and no space name is not emitted", "[emit]")
 {
     REQUIRE(rendered_roots("") == std::vector<std::string>(4, "refused"));
 }
@@ -81,7 +81,7 @@ TEST_CASE("a configuration with several root elements round-trips under a space 
     REQUIRE(outcomes == std::vector<std::string>{keys, keys, instances, instances});
 }
 
-TEST_CASE("a document of mixed content is not emitted without a schema", "[known_failing][emit][!shouldfail]")
+TEST_CASE("a document of mixed content is not emitted without a schema", "[emit]")
 {
     REQUIRE(rendered_blind({{"server", "a"}, {"server/port", "80"}}) == "refused");
 }

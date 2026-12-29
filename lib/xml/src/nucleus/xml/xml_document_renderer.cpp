@@ -1,5 +1,6 @@
 #include "nucleus/xml/xml_grammar.h"
 #include "nucleus/xml/xml_rendering.h"
+#include "nucleus/xml/document_builder.h"
 
 #include "nucleus/error.h"
 #include "nucleus/config.h"
@@ -11,126 +12,50 @@
 #include <set>
 #include <string>
 #include <vector>
-#include <cstdint>
+#include <cstddef>
 #include <utility>
+#include <algorithm>
 
 namespace nucleus::xml {
 
 namespace {
 
-pugi::xml_node child_or_append(pugi::xml_node parent, const std::string &name)
+// Both end with a separator, and both are empty without a key. A space has at most one, and nothing above it repeats.
+struct instance_key
 {
-    const pugi::xml_node existing = parent.child(name.c_str());
-    if(existing)
-        return existing;
-    return parent.append_child(name.c_str());
-}
+    std::string instance;
+    std::string text;
+};
 
-expected<pugi::xml_node, error> indexed_child(
-        pugi::xml_node parent, const std::string &name, std::uint64_t ordinal,
-        const std::string &path)
+instance_key key_of(const validated_document_plan &plan)
 {
-    std::uint64_t count = 0;
-    for(pugi::xml_node child = parent.first_child(); child;
-        child                = child.next_sibling())
-    {
-        if(std::string(child.name()) != name)
-            continue;
-        if(count == ordinal)
-            return child;
-        ++count;
-    }
-    if(count == ordinal)
-        return parent.append_child(name.c_str());
-    return unexpected(xml_incompatible(path, nucleus::format("repeated container has an ordinal gap before instance {}", ordinal)));
-}
-
-void append_value(pugi::xml_node node, const std::string &value)
-{
-    const bool whitespace = !value.empty() &&
-            value.find_first_not_of(" \t\n") == std::string::npos;
-    node.append_child(whitespace ? pugi::node_cdata : pugi::node_pcdata)
-            .set_value(value.c_str());
-}
-
-expected<pugi::xml_node, error> entry_parent(
-        pugi::xml_document &document, const validated_document_entry &entry)
-{
-    pugi::xml_node parent = document.root();
-    for(std::size_t index = 0; index + 1 < entry.segments.size(); ++index)
-    {
-        const std::string &segment = entry.segments[index];
-        const std::string  name(key_path::base_name(segment));
-        if(key_path::is_indexed_segment(segment))
-        {
-            auto child = indexed_child(parent, name, key_path::ordinal_of(segment),
-                                       document_path_prefix(entry.segments,
-                                                            index + 1, false));
-            if(!child)
-                return unexpected(std::move(child).error());
-            parent = child.value();
-        }
-        else
-            parent = child_or_append(parent, name);
-    }
-    return parent;
-}
-
-expected<void, error> append_elements(
-        pugi::xml_node parent, const validated_document_entry &entry,
-        const std::string &segment, const std::string &name)
-{
-    for(const std::string &value : entry.values)
-    {
-        if(key_path::is_indexed_segment(segment))
-        {
-            auto child = indexed_child(parent, name,
-                                       key_path::ordinal_of(segment), entry.key);
-            if(!child)
-                return unexpected(std::move(child).error());
-            append_value(child.value(), value);
-        }
-        else
-            append_value(parent.append_child(name.c_str()), value);
-    }
-    return {};
-}
-
-expected<void, error> append_entry(pugi::xml_document             &document,
-                                   const validated_document_entry &entry)
-{
-    auto parent = entry_parent(document, entry);
-    if(!parent)
-        return unexpected(std::move(parent).error());
-    const std::string &segment = entry.segments.back();
-    const std::string  name(key_path::base_name(segment));
-    if(entry.representation == xml_representation::attribute)
-    {
-        parent->append_attribute(name.c_str()).set_value(entry.values.front().c_str());
+    const auto found = std::ranges::find(plan.entries, xml_representation::attribute, &validated_document_entry::representation);
+    if(found == plan.entries.end())
         return {};
-    }
-    return append_elements(parent.value(), entry, segment, name);
+    return {found->parent_path + key_path::separator, found->values.front() + key_path::separator};
 }
 
-std::size_t root_count(const pugi::xml_document &document)
+// The reader puts the text of the key into every path of its instance, and numbers a repeated element after it has judged the length.
+std::string path_when_read(const validated_document_entry &entry, const instance_key &key)
 {
-    std::size_t count = 0;
-    for(pugi::xml_node child = document.first_child(); child;
-        child                = child.next_sibling())
-        if(child.type() == pugi::node_element)
-            ++count;
-    return count;
+    const std::string &last = entry.segments.back();
+    std::string        path = entry.key.substr(0, entry.key.size() - last.size() + key_path::base_name(last).size());
+    if(path.starts_with(key.instance))
+        path.insert(key.instance.size(), key.text);
+    return path;
 }
 
-void wrap_roots(pugi::xml_document &document, const std::string &name)
+expected<void, error> append_entry(document_builder &builder, const validated_document_entry &entry, const instance_key &key)
 {
-    std::vector<pugi::xml_node> roots;
-    for(pugi::xml_node child = document.first_child(); child;
-        child                = child.next_sibling())
-        roots.push_back(child);
-    pugi::xml_node wrapper = document.append_child(name.c_str());
-    for(const pugi::xml_node root : roots)
-        wrapper.append_move(root);
+    const bool        attribute = entry.representation == xml_representation::attribute;
+    const std::size_t elements  = entry.segments.size() - (attribute ? 1 : 0);
+    if(auto opened = builder.open(entry.key, entry.segments, elements, path_when_read(entry, key)); !opened)
+        return opened;
+    if(attribute)
+        builder.put_attribute(entry.segments.back(), entry.values.front());
+    else
+        builder.put_value(entry.values.front());
+    return {};
 }
 
 }
@@ -181,16 +106,12 @@ expected<void, error> validate_primary_cardinality(
 expected<std::string, error> render_validated_document(
         const validated_document_plan &plan)
 {
-    pugi::xml_document document;
+    const instance_key key = key_of(plan);
+    document_builder   builder(plan.space_name);
     for(const validated_document_entry &entry : plan.entries)
-        if(auto appended = append_entry(document, entry); !appended)
+        if(auto appended = append_entry(builder, entry, key); !appended)
             return unexpected(std::move(appended).error());
-    std::string wrapper(plan.space_name);
-    if(wrapper.empty() && root_count(document) != 1)
-        wrapper = "config";
-    if(!wrapper.empty())
-        wrap_roots(document, wrapper);
-    return serialize_xml(document, pugi::format_default);
+    return builder.text(pugi::format_default);
 }
 
 }

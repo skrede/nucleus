@@ -52,6 +52,14 @@ nucleus_add_test(arrival_order_test LINK nucleus::xml nucleus::runtime)
 nucleus_add_test(identity_contract_test LINK nucleus::xml)
 nucleus_add_test(location_token_wiring_test LINK nucleus::xml)
 
+nucleus_add_test(xml_document_rendering_test
+    SOURCES document_rendering_test.cpp document_limits_test.cpp
+    LINK nucleus::xml nucleus::runtime)
+
+nucleus_add_test(xml_render_cost_test
+    SOURCES render_cost_test.cpp ../known_failing/strain/counted_allocation.cpp ../known_failing/replaced_allocation.cpp
+    LINK nucleus::xml nucleus::runtime)
+
 nucleus_add_test(xml_persist_test
     SOURCES persist_test.cpp persist_render_test.cpp persist_value_test.cpp
     LINK nucleus::xml)

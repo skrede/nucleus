@@ -17,28 +17,31 @@
 
 #include <string>
 #include <vector>
+#include <utility>
 #include <string_view>
 
 namespace test = nucleus::xml_persist_test;
 
-TEST_CASE("emit_document wraps a multi-root config so its own reader accepts it",
+TEST_CASE("emit_document writes a multi-root config only under a space name",
           "[persist][emit]")
 {
     const nucleus::config config = test::checked_config(
             {{"alpha/x", "1"}, {"beta/y", "2"}});
-    const auto rendered = nucleus::xml::render_document_schema_blind(config);
-    REQUIRE(rendered);
+    const auto refused = nucleus::xml::render_document_schema_blind(config);
+    REQUIRE_FALSE(refused);
+    CHECK(refused.error().code == nucleus::errc::malformed_source);
+    CHECK(refused.error().message.find("give a space name") != std::string::npos);
 
-    nucleus::config_space_builder builder;
-    REQUIRE(builder.register_schema("config/alpha/x"));
-    REQUIRE(builder.register_schema("config/beta/y"));
-    const nucleus::config_space space    = nucleus::builder_result_test::built(builder);
-    const auto                  reloaded = nucleus::load_config(
-            space, nucleus::source_stack{},
-            test::document_options(rendered.value()));
+    const auto rendered = nucleus::xml::render_document_schema_blind(config, "site");
+    REQUIRE(rendered);
+    auto source = test::xml_of(rendered.value());
+    source.with_space_name("site");
+    const auto reloaded = nucleus::load_config(
+            nucleus::config_space{}, nucleus::source_stack{std::move(source)});
     REQUIRE(reloaded);
-    REQUIRE(reloaded->get("config/alpha/x") == "1");
-    REQUIRE(reloaded->get("config/beta/y") == "2");
+    REQUIRE(reloaded->keys() == config.keys());
+    REQUIRE(reloaded->get("alpha/x") == "1");
+    REQUIRE(reloaded->get("beta/y") == "2");
 }
 
 TEST_CASE("emit_document + load round-trip preserves a bare single-root leaf",
@@ -56,21 +59,27 @@ TEST_CASE("emit_document + load round-trip preserves a bare single-root leaf",
     REQUIRE(reloaded->get("port") == "8080");
 }
 
-TEST_CASE("emit_document wraps an empty config so its own reader accepts it",
+TEST_CASE("emit_document writes an empty config only under a space name",
           "[persist][emit]")
 {
     const nucleus::config         config;
     nucleus::config_space_builder builder;
     REQUIRE(builder.register_element(
             nucleus::element("config", nucleus::anchor::root())));
-    const nucleus::config_space space    = nucleus::builder_result_test::built(builder);
-    const auto                  rendered = nucleus::xml::render_document(config, space);
-    REQUIRE(rendered);
+    const nucleus::config_space space   = nucleus::builder_result_test::built(builder);
+    const auto                  refused = nucleus::xml::render_document(config, space);
+    REQUIRE_FALSE(refused);
+    CHECK(refused.error().code == nucleus::errc::malformed_source);
+    CHECK(refused.error().message.find("give a space name") != std::string::npos);
 
+    const auto rendered = nucleus::xml::render_document(config, space, "site");
+    REQUIRE(rendered);
+    auto source = test::xml_of(rendered.value());
+    source.with_space_name("site");
     const auto reloaded = nucleus::load_config(
-            space, nucleus::source_stack{},
-            test::document_options(rendered.value()));
+            space, nucleus::source_stack{std::move(source)});
     REQUIRE(reloaded);
+    CHECK(reloaded->empty());
 }
 
 TEST_CASE("a whitespace-only value round-trips on the named-space path",

@@ -1,5 +1,6 @@
 #include "nucleus/xml/xml_grammar.h"
 #include "nucleus/xml/xml_rendering.h"
+#include "nucleus/xml/document_builder.h"
 
 #include "nucleus/error.h"
 #include "nucleus/format.h"
@@ -8,10 +9,14 @@
 
 #include "nucleus/schema/schema.h"
 
+#include "nucleus/keyspace/key_path.h"
+#include "nucleus/keyspace/ordinal_sort_key.h"
+
 #include <string>
 #include <vector>
 #include <cstddef>
 #include <utility>
+#include <algorithm>
 #include <string_view>
 
 namespace nucleus::xml {
@@ -35,14 +40,6 @@ private:
     std::string &m_output;
 };
 
-pugi::xml_node child_or_append(pugi::xml_node parent, const std::string &name)
-{
-    const pugi::xml_node existing = parent.child(name.c_str());
-    if(existing)
-        return existing;
-    return parent.append_child(name.c_str());
-}
-
 std::string join_values(const std::vector<std::string> &values)
 {
     std::string joined;
@@ -55,37 +52,20 @@ std::string join_values(const std::vector<std::string> &values)
     return joined;
 }
 
-void append_template_element(pugi::xml_document   &document,
-                             const schema_element &element)
+struct declared_element
 {
-    pugi::xml_node                 current  = document.root();
-    const std::vector<std::string> segments = element.declared_path().segments();
-    for(const std::string &segment : segments)
-        current = child_or_append(current, segment);
-    if(!element.allowed_values.empty())
-        current.append_attribute("allowed").set_value(
-                join_values(element.allowed_values).c_str());
-}
+    key_path                 path;
+    std::vector<std::string> allowed_values;
+};
 
-std::size_t root_count(const pugi::xml_document &document)
+std::vector<declared_element> elements_in_order(const config_space &space)
 {
-    std::size_t count = 0;
-    for(pugi::xml_node child = document.first_child(); child;
-        child                = child.next_sibling())
-        if(child.type() == pugi::node_element)
-            ++count;
-    return count;
-}
-
-void wrap_roots(pugi::xml_document &document, const std::string &name)
-{
-    std::vector<pugi::xml_node> roots;
-    for(pugi::xml_node child = document.first_child(); child;
-        child                = child.next_sibling())
-        roots.push_back(child);
-    pugi::xml_node wrapper = document.append_child(name.c_str());
-    for(const pugi::xml_node root : roots)
-        wrapper.append_move(root);
+    std::vector<declared_element> elements;
+    for(const schema_element &element : space.schema_elements())
+        elements.push_back({element.declared_path(), element.allowed_values});
+    std::ranges::stable_sort(elements, {}, [](const declared_element &element)
+                             { return ordinal_sort_key(element.path.str()); });
+    return elements;
 }
 
 expected<void, error> validate_template_element(const schema_element &element)
@@ -159,16 +139,16 @@ expected<std::string, error> render_xml_template(
 {
     if(auto valid = validate_template(space, space_name); !valid)
         return unexpected(std::move(valid).error());
-    pugi::xml_document document;
-    for(const schema_element &element : space.schema_elements())
-        append_template_element(document, element);
-    std::string wrapper(space_name);
-    if(wrapper.empty() && root_count(document) != 1)
-        wrapper = "config";
-    if(!wrapper.empty())
-        wrap_roots(document, wrapper);
-    return serialize_xml(document,
-                         pugi::format_default | pugi::format_no_declaration);
+    document_builder builder{std::string(space_name)};
+    for(const declared_element &element : elements_in_order(space))
+    {
+        const std::string path = element.path.str();
+        if(auto opened = builder.open(path, element.path.segments(), element.path.size(), path); !opened)
+            return unexpected(std::move(opened).error());
+        if(!element.allowed_values.empty())
+            builder.put_attribute("allowed", join_values(element.allowed_values));
+    }
+    return builder.text(pugi::format_default | pugi::format_no_declaration);
 }
 
 }

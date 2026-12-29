@@ -98,9 +98,6 @@ inline std::optional<std::string> reload_violation(const config &first, const xm
     const expected<std::string, error> emitted = at.open ? xml::render_document_schema_blind(first, name) : xml::render_document(first, space_of(at), name);
     if(!emitted)
         return refusal_violation(emitted.error().message);
-    // Without a space name an empty configuration is emitted as `<config />`, which reads as a value of its own.
-    if(first.empty() && !at.named)
-        return std::nullopt;
     const load_result again  = loaded(*emitted, at);
     const std::string before = shown_values(first), after = outcome(again);
     if(before != after && !lacks_selected_key(first, again, at))
