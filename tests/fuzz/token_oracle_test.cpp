@@ -15,10 +15,12 @@ using nucleus::fuzz::byte_ceiling;
 using nucleus::fuzz::differential_violation;
 using nucleus::fuzz::first_pass_space;
 using nucleus::fuzz::leak_violation;
+using nucleus::fuzz::nesting_violation;
 using nucleus::fuzz::no_token_is_text;
 using nucleus::fuzz::outcome_in;
 using nucleus::fuzz::quotes_a_dollar;
 using nucleus::fuzz::refusal_violation;
+using nucleus::fuzz::scanned_arms;
 using nucleus::fuzz::scanned_token;
 using nucleus::fuzz::scanned_tokens;
 using nucleus::fuzz::shown;
@@ -65,6 +67,14 @@ TEST_CASE("the reader of the token oracle respects quotes and nested braces", "[
     CHECK(quotes_a_dollar("${abs:a ?? \"${b}\"}"));
     CHECK(quotes_a_dollar("it's ${b}"));
     CHECK_FALSE(quotes_a_dollar("'a' ${b} \"it's\" ${c}"));
+}
+
+TEST_CASE("the reader of the token oracle splits arms outside quotes, nested tokens and lists", "[fuzz]")
+{
+    CHECK(scanned_arms("abs:a ?? 'x ?? y' ?? f(a ?? b)") == std::vector{"abs:a"sv, "'x ?? y'"sv, "f(a ?? b)"sv});
+    CHECK(scanned_arms("abs:${a ?? b}??\t(')' ?? ${)} ?? ()) ?? c") == std::vector{"abs:${a ?? b}"sv, "(')' ?? ${)} ?? ())"sv, "c"sv});
+    CHECK(scanned_arms("abs:a ?? f(b ?? c") == std::vector{"abs:a"sv, "f(b ?? c"sv});
+    CHECK(scanned_arms("abs:a ?? ") == std::vector{"abs:a"sv, ""sv});
 }
 
 TEST_CASE("the differential oracle judges only what both passes read alike", "[fuzz]")
@@ -127,6 +137,23 @@ TEST_CASE("a token that survives a load is reported", "[fuzz]")
     CHECK(leak_violation(at, loaded("x$")) == std::nullopt);
     CHECK(leak_violation(at, refused("nested token '${abs:a/b}'")) == std::nullopt);
     CHECK(leak_violation(plain("${abs:a/n ?? \"${b}\"}"), loaded("${b}")) == std::nullopt);
+}
+
+TEST_CASE("a load that drops a nested token is reported", "[fuzz]")
+{
+    for(const std::string_view value : {R"(${abs:a/${abs:a/sel} ?? "x"})"sv, "${abs:a/b ?? ${abs:a/sel}}"sv, R"(${abs:a/none ?? pre"${abs:a/b}"})"sv, R"(${abs:a ?? (x ?? "${b}")})"sv})
+    {
+        CAPTURE(value);
+        CHECK(nesting_violation(plain(value), loaded("x")) == "a nested token that has to be refused loads: loaded: a/v='x'");
+        CHECK(nesting_violation(plain("x", value), loaded("x")));
+        CHECK(nesting_violation(plain(value), refused("a reason")) == std::nullopt);
+    }
+    for(const std::string_view value : {R"(${abs:a/none ?? "${abs:a/b}"})"sv, "${string.concat(values=[${abs:a/b},c])}"sv, "${host.a ?? ${abs:b}}"sv,
+                                        "${host.a}${abs:a/${abs:b}}"sv, "x"sv, "${abs:a/${abs:b}"sv})
+    {
+        CAPTURE(value);
+        CHECK(nesting_violation(plain(value), loaded("x")) == std::nullopt);
+    }
 }
 
 TEST_CASE("a value above its input and the byte ceiling is reported", "[fuzz]")

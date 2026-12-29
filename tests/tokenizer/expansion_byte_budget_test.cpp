@@ -170,7 +170,7 @@ TEST_CASE("a name that a path gives by a token cannot pass either budget", "[tok
     check_refused(load_layers(servers(), two, {.expansion_budget = 1}), "substitution budget (1) exceeded");
 }
 
-TEST_CASE("an instance that is not selected cannot fail a load through the byte budget", "[tokenizer][byte-budget][unique]")
+TEST_CASE("the references of an instance that is not selected do not count toward the byte budget of the load", "[tokenizer][byte-budget][unique]")
 {
     const layers content{{{"cluster/server/a/port", "1"}, {"cluster/server/a/user", "${rel:port}"}, {"cluster/server/b/port", thousand}, {"cluster/server/b/user", "${rel:port}"}}};
     CHECK(outcome(load_layers(servers(), content, {.selection = "a", .expansion_byte_budget = 1})) == "loaded cluster/server/port=1 cluster/server/user=1");

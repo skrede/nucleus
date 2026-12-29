@@ -17,6 +17,7 @@ nucleus_add_test(reference_fallback_test
 nucleus_add_test(nested_arm_refusal_test LINK nucleus::runtime)
 nucleus_add_test(key_segment_token_test LINK nucleus::runtime nucleus::argv)
 nucleus_add_test(expansion_byte_budget_test LINK nucleus::runtime)
+nucleus_add_test(name_preview_budget_test LINK nucleus::runtime)
 nucleus_add_test(builtin_output_size_test)
 nucleus_add_test(builtin_output_cap_test
     SOURCES builtin_output_cap_test.cpp ../known_failing/process/capped_allocation.cpp ../known_failing/replaced_allocation.cpp

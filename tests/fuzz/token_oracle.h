@@ -6,6 +6,7 @@
 #include "fuzz/refusal_oracle.h"
 
 #include <string>
+#include <vector>
 #include <cstddef>
 #include <optional>
 #include <algorithm>
@@ -81,6 +82,31 @@ inline std::optional<std::string> leak_violation(const token_case &at, const tok
     return "a loaded value holds a token: " + shown(seen);
 }
 
+inline bool names_a_path(const scanned_token &token)
+{
+    return token.body.starts_with("abs:") || token.body.starts_with("rel:");
+}
+
+inline bool holds_a_refused_arm(const scanned_token &token)
+{
+    return token.closed && std::ranges::any_of(scanned_arms(token.body), [](std::string_view arm)
+                                               { return holds(arm, "${") && !is_one_quoted_run(arm); });
+}
+
+// The first pass leaves only a token that names a path alone; beside any other, the second reads a text that the first has changed.
+inline bool has_to_be_refused(std::string_view field)
+{
+    const std::vector<scanned_token> tokens = scanned_tokens(field);
+    return std::ranges::all_of(tokens, names_a_path) && std::ranges::any_of(tokens, holds_a_refused_arm);
+}
+
+inline std::optional<std::string> nesting_violation(const token_case &at, const token_outcome &seen)
+{
+    if(seen.refusal || std::ranges::none_of(at.fields, has_to_be_refused))
+        return std::nullopt;
+    return "a nested token that has to be refused loads: " + shown(seen);
+}
+
 inline std::optional<std::string> size_violation(const token_case &at, const token_outcome &seen)
 {
     std::size_t given = 0;
@@ -98,6 +124,8 @@ inline std::optional<std::string> outcome_violation(const token_case &at, const 
         return refusal_violation(*seen.refusal);
     if(std::optional<std::string> leak = leak_violation(at, seen))
         return leak;
+    if(std::optional<std::string> nesting = nesting_violation(at, seen))
+        return nesting;
     return size_violation(at, seen);
 }
 
