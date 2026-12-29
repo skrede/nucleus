@@ -19,8 +19,10 @@
 #include "nucleus/schema/path_admission.h"
 #include "nucleus/schema/schema_registry.h"
 
+#include <set>
 #include <string>
 #include <vector>
+#include <cstdint>
 #include <utility>
 
 namespace nucleus {
@@ -72,15 +74,19 @@ public:
     {
         for(const auto &[list, form] : m_layers.lists().forms())
         {
-            if(form.stored.empty())
+            // Plain entries replaced the lower list as they arrived, so only an override can still ask for them.
+            if(!form.indexed && !overrides.any_list_override())
+                continue;
+            const std::set<std::uint64_t> ordinals = form.indexed ? form.stored : minted(list);
+            if(ordinals.empty())
                 continue;
             const key_path    unit     = key_path::parse(list).value();
             const std::string declared = m_schema.canonical_text(unit);
             if(keyed.collection_of(declared) != nullptr)
                 continue;
             if(overrides.may_override(declared, layer))
-                overrides.keep({list, form.stored, layer.rank, layer.inheritance_layer.has_value(), false});
-            else if(gives_whole_list(form.stored))
+                overrides.keep({list, ordinals, layer.rank, layer.inheritance_layer.has_value(), false, form.indexed});
+            else if(form.indexed && gives_whole_list(ordinals))
                 sweep_once(declared, unit, true, layer);
         }
     }
@@ -89,6 +95,16 @@ private:
     layer_fold            &m_layers;
     repeated_sweep        &m_sweep;
     const schema_registry &m_schema;
+
+    std::set<std::uint64_t> minted(const std::string &list) const
+    {
+        std::set<std::uint64_t> ordinals;
+        const auto             &next = m_layers.state().leaf_ordinals;
+        if(const auto at = next.find(list); at != next.end())
+            for(std::uint64_t i = 0; i != at->second; ++i)
+                ordinals.insert(ordinals.end(), i);
+        return ordinals;
+    }
 
     expected<void, resolve_fold_error>
     sweep_and_store(entry_site &site, std::string &text)

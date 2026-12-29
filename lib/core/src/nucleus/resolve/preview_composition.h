@@ -1,12 +1,12 @@
 #ifndef HPP_GUARD_NUCLEUS_RESOLVE_PREVIEW_COMPOSITION_H
 #define HPP_GUARD_NUCLEUS_RESOLVE_PREVIEW_COMPOSITION_H
 
+#include "nucleus/resolve/ordinal_patch.h"
 #include "nucleus/resolve/resolve_types.h"
 #include "nucleus/resolve/strain_ledger.h"
 #include "nucleus/resolve/container_marks.h"
 #include "nucleus/resolve/leaf_list_forms.h"
 #include "nucleus/resolve/override_index.h"
-#include "nucleus/resolve/ordinal_patches.h"
 #include "nucleus/resolve/preview_content.h"
 #include "nucleus/resolve/composed_content.h"
 #include "nucleus/resolve/displaced_values.h"

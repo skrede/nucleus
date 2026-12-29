@@ -118,6 +118,15 @@ with a plain ordinal still applies on top of a list that the instance gives whol
 selected, `--cluster-server-a-node[0]-tag[0]=x` and `--cluster-server-node-0-tag[1]=y` in one
 such document load `x` and `y`, where `node[0]` in the second flag leaves `x` alone.
 
+A flag for the list without any ordinal, `--cluster-node-0-tag=y`, gives the whole list too: over
+the tags `a` and `b`, and over an instance without tags, it leaves `y` alone, stored as `tag[0]`.
+Repeated, it gives one element per flag in the order of the flags, and a higher argv layer
+replaces the list of a lower one. Beside flags of one layer that spell the instance in brackets,
+the elements of those come first, whatever the order of the flags:
+`--cluster-node-0-tag=y` with `--cluster-node[0]-tag=z` gives `z` and `y`. One layer uses
+one form for a list, so an element ordinal beside such a flag, as in `--cluster-node-0-tag=y`
+with `--cluster-node[0]-tag[1]=z`, is refused with `errc::layering_violation`.
+
 An override ranks like its argv layer. When a higher layer supplies the instance, one
 around it or the whole list, the override is dropped, even if the slot it names no longer exists.
 Every other ordinal out of range is refused.
@@ -134,11 +143,11 @@ the two spellings of an ordinal therefore count differently:
 - A bracketed ordinal counts as the layers wrote it, in front of a plain one and behind it as
   well. Over the same nodes `--cluster-server-node[4]-port=9` names the second one.
 
-The element of a leaf list takes a bracketed ordinal only. It names the same element however the
-instance around it is spelled. Over `cluster/node[0]/{label=L, tag[2]=a, tag[5]=b}`, both
-`--cluster-node-0-tag[2]=p` and `--cluster-node[0]-tag[2]=p` give the tags `p` and `b`. Over
-`cluster/node[0]/tag=a` and under a higher layer's `cluster/node[0]/tag[5]=z`, `tag[1]=p` in
-either flag gives `a`, `p` and `z`.
+A flag for one element of a leaf list takes the ordinal of the element in brackets only. It names
+the same element however the instance around it is spelled. Over
+`cluster/node[0]/{label=L, tag[2]=a, tag[5]=b}`, both `--cluster-node-0-tag[2]=p` and
+`--cluster-node[0]-tag[2]=p` give the tags `p` and `b`. Over `cluster/node[0]/tag=a` and under a
+higher layer's `cluster/node[0]/tag[5]=z`, `tag[1]=p` in either flag gives `a`, `p` and `z`.
 
 An instance that a flag adds by a bracket closes up with the others where the container does. Over
 `cluster/server/a/node[0]/{port=1, way[0]/port=2}`, `--cluster-server-node-0-way[5]-port=9`

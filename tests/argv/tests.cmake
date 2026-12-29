@@ -10,6 +10,7 @@ nucleus_add_test(doubled_ordinal_test LINK nucleus::argv nucleus::runtime nucleu
 nucleus_add_test(override_list_test LINK nucleus::argv nucleus::runtime)
 nucleus_add_test(override_two_form_list_test LINK nucleus::argv nucleus::runtime)
 nucleus_add_test(bracketed_flag_test LINK nucleus::argv nucleus::runtime)
+nucleus_add_test(whole_list_flag_test LINK nucleus::argv nucleus::runtime)
 
 if(NUCLEUS_BUILD_SOURCE_XML)
     nucleus_add_test(source_test LINK nucleus::argv nucleus::xml nucleus::runtime)

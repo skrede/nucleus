@@ -3,9 +3,9 @@
 
 #include "nucleus/resolve/cli_ordinal.h"
 #include "nucleus/resolve/given_lists.h"
+#include "nucleus/resolve/ordinal_patch.h"
 #include "nucleus/resolve/resolve_types.h"
 #include "nucleus/resolve/leaf_list_forms.h"
-#include "nucleus/resolve/ordinal_patches.h"
 #include "nucleus/resolve/composed_content.h"
 #include "nucleus/resolve/content_admission.h"
 #include "nucleus/resolve/keyed_merge_state.h"

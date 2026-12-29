@@ -118,6 +118,27 @@ load_shape shared_list(std::size_t count)
     return shape;
 }
 
+load_shape plain_flags_for_one_list(std::size_t count)
+{
+    return {{{"node[0]/tag", "v"}}, std::vector<std::string>(count, "--cluster-node-0-tag=w"), count};
+}
+
+// One list that n plain flags give, a bracket spelling its instance in every other one.
+load_shape doubly_spelled_list(std::size_t count)
+{
+    load_shape shape = one_list_each(1, "node", "tag");
+    for(std::size_t i = 0; i != count; ++i)
+        shape.flags.emplace_back(i % 2 == 0 ? "--cluster-node-0-tag=w" : "--cluster-node[0]-tag=w");
+    shape.loaded = count;
+    return shape;
+}
+
+// The list that n plain flags give two servers.
+load_shape shared_appended_list(std::size_t count)
+{
+    return {{{"server[0]/node[0]/port", "1"}, {"server[1]/node[0]/port", "1"}}, std::vector<std::string>(count, "--cluster-server-node-0-tag=w"), 2 * count + 2};
+}
+
 std::uint64_t allocations_to_load(load_shape shape)
 {
     const config_space  space = list_space();
@@ -161,6 +182,13 @@ TEST_CASE("replacing n lists by ordinals that run from zero costs linear work", 
     check_linear(plainly_replaced_lists);
     check_linear(shared_list);
     check_linear(excused_lists);
+}
+
+TEST_CASE("n plain flags for one list cost linear work", "[schema][leaf_list][cost]")
+{
+    check_linear(plain_flags_for_one_list);
+    check_linear(doubly_spelled_list);
+    check_linear(shared_appended_list);
 }
 
 TEST_CASE("loading n lists of plain entries costs linear work", "[schema][leaf_list][cost]")

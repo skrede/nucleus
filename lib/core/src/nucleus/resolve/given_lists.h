@@ -30,6 +30,7 @@ struct stored_elements
     bool                    chain;
     // Whether the instance that the load composes only inherits them.
     bool inherited;
+    bool indexed;
 };
 
 // What the overrides change, before its ordinals close up. `closing` names the declared collections that will. `inherited` holds the
@@ -60,6 +61,8 @@ public:
     }
 
     void give(const std::string &list, std::size_t precedence, const std::set<std::uint64_t> &ordinals) { m_given[list][precedence].insert(ordinals.begin(), ordinals.end()); }
+
+    const std::set<std::uint64_t> &given(const std::string &list, std::size_t precedence) { return m_given[list][precedence]; }
 
     void replace_whole(overridden_content &content)
     {

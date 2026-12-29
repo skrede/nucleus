@@ -290,6 +290,16 @@ additions. Entries describe behavior, not internals.
   failure. The flags of one argv layer count together, however they spell the instance. Give the
   other elements too, `--cluster-node-0-tag[1]=b`, to keep them. A flag for a later element alone,
   `--cluster-node-0-tag[1]=z`, replaces that one as before.
+- **A flag without an element ordinal now gives a list behind a plain ordinal whole.** Over
+  `cluster/node[0]/tag=a, cluster/node[0]/tag=b`, `--cluster-node-0-tag=y` loads the tag `y`
+  alone, and the flag repeated with `z` loads `y` and `z`. Under 0.4.2 it was refused with
+  `errc::schema_violation` for two storage shapes; this turns a failure into a clean load. Over an
+  instance without tags 0.4.2 stored the value at `cluster/node[0]/tag`, without an ordinal, and of
+  a repeated flag it kept the last value only. The values are now at `tag[0]`, `tag[1]` and so on
+  &mdash; a silent value change. Read the list by its ordinals. Beside `--cluster-node[0]-tag=x` in
+  one layer the list is `x` and `y`, where 0.4.2 refused the load. An element ordinal beside the
+  flag, `--cluster-node-0-tag[1]=z`, is refused as before, now with `errc::layering_violation`
+  &mdash; a changed error code.
 - **An instance that a flag adds behind a plain ordinal now closes up with the others.** This
   concerns a repeated container that the selected instance writes into. Over
   `cluster/server/a/node[0]/{port=1, way[0]/port=2}`, `--cluster-server-node-0-way[5]-port=9`

@@ -67,9 +67,14 @@ public:
             at->second.stored.insert(key_path::ordinal_of(std::string_view(path).substr(path.rfind(key_path::separator) + 1)));
         if(first || at->second.indexed == indexed)
             return {};
-        return unexpected(error{errc::layering_violation, nucleus::format("source '{}': entries '{}' and '{}' address repeated field '{}' in two forms; "
-                                                                          "one layer uses one form for a list: explicit ordinals or plain entries",
-                                                                          label, at->second.first_path, entry.path, at->first)});
+        return unexpected(given_in_two(label, at->second.first_path, entry.path, at->first));
+    }
+
+    static error given_in_two(std::string_view label, std::string_view one, std::string_view other, std::string_view list)
+    {
+        return error{errc::layering_violation, nucleus::format("source '{}': entries '{}' and '{}' address repeated field '{}' in two forms; "
+                                                               "one layer uses one form for a list: explicit ordinals or plain entries",
+                                                               label, one, other, list)};
     }
 
     // What the open layer gives of each list, by its path without an ordinal.

@@ -84,7 +84,7 @@ public:
             return unexpected(expanded.error());
         if(!m_admission.admits_key_value(parsed.value(), entry.value.text(), expanded.value()))
             return {};
-        const auto deferred = m_cli.defer(parsed.value(), m_layers.repeated_containers(), entry, expanded.value(), layer);
+        const auto deferred = m_cli.defer(parsed.value(), m_layers.repeated_containers(), m_layers.lists(), entry, expanded.value(), layer);
         if(!deferred)
             return unexpected(deferred.error());
         return deferred.value() ? note_override(entry, layer) : store(parsed.value(), entry, expanded.value(), layer);
