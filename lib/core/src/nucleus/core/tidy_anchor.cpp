@@ -47,7 +47,7 @@
 #include "nucleus/detail/flat_anchor.h"
 #include "nucleus/detail/flat_record.h"
 #include "nucleus/detail/flat_emitter.h"
-#include "nucleus/detail/unwritten_key.h"
+#include "nucleus/detail/emission_record.h"
 #include "nucleus/detail/emitter_delivery.h"
 
 #include "nucleus/diagnostics/key_suggester.h"

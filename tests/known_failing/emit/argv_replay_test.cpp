@@ -127,7 +127,7 @@ const std::vector<std::string> original_leaves{
 
 }
 
-TEST_CASE("the argv artifact of a repeated leaf replays over its base", "[known_failing][emit][!shouldfail]")
+TEST_CASE("the argv artifact of a repeated leaf replays over its base", "[emit]")
 {
     REQUIRE(replayed_leaves(flat_format::argv) == original_leaves);
 }

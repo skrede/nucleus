@@ -8,7 +8,7 @@
 #include "nucleus/format.h"
 #include "nucleus/expected.h"
 
-#include "nucleus/detail/unwritten_key.h"
+#include "nucleus/detail/emission_record.h"
 
 #include "nucleus/keyspace/value.h"
 #include "nucleus/keyspace/key_path.h"

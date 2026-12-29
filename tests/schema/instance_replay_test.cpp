@@ -26,6 +26,7 @@
 #include <vector>
 #include <sstream>
 #include <utility>
+#include <algorithm>
 
 using namespace nucleus;
 using namespace nucleus::known_failing;
@@ -37,14 +38,15 @@ using flags  = std::vector<std::string>;
 
 const values two_servers{{"a/host", "ha"}, {"a/user", "ua"}, {"b/user", "ub"}};
 
-// cluster / server (keyed by name) / {host, user (unique), node[] / port}
+// cluster / server (keyed by name) / {host, user (unique), tag[], node[] / {port, tag[]}}
 const config_space &server_space()
 {
     static const config_space space = []
     {
         const anchor server = anchor::keyspace("cluster/server");
         return sealed_space({element("cluster", anchor::root()), element("server", anchor::keyspace("cluster")), primary_key_element("name", server),
-                             element("host", server), unique_element("user", server), repeated_element("node", server), element("port", anchor::keyspace("cluster/server/node"))});
+                             element("host", server), unique_element("user", server), repeated_element("node", server), element("port", anchor::keyspace("cluster/server/node")),
+                             repeated_element("tag", server), repeated_element("tag", anchor::keyspace("cluster/server/node"))});
     }();
     return space;
 }
@@ -52,7 +54,7 @@ const config_space &server_space()
 source_handle servers(values content)
 {
     for(auto &[path, text] : content)
-        path.insert(0, "cluster/server/");
+        path.insert(0, path.starts_with('[') ? "cluster/server" : "cluster/server/");
     return source_handle(runtime_source(std::move(content)));
 }
 
@@ -99,6 +101,18 @@ void check_replay(const values &base, const std::string &selected, const std::st
 {
     const load_options options{.selection = selected};
     CHECK(replayed(servers(base), rendered(loaded(base, options)), options) == expected);
+}
+
+// Every order and either reader has to give the same, so one text stands for all of them.
+std::string replayed_in_any_order(const values &base, flags given, const argv::emitter &form = {})
+{
+    const std::string ordered = replayed(servers(base), given, {}, form);
+    argv_source       blind(given);
+    blind.delimit_with(form.delimiter).anchor_at(form.anchor);
+    CHECK(outcome_with_reason(load_config(server_space(), source_stack(servers(base), source_handle(std::move(blind))))) == ordered);
+    std::ranges::reverse(given);
+    CHECK(replayed(servers(base), given, {}, form) == ordered);
+    return ordered;
 }
 
 argv::emitter anchored(const std::string &path) { return {{}, key_path::parse(path).value(), {}}; }
@@ -153,4 +167,26 @@ TEST_CASE("a server that is named by a reference gives its resolved name", "[sch
     CHECK(replayed(document(), expected, options) == web);
     CHECK(rendered(loaded(path, options)) == expected);
     CHECK(replayed(servers(path), expected, options) == web);
+}
+
+TEST_CASE("the flags of servers named by ordinal replay over a base with other values", "[schema][strain][replay]")
+{
+    const values      base{{"[0]/host", "old"}, {"[0]/node[0]/port", "old"}, {"[0]/node[1]/port", "old"}, {"[0]/node[1]/tag[0]", "old"}, {"[0]/tag[0]", "old"}, {"[1]/host", "old"}};
+    const values      content{{"[0]/host", "h"}, {"[0]/node[0]/port", "1"}, {"[0]/node[1]/port", "2"}, {"[0]/node[1]/tag[0]", "a"}, {"[0]/tag[0]", "b"}, {"[1]/host", "i"}};
+    const load_result from = loaded(content);
+    CHECK(rendered(from) == flags{"--cluster-server[0]-host=h", "--cluster-server[0]-node-0-port=1", "--cluster-server[0]-node-1-port=2", "--cluster-server[0]-node-1-tag[0]=a", "--cluster-server[0]-tag[0]=b", "--cluster-server[1]-host=i"});
+    for(const argv::emitter &form : {argv::emitter{}, anchored("cluster"), argv::emitter{cli_delimiter::parse("__").value(), {}, {}}})
+        CHECK(replayed_in_any_order(base, rendered(from, form), form) == outcome(from));
+}
+
+// docs/cli-grammar.md, "Flat replay and repeated anchors".
+TEST_CASE("a list in the flags replaces a longer one of the base", "[schema][strain][replay]")
+{
+    const values longer{{"a/tag[0]", "x"}, {"a/tag[1]", "y"}, {"a/tag[2]", "z"}};
+    const flags  selected = rendered(loaded({{"a/tag[0]", "n"}}, {.selection = "a"}));
+    CHECK(selected == flags{"--cluster-server-name=a", "--cluster-server-tag[0]=n"});
+    CHECK(replayed(servers(longer), selected, {.selection = "a"}) == "loaded cluster/server/name=a cluster/server/tag[0]=n");
+    const values several{{"[0]/node[0]/tag[0]", "x"}, {"[0]/node[0]/tag[1]", "y"}, {"[0]/tag[0]", "z"}, {"[0]/tag[1]", "w"}};
+    const flags  numbered = rendered(loaded({{"[0]/node[0]/tag[0]", "n"}, {"[0]/tag[0]", "m"}}));
+    CHECK(replayed_in_any_order(several, numbered) == "loaded cluster/server[0]/node[0]/tag[0]=n cluster/server[0]/tag[0]=m");
 }

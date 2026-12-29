@@ -94,8 +94,8 @@ TEST_CASE("an anchored argv document renders keys relative to the anchor", "[emi
                                          nucleus::key_path::parse("server").value()));
     const std::string args = out.str();
     REQUIRE(args.find("--host=localhost") != std::string::npos);
-    REQUIRE(args.find("--tag-0=alpha") != std::string::npos);
-    REQUIRE(args.find("--tag-1=beta") != std::string::npos);
+    REQUIRE(args.find("--tag[0]=alpha") != std::string::npos);
+    REQUIRE(args.find("--tag[1]=beta") != std::string::npos);
     REQUIRE(args.find("--server") == std::string::npos);
 }
 
@@ -113,8 +113,21 @@ TEST_CASE("env and args emit one flat line per resolved value", "[emit][seam]")
     std::ostringstream args_out;
     REQUIRE(nucleus::argv::emit_document(config, args_out));
     const std::string args = args_out.str();
-    REQUIRE(args.find("--server-tag-0=alpha") != std::string::npos);
-    REQUIRE(args.find("--server-tag-1=beta") != std::string::npos);
+    REQUIRE(args.find("--server-tag[0]=alpha") != std::string::npos);
+    REQUIRE(args.find("--server-tag[1]=beta") != std::string::npos);
+}
+
+TEST_CASE("argv output writes the ordinal of a list element in brackets and that of a container plain", "[emit][seam]")
+{
+    const auto made = nucleus::config::from_values(
+            {{"cluster/node[0]/port", "0"}, {"cluster/node[0]/tag[0]", "a"}, {"cluster/node[0]/tag[1]", "b"}, {"cluster/node[1]/port", "1"}});
+    REQUIRE(made);
+    const nucleus::key_path node = nucleus::key_path::parse("cluster/node").value();
+    CHECK(nucleus::argv::render_document(made.value()).value() ==
+          "--cluster-node-0-port=0\n--cluster-node-0-tag[0]=a\n--cluster-node-0-tag[1]=b\n--cluster-node-1-port=1\n");
+    CHECK(nucleus::argv::render_document(made.value(), {}, node).value() == "--0-port=0\n--0-tag[0]=a\n--0-tag[1]=b\n--1-port=1\n");
+    CHECK(nucleus::argv::render_document(made.value(), nucleus::cli_delimiter::parse("__").value(), node).value() ==
+          "--0__port=0\n--0__tag[0]=a\n--0__tag[1]=b\n--1__port=1\n");
 }
 
 TEST_CASE("xml projects the SAME space into nested tree markup", "[emit][seam]")

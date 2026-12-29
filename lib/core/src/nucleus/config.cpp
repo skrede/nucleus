@@ -50,18 +50,18 @@ config::config(std::map<std::string, std::string> values, provenance origins)
 {
 }
 
-config::config(std::map<std::string, std::string>   values,
-               std::map<std::string, std::any>      typed,
-               provenance                           origins,
-               std::vector<degradation>             degraded,
-               std::optional<detail::unwritten_key> unwritten)
+config::config(std::map<std::string, std::string> values,
+               std::map<std::string, std::any>    typed,
+               provenance                         origins,
+               std::vector<degradation>           degraded,
+               detail::emission_record            record)
         : m_values(std::make_move_iterator(values.begin()),
                    std::make_move_iterator(values.end()))
         , m_typed(std::make_move_iterator(typed.begin()),
                   std::make_move_iterator(typed.end()))
         , m_provenance(std::move(origins))
         , m_degradations(std::move(degraded))
-        , m_unwritten_key(std::move(unwritten))
+        , m_emission_record(std::move(record))
 {
 }
 
@@ -76,9 +76,9 @@ expected<config, error> config::from_values(
     return config(std::move(values), std::move(origins));
 }
 
-const detail::unwritten_key *detail::unwritten_key_of(const config &loaded)
+const detail::emission_record &detail::emission_record_of(const config &loaded)
 {
-    return loaded.m_unwritten_key ? &*loaded.m_unwritten_key : nullptr;
+    return loaded.m_emission_record;
 }
 
 config_node config::root() const

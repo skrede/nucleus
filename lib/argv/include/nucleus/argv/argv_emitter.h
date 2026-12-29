@@ -9,7 +9,7 @@
 #include "nucleus/config_space.h"
 
 #include "nucleus/detail/flat_emitter.h"
-#include "nucleus/detail/unwritten_key.h"
+#include "nucleus/detail/emission_record.h"
 #include "nucleus/detail/emitter_delivery.h"
 
 #include "nucleus/schema/cli_flag.h"
@@ -40,9 +40,9 @@ inline expected<std::string, error> render_template(
 {
     return nucleus::detail::render_flat_template(
             space, detail::render_prefix(delimiter, space_name), anchor,
-            [&delimiter](const key_path &path)
+            [&delimiter](const key_path &concrete, const key_path &path)
             {
-                return detail::render_argv_key(path, delimiter);
+                return detail::render_argv_key(concrete, path, {}, delimiter);
             });
 }
 
@@ -50,13 +50,15 @@ inline expected<std::string, error> render_document(
         const config &config, const cli_delimiter &delimiter = {},
         const key_path &anchor = {}, std::string_view space_name = {})
 {
+    const nucleus::detail::emission_record &record = nucleus::detail::emission_record_of(config);
+    const key_path                          keyed  = key_path::parse(record.keyed_container).value_or(key_path{});
     return nucleus::detail::render_flat_document(
             config, detail::render_prefix(delimiter, space_name), anchor,
-            [&delimiter](const key_path &path)
+            [&delimiter, &keyed](const key_path &concrete, const key_path &path)
             {
-                return detail::render_argv_key(path, delimiter);
+                return detail::render_argv_key(concrete, path, keyed, delimiter);
             },
-            nucleus::detail::unwritten_key_of(config));
+            record.unwritten ? &*record.unwritten : nullptr);
 }
 
 inline expected<void, error> emit_template(

@@ -6,7 +6,7 @@
 #include "nucleus/expected.h"
 #include "nucleus/config_node.h"
 
-#include "nucleus/detail/unwritten_key.h"
+#include "nucleus/detail/emission_record.h"
 
 #include "nucleus/config_source/degradation.h"
 
@@ -152,15 +152,15 @@ public:
 private:
     friend class config_node;
     friend class resolution_context;
-    friend const detail::unwritten_key *detail::unwritten_key_of(const config &loaded);
+    friend const detail::emission_record &detail::emission_record_of(const config &loaded);
 
     config(std::map<std::string, std::string> values, provenance origins);
 
-    config(std::map<std::string, std::string>   values,
-           std::map<std::string, std::any>      typed,
-           provenance                           origins,
-           std::vector<degradation>             degraded,
-           std::optional<detail::unwritten_key> unwritten);
+    config(std::map<std::string, std::string> values,
+           std::map<std::string, std::any>    typed,
+           provenance                         origins,
+           std::vector<degradation>           degraded,
+           detail::emission_record            record);
 
     struct repeated_container_crossing
     {
@@ -281,7 +281,7 @@ private:
     std::map<std::string, std::any, std::less<>> m_typed;
     provenance                                   m_provenance;
     std::vector<degradation>                     m_degradations;
-    std::optional<detail::unwritten_key>         m_unwritten_key;
+    detail::emission_record                      m_emission_record;
 };
 
 // config_node method bodies -- defined here so they have access to the full

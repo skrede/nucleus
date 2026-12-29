@@ -4,7 +4,7 @@
 #include "nucleus/detail/expected.h"
 #include "nucleus/detail/flat_anchor.h"
 #include "nucleus/detail/flat_record.h"
-#include "nucleus/detail/unwritten_key.h"
+#include "nucleus/detail/emission_record.h"
 
 #include "nucleus/error.h"
 #include "nucleus/config.h"
@@ -31,7 +31,8 @@ namespace nucleus::detail {
 
 struct selected_flat_key
 {
-    std::string concrete;
+    std::string text;
+    key_path    concrete;
     key_path    relative;
 };
 
@@ -68,7 +69,7 @@ select_flat_keys(const config &config, const key_path &anchor, const unwritten_k
             return unexpected(relative.error());
         std::optional<key_path> &relative_path = relative.value();
         if(relative_path)
-            selected.push_back({std::move(key), std::move(*relative_path)});
+            selected.push_back({std::move(key), std::move(parsed).value(), std::move(*relative_path)});
     }
     return selected;
 }
@@ -77,16 +78,16 @@ template<typename RenderKey>
 expected<flat_record, error> preflight_flat_record(
         const config &config, const selected_flat_key &key, RenderKey render_key, const unwritten_key *unwritten)
 {
-    if(auto valid = validate_flat_key(key.concrete); !valid)
+    if(auto valid = validate_flat_key(key.text); !valid)
         return unexpected(valid.error());
-    auto rendered = render_key(key.relative);
+    auto rendered = render_key(key.concrete, key.relative);
     if(!rendered)
         return unexpected(rendered.error());
     if(auto valid = validate_flat_key(rendered.value()); !valid)
         return unexpected(valid.error());
-    std::vector<std::string> values = unwritten != nullptr && unwritten->path == key.concrete ? std::vector{unwritten->name} : config.get_all(key.concrete);
+    std::vector<std::string> values = unwritten != nullptr && unwritten->path == key.text ? std::vector{unwritten->name} : config.get_all(key.text);
     for(const std::string &value : values)
-        if(auto valid = validate_flat_value(key.concrete, value); !valid)
+        if(auto valid = validate_flat_value(key.text, value); !valid)
             return unexpected(valid.error());
     return flat_record{std::move(rendered).value(), std::move(values)};
 }
@@ -136,7 +137,7 @@ expected<flat_template_record, error> preflight_flat_template_record(
 {
     if(auto valid = validate_flat_key(element.declared_path().str()); !valid)
         return unexpected(valid.error());
-    auto rendered = render_key(relative);
+    auto rendered = render_key(element.declared_path(), relative);
     if(!rendered)
         return unexpected(rendered.error());
     if(auto valid = validate_flat_key(rendered.value()); !valid)

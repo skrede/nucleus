@@ -177,7 +177,15 @@ corresponding replay forms are:
 ```text
 --cluster-node-0-port=8000  ⇄  cluster/node[0]/port = "8000"
 --cluster-node-1-port=8001  ⇄  cluster/node[1]/port = "8001"
+--cluster-node-0-tag[0]=a   ⇄  cluster/node[0]/tag[0] = "a"
+--cluster-server[0]-host=h  ⇄  cluster/server[0]/host = "h"
 ```
+
+The argv renderer writes brackets where the ordinal counts the elements of a list or the
+instances of the container with the primary key, and a plain ordinal everywhere else. Only a
+load tells it which container that is: a configuration built with `config::from_values` has its
+lists in brackets and all its containers plain, `--cluster-server-0-host=h` included, which
+[no reader takes](#ordinal-segment-rule--repeated-containers) for an instance named by ordinal.
 
 The argv renderer and source must use the same delimiter and anchor. A
 canonical repeated anchor such as `cluster/node` selects every concrete
@@ -210,7 +218,7 @@ recomputed rather than encoded in the artifact.
 
 An overlay cannot say that something in the base is gone. Where the loaded
 configuration holds less than the base, or holds it at other ordinals, the replay
-succeeds with more than was emitted. A leaf list is exempt in an environment artifact: its
+succeeds with more than was emitted. A leaf list is exempt in both artifacts: its
 ordinals run from `0`, so it replaces the [whole list](keyed-composition.md#the-three-modes) of
 the base. These two remain:
 
@@ -222,11 +230,11 @@ the base. These two remain:
 These replays are refused:
 
 - an argv artifact holding an instance that a layer above the base added, whose
-  ordinal is out of range in the base;
-- an argv artifact holding a repeated leaf: the recognizer does not know the flag
-  `--cluster-tag-0=x`;
-- an argv artifact of keyed instances named by ordinal, for the same reason:
-  `--cluster-server-0-host=h`. Their environment artifact replays;
+  plain ordinal is out of range in the base;
+- an argv artifact of keyed instances named by ordinal that is rendered under the anchor
+  of their container, `cluster/server`. The ordinal then leads the flag without a bracket,
+  `--0-host=h`, and reads as a key. Any anchor above the container, or one instance of it
+  such as `cluster/server[0]`, replays;
 - an environment artifact holding a collection merged by `merge_mode::unite`, whose
   identifiers the base already introduced;
 - an environment artifact of a selected instance whose key no source wrote, if it holds

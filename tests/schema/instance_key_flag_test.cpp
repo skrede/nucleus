@@ -62,11 +62,22 @@ std::string flags_of(const config &from, const std::string &anchored_at = {})
 // docs/cli-grammar.md, "Flat replay and repeated anchors".
 TEST_CASE("a configuration that selects no instance gets no key flag", "[schema][strain][replay]")
 {
-    CHECK(flags_of(loaded({{"cluster/server[0]/user", "u"}, {"cluster/server[1]/user", "v"}})) == "--cluster-server-0-user=u\n--cluster-server-1-user=v\n");
+    CHECK(flags_of(loaded({{"cluster/server[0]/user", "u"}, {"cluster/server[1]/user", "v"}})) == "--cluster-server[0]-user=u\n--cluster-server[1]-user=v\n");
     CHECK(flags_of(loaded({{"cluster/server/user", "u"}})) == "--cluster-server-user=u\n");
     CHECK(flags_of(loaded({{"cluster/label", "l"}})) == "--cluster-label=l\n");
     CHECK(flags_of(loaded({{"cluster/server/user", "u"}}, element("name", anchor::keyspace("cluster/server")))) == "--cluster-server-user=u\n");
     CHECK(flags_of(config::from_values({{"cluster/server/user", "u"}}).value()) == "--cluster-server-user=u\n");
+}
+
+// docs/cli-grammar.md, "Flat replay and repeated anchors".
+TEST_CASE("only the ordinal of the container that holds the primary key is written in brackets", "[schema][strain][replay]")
+{
+    const values content{{"cluster/server[0]/node[1]/port", "1"}, {"cluster/server[0]/user", "u"}};
+    CHECK(flags_of(loaded({{"cluster/server[0]/node[0]/port", "1"}, {"cluster/server[0]/user", "u"}})) ==
+          "--cluster-server[0]-node-0-port=1\n--cluster-server[0]-user=u\n");
+    CHECK(flags_of(loaded(content), "cluster") == "--server[0]-node-1-port=1\n--server[0]-user=u\n");
+    CHECK(flags_of(loaded(content), "cluster/server[0]") == "--node-1-port=1\n--user=u\n");
+    CHECK(flags_of(config::from_values({content.begin(), content.end()}).value()) == "--cluster-server-0-node-1-port=1\n--cluster-server-0-user=u\n");
 }
 
 TEST_CASE("a key that a layer wrote is rendered once, and one whose target is absent not at all", "[schema][strain][replay]")
@@ -119,12 +130,17 @@ TEST_CASE("only the flags name a server whose key no layer wrote", "[schema][str
 
 TEST_CASE("a copy and the target of a move render the flags of the original", "[schema][strain][replay]")
 {
-    const std::string flags = "--cluster-server-name=a\n--cluster-server-node-0-port=1\n--cluster-server-user=ua\n";
-    config            from  = loaded(server_a);
-    const config      copy  = from;
-    CHECK(flags_of(copy) == flags);
-    config assigned = config::from_values({}).value();
-    assigned        = copy;
-    CHECK(flags_of(assigned) == flags);
-    CHECK(flags_of(config(std::move(from))) == flags);
+    const std::vector<std::pair<values, std::string>> rows{
+            {server_a, "--cluster-server-name=a\n--cluster-server-node-0-port=1\n--cluster-server-user=ua\n"},
+            {{{"cluster/server[0]/node[0]/port", "1"}}, "--cluster-server[0]-node-0-port=1\n"}};
+    for(const auto &[content, flags] : rows)
+    {
+        config       from = loaded(content);
+        const config copy = from;
+        CHECK(flags_of(copy) == flags);
+        config assigned = config::from_values({}).value();
+        assigned        = copy;
+        CHECK(flags_of(assigned) == flags);
+        CHECK(flags_of(config(std::move(from))) == flags);
+    }
 }

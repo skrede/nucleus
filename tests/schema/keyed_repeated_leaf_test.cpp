@@ -15,6 +15,7 @@
 #include "nucleus/xml/xml_source.h"
 
 #include "nucleus/argv/argv_source.h"
+#include "nucleus/argv/argv_emitter.h"
 
 #include "nucleus/env/env_source.h"
 
@@ -126,6 +127,18 @@ TEST_CASE("argv flags repeating a leaf of a keyed instance load with its ordinal
     argv.recognize_with(recognizer_of(space));
     CHECK(outcome(load_config(space, source_stack{runtime_source(flat_fields{}), std::move(argv)})) ==
           "loaded endpoints/output[0]/name=a endpoints/output[0]/tag[0]=x endpoints/output[0]/tag[1]=y");
+}
+
+TEST_CASE("the argv artifact of a keyed collection with a repeated leaf replays over its base", "[keyed][repeated_leaf][argv]")
+{
+    const std::vector<std::string> flags{"--endpoints-output-0-name=a", "--endpoints-output-0-tag[0]=x", "--endpoints-output-0-tag[1]=y"};
+    for(const merge_mode mode : {merge_mode::unite, merge_mode::replace_by_key})
+    {
+        const config_space space  = keyed_space(mode, tag_fields);
+        const load_result  loaded = load_config(space, source_stack{output_document("a", {"x", "y"})});
+        CHECK(argv::render_document(*loaded).value() == flags[0] + "\n" + flags[1] + "\n" + flags[2] + "\n");
+        CHECK(outcome(load_config(space, source_stack{output_document("a", {"v", "w", "u"}), argv_source(flags).recognize_with(recognizer_of(space))})) == outcome(loaded));
+    }
 }
 
 TEST_CASE("a repeated leaf inside a nested ordinal container of a keyed instance keeps every value", "[keyed][repeated_leaf]")

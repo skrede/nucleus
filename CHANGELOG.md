@@ -1018,6 +1018,18 @@ additions. Entries describe behavior, not internals.
   relative path, or one through a link, that leads to a name the code page does not hold fails in
   the same way. On other systems nothing changes.
 
+### Flat emission (argv and env)
+
+- **Argv output writes the ordinal of a list element, and of a keyed instance named by ordinal,
+  in brackets.** `cluster/node[0]/tag[1]` renders as `--cluster-node-0-tag[1]=b` and, where
+  `cluster/server` holds the primary key, `cluster/server[0]/host` as
+  `--cluster-server[0]-host=h`; the ordinal of every other container stays plain
+  &mdash; changed emitted text without a diagnostic. 0.4.2 wrote `--cluster-node-0-tag-1=b` and
+  `--cluster-server-0-host=h`. Such an artifact was refused with `errc::schema_violation` when it
+  was replayed over its base, with the recognizer of the space and without; it replays now. If
+  you store argv artifacts with such flags, render them again. A configuration built with
+  `config::from_values` knows no primary key, so all its containers keep the plain ordinal.
+
 ### XML emission
 
 - **XML output without a space name is refused unless it has exactly one root element.** A
@@ -1277,11 +1289,6 @@ additions. Entries describe behavior, not internals.
   previously refused emit now succeed. A source without `duplicate_keys`, such as the
   environment, still supplies one value per repeated leaf per layer: a second value fails
   with `errc::layering_violation`, now with the text used outside a keyed collection.
-- **An argv artifact emitted from such a configuration is now refused on reload.** The
-  emitter writes the leaf with plain ordinals, as it does for a repeated leaf outside a keyed
-  collection, and the argv recognizer accepts an ordinal on a repeated leaf in brackets
-  only. Under 0.4.2 the artifact reloaded, carrying the one value the merge had kept. This
-  turns a previously clean load into a failure.
 - **A path below a keyed instance must name an instance of every repeated element on it.**
   `endpoints/output[0]/hop/host=h` (a repeated `hop` inside the output) and
   `cluster/node/output[0]/name=a` (a repeated `node` enclosing the collection) now fail with

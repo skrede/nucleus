@@ -19,14 +19,14 @@ namespace nucleus::env {
 inline expected<std::string, error> render_template(const config_space &space)
 {
     return nucleus::detail::render_flat_template(
-            space, "", {}, [](const key_path &path)
+            space, "", {}, [](const key_path &, const key_path &path)
             { return detail::render_env_key(path); });
 }
 
 inline expected<std::string, error> render_document(const config &config)
 {
     return nucleus::detail::render_flat_document(
-            config, "", {}, [](const key_path &path)
+            config, "", {}, [](const key_path &, const key_path &path)
             { return detail::render_env_key(path); });
 }
 
