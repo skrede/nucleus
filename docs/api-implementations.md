@@ -450,7 +450,7 @@ flush, no rollback — is stated in
 document template; `render_document` projects a **resolved configuration** into
 a populated one, with the key of a selected instance also where no source wrote
 [its key field](cli-grammar.md#flat-replay-and-repeated-anchors). Beneath an anchor the argv
-template lists the fields that
+template lists the registered elements among the fields that
 [completion offers there](cli-grammar.md#ordinal-segment-rule--repeated-containers), so none
 where the anchor leaves out an ordinal above its last segment that a flag would need. A repeated
 path emits one entry per value in numeric ordinal order in every format. The flat formats preserve concrete ordinals as overlays;

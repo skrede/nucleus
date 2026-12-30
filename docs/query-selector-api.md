@@ -31,13 +31,14 @@ schema_query_context ctx = space.query_context();
 ```
 
 Builds a transient `schema_query_context` from the sealed `config_space`.
-The context holds three lookups by canonical declared path:
+The context holds these lookups by canonical declared path:
 
 - the role (`node_role`), read from everything the schema declares, by
   `register_element` or by `register_schema`
 - the owner (`owner_token`)
 - the identifier by which a repeated element merges, as `merge_identifier_of()`: the declared path
   of the field that its identity group names, and nothing for an element that merges by ordinal
+- the identity namespace into which a [keyref](keyref.md) points, as `keyref_target()`
 
 **Lifetime:** `ctx` is a self-contained snapshot &mdash; it may safely outlive the
 `config_space` it was built from. The `selector` copies it in by value.

@@ -16,6 +16,7 @@
 
 #include "nucleus/query/schema_query_context.h"
 
+#include "nucleus/schema/schema.h"
 #include "nucleus/schema/cli_flag.h"
 
 #include "nucleus/keyspace/key_path.h"
@@ -38,14 +39,18 @@ inline std::string render_prefix(const cli_delimiter &delimiter,
             : std::string("--") + std::string(space_name) + delimiter.str();
 }
 
-inline expected<void, error> check_template_anchor(const schema_query_context &schema, const key_path &anchor)
+// Judged on the anchor as given, so that a refusal names that one and not its canonical form.
+inline expected<void, error> check_template_anchor(const config_space &space, const schema_query_context &schema, const key_path &anchor)
 {
-    const std::optional<std::string> element = nucleus::detail::misplaced_ordinal(schema, anchor);
-    if(!element)
-        return {};
-    return unexpected(error{errc::malformed_source,
-                            nucleus::format("argv render: the anchor '{}' carries an ordinal on '{}', which is neither a repeated container nor the one with the primary key",
-                                            anchor.str(), *element)});
+    if(const std::optional<std::string> element = nucleus::detail::misplaced_ordinal(schema, anchor))
+        return unexpected(error{errc::malformed_source,
+                                nucleus::format("argv render: the anchor '{}' carries an ordinal on '{}', which is neither a repeated container nor the one with the primary key",
+                                                anchor.str(), *element)});
+    const key_path canonical = nucleus::detail::canonical_anchor(anchor);
+    for(const schema_element &element : space.schema_elements())
+        if(nucleus::detail::is_flat_leaf(element, schema) && element.declared_path() == canonical)
+            return unexpected(nucleus::detail::anchor_on_scalar(anchor, canonical));
+    return {};
 }
 
 }
@@ -55,18 +60,20 @@ inline expected<std::string, error> render_template(
         const key_path &anchor = {}, std::string_view space_name = {})
 {
     const schema_query_context schema = space.query_context();
-    if(auto valid = detail::check_template_anchor(schema, anchor); !valid)
+    if(auto valid = detail::check_template_anchor(space, schema, anchor); !valid)
         return unexpected(std::move(valid).error());
-    if(nucleus::detail::leaves_ordinal_out(schema, anchor))
-        return std::string{};
     const key_path              canonical = nucleus::detail::canonical_anchor(anchor);
     const detail::flag_spelling spelling{false, {}, canonical, delimiter, std::string(space_name)};
-    return nucleus::detail::render_flat_template(
+    auto                        rendered = nucleus::detail::render_flat_template(
             space, detail::render_prefix(delimiter, space_name), canonical,
             [&spelling](const key_path &concrete, const key_path &path)
             {
                 return detail::render_argv_key(concrete, path, spelling);
             });
+    // What cannot be rendered is refused also where no flag is listed.
+    if(rendered && nucleus::detail::leaves_ordinal_out(schema, anchor))
+        return std::string{};
+    return rendered;
 }
 
 inline expected<std::string, error> render_document(

@@ -87,7 +87,7 @@ public:
         const auto deferred = m_cli.defer(parsed.value(), m_layers.repeated_containers(), m_layers.lists(), entry, expanded.value(), layer);
         if(!deferred)
             return unexpected(deferred.error());
-        return deferred.value() ? note_override(entry, layer) : store(parsed.value(), entry, expanded.value(), layer);
+        return deferred.value() ? m_placement.note_override(m_cli.latest(), entry, layer) : store(parsed.value(), entry, expanded.value(), layer);
     }
 
     void close_layer(const layered_handle &layer) { m_placement.close_layer(layer, m_cli, m_keyed); }
@@ -135,13 +135,6 @@ private:
         if(!parsed)
             return unexpected(error{errc::malformed_source, nucleus::format("source '{}': malformed key path '{}': {}", layer.label, entry.path, parsed.error())});
         return std::move(parsed).value();
-    }
-
-    // An override gives a list one of its forms as any other entry of the layer does.
-    expected<void, resolve_fold_error> note_override(const keyspace_entry &entry, const layered_handle &layer)
-    {
-        const key_path &path = m_cli.latest();
-        return m_layers.lists().note(path.str(), m_schema.canonical_text(path), entry, layer.label, false);
     }
 
     // What is not parked as an override names its instances, so a plain ordinal stands for the bracketed one from here on.

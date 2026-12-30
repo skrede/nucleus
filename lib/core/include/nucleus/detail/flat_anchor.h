@@ -50,6 +50,13 @@ inline key_path flat_relative_path(const key_path &path, const key_path &anchor)
     return key_path(std::move(segments));
 }
 
+inline error anchor_on_scalar(const key_path &anchor, const key_path &path)
+{
+    return error{errc::malformed_source, nucleus::format("flat render: anchor '{}' selects scalar key '{}'; an anchor must "
+                                                         "name a structural root",
+                                                         anchor.str(), path.str())};
+}
+
 inline expected<std::optional<key_path>, error>
 select_flat_path(const key_path &path, const key_path &anchor)
 {
@@ -58,9 +65,7 @@ select_flat_path(const key_path &path, const key_path &anchor)
     if(!flat_anchor_matches(path, anchor))
         return std::optional<key_path>{std::nullopt};
     if(path.size() == anchor.size())
-        return unexpected(error{errc::malformed_source, nucleus::format("flat render: anchor '{}' selects scalar key '{}'; an anchor must "
-                                                                        "name a structural root",
-                                                                        anchor.str(), path.str())});
+        return unexpected(anchor_on_scalar(anchor, path));
     return std::optional<key_path>{flat_relative_path(path, anchor)};
 }
 

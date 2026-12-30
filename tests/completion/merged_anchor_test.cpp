@@ -132,12 +132,12 @@ TEST_CASE("no flag is offered where an ordinal around the merged collection is m
     for(const std::string anchored_at : {"cluster/node/route/box", "cluster/node[0]/route/box"})
         check_offers(space, anchored_at, {}, {});
     const refusal unnamed{errc::malformed_source, "without naming an instance"};
-    const refusal conflicting{errc::schema_violation, "conflicting concrete paths"};
     for(const std::vector<std::string> &typed : {std::vector<std::string>{"--id=r1", "--v=9"}, {"--id=r1"}, {"--v=9"}})
-        check_refused(space, "cluster/node/route/box", typed, base, unnamed);
-    check_refused(space, "cluster/node[0]/route/box", {"--id=r1", "--v=9"}, base, conflicting);
-    check_refused(space, "cluster/node[0]/route/box", {"--id=r1"}, base, conflicting);
-    check_refused(space, "cluster/node[0]/route/box", {"--v=9"}, base, {errc::schema_violation, "missing its identifier field 'box/id'"});
+        for(const std::string anchored_at : {"cluster/node/route/box", "cluster/node[0]/route/box"})
+        {
+            check_refused(space, anchored_at, typed, base, unnamed);
+            check_refused(space, anchored_at, typed, {}, unnamed);
+        }
 }
 
 TEST_CASE("no flag is offered where the identifier of the merged entry stands outside the anchor", "[completion][anchor]")

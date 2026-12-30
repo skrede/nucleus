@@ -365,6 +365,14 @@ additions. Entries describe behavior, not internals.
 
   To replace a node whole, or to add an instance, spell the bracket in the flag itself:
   `--cluster-node[0]-port=9`, `--cluster-server[7]-port=9`.
+- **An argv flag that overrides a field and leaves out the ordinal of an inner repeated container is
+  now refused.** Over `cluster/node[0]/port=1`, where `cluster/node/way` repeats too,
+  `--cluster-node-0-way-via=x` returns `errc::malformed_source` naming `cluster/node/way`, as it
+  does for `--cluster-node[0]-way-via=x` and for the same path from every other source. This turns a
+  previously clean load into a failure. 0.4.2 stored `cluster/node[0]/way/via`, a key without the
+  ordinal, and the environment artifact of that configuration was refused on reload. Over a node that holds a `way`, 0.4.2 refused
+  the flag with `errc::schema_violation`. Write `--cluster-node-0-way-0-via=x` for a `way` that
+  exists, or `--cluster-node-0-way[0]-via=x` to add one.
 - **`argv_source` and the views of `multispace_argv_source` have a new function, `anchor_depth()`.**
   It gives the number of segments of the anchor. A source with a public function of that name counts
   as an argv source.
@@ -1128,16 +1136,14 @@ additions. Entries describe behavior, not internals.
   `cluster/server[0]`, or place it further up, at `cluster`. The same holds for `a` over `a[0]/b` in
   a configuration loaded in a space that declares no path. There 0.4.2 wrote `--0-b=1`, and its replay
   gave the key `a/0/b` without an error. Anchor at `a[0]`, or nowhere.
-- **An argv template beneath an anchor lists the fields that completion offers there:**
+- **An argv template beneath an anchor lists the elements that completion offers there as fields:**
   - Beneath an anchor with an ordinal, such as `cluster/node[0]`, `cluster/node[0]/way` or
     `cluster/server[0]`, `argv::render_template` lists the fields of the instance, `--port=` for the
     first &mdash; changed emitted text without a diagnostic. 0.4.2 gave an empty text. Give each
     repeated container that a flag still crosses its ordinal when you fill the template in.
   - Beneath an anchor that leaves out an ordinal above its last segment, such as `cluster/node/way`,
     the template is empty &mdash; changed emitted text without a diagnostic. 0.4.2 wrote `--via=`,
-    which no source takes. The anchor `cluster/node/port`, on a field behind such an ordinal, was
-    refused with `errc::malformed_source` and gives an empty text too, which turns a failure into
-    a clean rendering. Give the anchor the ordinal, `cluster/node[0]/way`. A collection merged by
+    which no source takes. Give the anchor the ordinal, `cluster/node[0]/way`. A collection merged by
     key is the exception that the section on shell completion names.
   - An ordinal on an element that has no instances, as in `cluster[0]` or `cluster/node[0]/box[0]`,
     and an anchor on a field behind an ordinal, `cluster/node[0]/port`, are refused with

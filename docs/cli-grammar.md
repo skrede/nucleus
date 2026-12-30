@@ -103,6 +103,11 @@ an in-range index; it cannot create new instances or extend a collection.
 Supplying an out-of-range index is a loud error that names the actual
 instance count. To add an instance, write the bracket or use another source.
 
+A flag gives every repeated container that it crosses an ordinal. `--cluster-node-0-way-via=x`
+leaves out that of `way` and is refused with `errc::malformed_source`, whether the node holds a
+`way` or not, and so is `--way-via=x` beneath the anchor `cluster/node[0]`. Write
+`--cluster-node-0-way-0-via=x`, or `way[0]` to add the first one.
+
 Only `argv_source` and the views of `multispace_argv_source` override by a plain
 ordinal, and a source of your own that wraps one of them and
 [hands on its `anchor_depth()`](api-extending.md#affordances). From any other source, one that
@@ -221,16 +226,16 @@ ordinal where a flag beneath the anchor states the identifier. With `cluster/rou
 `box/id`, the flags beneath `cluster/route/box` are offered, and `--id=r1 --v=9` loads there as an
 entry of its own; `--v=9` without an identifier beside it is refused. Nothing is offered where the
 collection stands in another repeated container: beneath `cluster/node/route/box` the node has no
-name, and the ordinal in `cluster/node[0]/route/box` makes each flag an override, which adds no
-entry. Nor is anything offered beneath `cluster/route/box` where the identifier is `id` of the
+name, and the ordinal in `cluster/node[0]/route/box` makes each flag an override, which is
+refused because it leaves out the ordinal of the route. Nor is anything offered beneath `cluster/route/box` where the identifier is `id` of the
 route, which no flag there can state.
 
-`argv::render_template` follows the same rules. It lists the fields that completion offers beneath
-the anchor, so it is empty beneath `cluster/node/way`, and it refuses the anchors that completion
-refuses. Completion offers containers as well, such as `--way`, which the template leaves out. An
-anchor on a field, `cluster/mode` or `cluster/node[0]/port`, has no field beneath it: the template
-refuses it, and the script offers nothing. `cluster/node/port`, which leaves out an ordinal too,
-gives an empty template.
+`argv::render_template` follows the same rules. Of what completion offers beneath the anchor it
+lists the fields that are registered as elements, so it is empty beneath `cluster/node/way`, and it
+refuses the anchors that completion refuses. Completion offers containers as well, such as `--way`,
+and paths that only `register_schema` declares, which the template leaves out. An anchor on a field
+that is an element, `cluster/mode`, `cluster/node[0]/port` or `cluster/node/port`, has no field
+beneath it: the template refuses it, and the script offers nothing.
 
 ### Flat replay and repeated anchors
 

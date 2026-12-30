@@ -37,7 +37,7 @@ inline std::optional<std::string> misplaced_ordinal(const schema_query_context &
 }
 
 // Whether flags beneath the anchor can state the identifier of a merged collection, which names the entry in place of an ordinal.
-// They cannot inside another repeated container: an ordinal of that one in the anchor makes each flag an override, which adds no entry.
+// They cannot inside another repeated container: an ordinal of that one in the anchor makes each flag an override, which has to name the entry.
 inline bool states_identifier(const schema_query_context &schema, const std::string &collection, const key_path &canonical)
 {
     const auto identifier = key_path::parse(schema.merge_identifier_of(collection).value_or(std::string{}));

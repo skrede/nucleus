@@ -69,6 +69,14 @@ public:
         return true;
     }
 
+    // An override names every instance around its field and gives a list one of its forms, as any other entry of the layer does.
+    expected<void, resolve_fold_error> note_override(const key_path &path, const keyspace_entry &entry, const layered_handle &layer)
+    {
+        if(auto addressed = m_sweep.require_addressed(m_layers.repeated_containers(), path, entry, layer); !addressed)
+            return unexpected(addressed.error());
+        return m_layers.lists().note(path.str(), m_schema.canonical_text(path), entry, layer.label, false);
+    }
+
     // Whether a layer gives a list whole is known once all of its ordinals are. What an element merged by key holds is parked, not stored.
     void close_layer(const layered_handle &layer, cli_ordinal &overrides, const keyed_merge_state &keyed)
     {

@@ -121,7 +121,7 @@ TEST_CASE("a template beneath an anchor with ordinals lists the fields beneath t
 TEST_CASE("a template beneath an anchor that leaves an ordinal out is empty", "[emit][argv][template]")
 {
     const config_space space = cluster_space();
-    for(const std::string anchored_at : {"cluster/node/way", "cluster/node/way[1]", "cluster/node/box", "cluster/node/port", "cluster/node/0"})
+    for(const std::string anchored_at : {"cluster/node/way", "cluster/node/way[1]", "cluster/node/box", "cluster/node/0"})
     {
         CAPTURE(anchored_at);
         const auto text = argv::render_template(space, {}, path_of(anchored_at));
@@ -147,12 +147,12 @@ TEST_CASE("a template refuses an anchor with an ordinal that selects no instance
 TEST_CASE("a template refuses an anchor on a field, with an ordinal above it or without", "[emit][argv][template]")
 {
     const config_space space = cluster_space();
-    for(const auto &[anchored_at, field] : {std::pair<std::string, std::string>{"cluster/mode", "cluster/mode"}, {"cluster/node[0]/port", "cluster/node/port"}})
+    for(const auto &[anchored_at, field] : {std::pair<std::string, std::string>{"cluster/mode", "cluster/mode"}, {"cluster/node[0]/port", "cluster/node/port"}, {"cluster/node/port", "cluster/node/port"}, {"cluster/node/way/via", "cluster/node/way/via"}})
     {
         const auto refused = argv::render_template(space, {}, path_of(anchored_at));
         REQUIRE_FALSE(refused);
         CHECK(refused.error().code == errc::malformed_source);
-        CHECK(refused.error().message == nucleus::format("flat render: anchor '{0}' selects scalar key '{0}'; an anchor must name a structural root", field));
+        CHECK(refused.error().message == nucleus::format("flat render: anchor '{}' selects scalar key '{}'; an anchor must name a structural root", anchored_at, field));
     }
 }
 
@@ -177,7 +177,6 @@ TEST_CASE("a template refuses a space name that no flag can lead with under the 
     const config_space space = cluster_space();
     for(const auto &[name, text] : {std::pair<std::string, std::string>{"a-b", "-"}, {"a-", "--"}, {"x.", "."}})
     {
-        CAPTURE(name, text);
         const cli_delimiter delimiter = cli_delimiter::parse(text).value();
         const auto          refused   = argv::render_template(space, delimiter, {}, name);
         REQUIRE_FALSE(refused);
@@ -186,4 +185,16 @@ TEST_CASE("a template refuses a space name that no flag can lead with under the 
         CHECK_FALSE(space.generate_completion(shell::bash, "myapp", delimiter, {}, name));
     }
     CHECK(argv::render_template(space, cli_delimiter::parse("_").value(), {}, "a-b"));
+    CHECK_FALSE(argv::render_template(space, {}, path_of("cluster/node/way"), "a-b"));
+}
+
+TEST_CASE("a template leaves out a path that only register_schema declares, which completion offers", "[emit][argv][template]")
+{
+    config_space_builder builder;
+    REQUIRE(builder.register_element(element("cluster", anchor::root())));
+    REQUIRE(builder.register_element(element("mode", anchor::keyspace("cluster"))));
+    REQUIRE(builder.register_schema("cluster/extra"));
+    const config_space space = builder_result_test::built(builder);
+    CHECK(listed(space, "cluster") == flags{"--mode"});
+    CHECK(offered(space, "cluster") == flags{"--extra", "--mode"});
 }
