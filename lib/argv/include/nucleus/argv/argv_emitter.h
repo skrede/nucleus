@@ -64,7 +64,9 @@ inline expected<std::string, error> render_template(
         return unexpected(std::move(valid).error());
     const key_path              canonical = nucleus::detail::canonical_anchor(anchor);
     const detail::flag_spelling spelling{false, {}, canonical, delimiter, std::string(space_name)};
-    auto                        rendered = nucleus::detail::render_flat_template(
+    if(auto valid = detail::check_space_name(spelling); !valid)
+        return unexpected(std::move(valid).error());
+    auto rendered = nucleus::detail::render_flat_template(
             space, detail::render_prefix(delimiter, space_name), canonical,
             [&spelling](const key_path &concrete, const key_path &path)
             {

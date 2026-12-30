@@ -15,6 +15,7 @@ nucleus_add_test(anchored_flag_test
     SOURCES anchored_flag_test.cpp anchored_server_test.cpp
     LINK nucleus::argv nucleus::runtime)
 nucleus_add_test(unnamed_inner_instance_test LINK nucleus::argv nucleus::runtime)
+nucleus_add_test(merged_override_test LINK nucleus::argv nucleus::env nucleus::runtime)
 
 if(NUCLEUS_BUILD_SOURCE_XML)
     nucleus_add_test(source_test LINK nucleus::argv nucleus::xml nucleus::runtime)

@@ -100,7 +100,9 @@ builder.register_identity_group(
 The namespace may sit at `anchor::root()` when the repeated element is a top-level one.
 
 Surviving instances are re-indexed to contiguous ordinals in a stable order
-(defining-layer rank, then original ordinal), and provenance travels with every instance.
+(defining-layer rank, then original ordinal), and provenance travels with every instance. An
+instance that an argv flag [adds](cli-grammar.md#ordinal-segment-rule--repeated-containers) after
+the merge follows by its own ordinal, and the ordinals close up again.
 Within an instance the shape is the one stored without a merge mode: a repeated leaf keeps
 every value, at `endpoints/output[0]/tag[0]` and `endpoints/output[0]/tag[1]`. Its ordinals close
 up, so `endpoints/output[0]/tag[2]` alone loads as `tag[0]`, and a nested repeated container keeps

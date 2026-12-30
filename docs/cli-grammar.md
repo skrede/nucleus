@@ -103,10 +103,15 @@ an in-range index; it cannot create new instances or extend a collection.
 Supplying an out-of-range index is a loud error that names the actual
 instance count. To add an instance, write the bracket or use another source.
 
-A flag gives every repeated container that it crosses an ordinal. `--cluster-node-0-way-via=x`
-leaves out that of `way` and is refused with `errc::malformed_source`, whether the node holds a
-`way` or not, and so is `--way-via=x` beneath the anchor `cluster/node[0]`. Write
+A flag that overrides a field gives every repeated container that it crosses an ordinal, one
+[merged by key](keyed-composition.md#the-merge-key) included. `--cluster-node-0-way-via=x` leaves
+out that of `way` and is refused with `errc::malformed_source`, whether the node holds a `way` or
+not, and so is `--way-via=x` beneath the anchor `cluster/node[0]`. Write
 `--cluster-node-0-way-0-via=x`, or `way[0]` to add the first one.
+
+An entry that such a flag adds to a collection merged by key takes the next place in it, whatever
+the ordinal in the bracket: over a node without a route, `--cluster-node-0-route[7]-id=r1` loads
+`route[0]`. A plain ordinal beside it counts the entry at that place.
 
 Only `argv_source` and the views of `multispace_argv_source` override by a plain
 ordinal, and a source of your own that wraps one of them and
@@ -345,12 +350,13 @@ holds more than was emitted. It is refused with `errc::schema_violation` if that
 of the schema: an instance or a field that comes with it can repeat a `unique` value or
 the identifier of an identity group. A leaf list is exempt in both artifacts: its
 ordinals run from `0`, so it replaces the [whole list](keyed-composition.md#the-three-modes) of
-the base. These two remain:
+the base. These three remain:
 
 | Artifact | Base and result | Replay over the base |
 |----------|-----------------|----------------------|
 | environment | a container of the selected instance [closed up](keyed-composition.md#primary-keyed-containers-without-a-merge-mode): `cluster/server/a/node[2]/label=L` loads `node[0]` | `node[0]` and `node[1]`, both `L`; refused if `label` is `unique` or an identifier |
 | argv | a higher layer replaced an instance whole: `node[0]/{label=L, port=1}` under `node[0]/label=N` loads the label alone | `node[0]` with the label `N` and the port `1`, since a flag overrides one field; refused if `port` is `unique` and another node of the result holds `1` |
+| environment | a flag changed the identifier of an entry merged by key: `--cluster-route-0-id=r2` over `cluster/route[0]/id=r1` loads `r2` alone | both entries, each with the other fields; refused if a field of theirs is `unique` |
 
 An environment or argv artifact cannot hold an empty container element, such as `<tls/>`
 in a document, since the configuration has no key for it. A

@@ -113,12 +113,13 @@ public:
         return {};
     }
 
-    // Beside no selected instance only the leaf lists close up. The overrides count what the layers wrote, so they are written first.
+    // Beside no selected instance only the leaf lists and the collections merged by key close up. The overrides count what the layers wrote, so they are written first.
     // A list given in both forms is refused before any override is.
     expected<void, resolve_fold_error> apply_overrides()
     {
-        const std::set<std::string> &closing = m_key.empty() ? m_lists.indexed_leaves() : m_closing;
-        auto                         applied = m_overrides.apply({m_building, m_provenance, m_replaced, closing, m_inherited, m_twice, !m_key.empty()}, m_stored, m_kept_out);
+        std::set<std::string> closing = m_key.empty() ? m_lists.indexed_leaves() : m_closing;
+        closing.merge(m_keyed.collections());
+        auto applied = m_overrides.apply({m_building, m_provenance, m_replaced, closing, m_inherited, m_twice, !m_key.empty()}, m_stored, m_kept_out);
         ordinal_compaction(closing).close(m_building, m_provenance);
         return m_twice.empty() ? applied : unexpected(m_twice.front().refusal);
     }

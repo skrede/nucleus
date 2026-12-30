@@ -56,6 +56,13 @@ public:
 
     bool any_declared() const { return !m_keyed_modes.empty(); }
 
+    // By their declared paths.
+    std::set<std::string> collections() const
+    {
+        const auto declared = std::views::keys(m_keyed_modes);
+        return {declared.begin(), declared.end()};
+    }
+
     bool declares(const std::string &canonical) const { return m_keyed_modes.contains(canonical); }
 
     merge_mode mode_of(const std::string &canonical) const { return m_keyed_modes.at(canonical); }

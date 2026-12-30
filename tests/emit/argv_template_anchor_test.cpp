@@ -180,12 +180,12 @@ TEST_CASE("a template refuses a space name that no flag can lead with under the 
         const cli_delimiter delimiter = cli_delimiter::parse(text).value();
         const auto          refused   = argv::render_template(space, delimiter, {}, name);
         REQUIRE_FALSE(refused);
-        CHECK(refused.error().code == errc::malformed_source);
-        CHECK(refused.error().message == nucleus::format("argv render: the flag of key 'cluster/mode' does not read back as that key with the delimiter '{}' and the space name '{}'", text, name));
+        CHECK(refused.error().message == nucleus::format("argv render: no flag reads back beneath the space name '{}' with the delimiter '{}'", name, text));
         CHECK_FALSE(space.generate_completion(shell::bash, "myapp", delimiter, {}, name));
     }
     CHECK(argv::render_template(space, cli_delimiter::parse("_").value(), {}, "a-b"));
-    CHECK_FALSE(argv::render_template(space, {}, path_of("cluster/node/way"), "a-b"));
+    for(const std::string without_a_flag : {"cluster/node/way", "cluster/node/0"})
+        CHECK_FALSE(argv::render_template(space, {}, path_of(without_a_flag), "a-b"));
 }
 
 TEST_CASE("a template leaves out a path that only register_schema declares, which completion offers", "[emit][argv][template]")

@@ -372,7 +372,16 @@ additions. Entries describe behavior, not internals.
   previously clean load into a failure. 0.4.2 stored `cluster/node[0]/way/via`, a key without the
   ordinal, and the environment artifact of that configuration was refused on reload. Over a node that holds a `way`, 0.4.2 refused
   the flag with `errc::schema_violation`. Write `--cluster-node-0-way-0-via=x` for a `way` that
-  exists, or `--cluster-node-0-way[0]-via=x` to add one.
+  exists, or `--cluster-node-0-way[0]-via=x` to add one. The same holds for a collection merged by
+  key inside the node.
+- **An entry that an argv flag adds to a collection merged by key no longer leaves a gap.** Over
+  `cluster/node[0]/port=1`, where `cluster/node/route` merges by `id`,
+  `--cluster-node-0-route[2]-id=r1` loads `route[0]`, as the same path from every other source does
+  &mdash; a silent value change. 0.4.2 loaded `route[2]`, and the environment artifact of that
+  configuration came back as `route[0]`. A plain ordinal in another flag counts the entry at its new
+  place, so `--cluster-node-0-route-2-v=9` beside it is refused as out of range, which turns a
+  previously clean load into a failure. Read the entry at the next free ordinal, or by its
+  identifier, and count it there in the other flags.
 - **`argv_source` and the views of `multispace_argv_source` have a new function, `anchor_depth()`.**
   It gives the number of segments of the anchor. A source with a public function of that name counts
   as an argv source.
@@ -1125,8 +1134,9 @@ additions. Entries describe behavior, not internals.
   and the space name, which turns a previously clean rendering into a failure. Under the delimiter
   `--`, 0.4.2 wrote `--a---b` for `a-/b` and for `a/-b`, and it reads as `a/-b`; with the space name
   `a-b` under `-` it wrote flags that read as flags of a space `a`. The error is
-  `errc::malformed_source` and names the key, the delimiter and the space name. Choose another
-  delimiter or space name. `a/-b` still renders.
+  `errc::malformed_source` and names the key, the delimiter and the space name. A template refuses
+  such a space name also where it lists no flag. Choose another delimiter or space name. `a/-b`
+  still renders.
 - **Argv output refuses an anchor that leaves an ordinal where no flag can hold it**: one above the
   last segment of the anchor, as `cluster/node/way` over `cluster/node[0]/way[1]/via`, and one of
   the container with the primary key, as `cluster/server` over `cluster/server[0]/host`. This is

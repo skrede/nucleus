@@ -82,6 +82,17 @@ inline expected<std::vector<std::string>, error> flag_pieces(const key_path &con
     return pieces;
 }
 
+// A template may list no flag, so the name is judged apart from the keys.
+inline expected<void, error> check_space_name(const flag_spelling &spelling)
+{
+    const std::string &space_name = spelling.space_name;
+    const std::string  delimiter  = spelling.delimiter.str();
+    const auto         name       = key_path::parse(space_name);
+    if(space_name.empty() || (name && name->size() == 1 && (space_name + delimiter).find(delimiter) == space_name.size()))
+        return {};
+    return unexpected(error{errc::malformed_source, nucleus::format("argv render: no flag reads back beneath the space name '{}' with the delimiter '{}'", space_name, delimiter)});
+}
+
 // The space name is the first piece that the reader finds, so it is split back with the key.
 inline bool reads_back(std::vector<std::string> pieces, const flag_spelling &spelling)
 {
