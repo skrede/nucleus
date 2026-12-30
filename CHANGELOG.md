@@ -353,6 +353,11 @@ additions. Entries describe behavior, not internals.
     `errc::schema_violation`. This turns a failure into a clean load.
   - Without a recognizer, 0.4.2 replaced the node whole, so the port alone was left of it &mdash; a
     silent value change.
+  - Without a recognizer, 0.4.2 also merged a collection inside the node by its key, where the flags
+    now override its entries. Over the entry `{id=a, v=1}` of `cluster/node/route`, merged by `id`,
+    `--route[0]-id=r` added an entry `r` beside `a`; it now loads `{id=r, v=1}` alone &mdash; a
+    silent value change. The same holds where two argv sources, or a layer below the flags, give the
+    same bracket. Write an ordinal that no entry has to add one, `--route[7]-id=r`.
   - Beneath an ordinal that no instance has, `cluster/node[5]`, 0.4.2 added the node without a
     recognizer. The flag is now refused with `errc::schema_violation` as out of range, which turns
     a previously clean load into a failure. The same holds for the container with the primary key,
@@ -1135,7 +1140,8 @@ additions. Entries describe behavior, not internals.
   `--`, 0.4.2 wrote `--a---b` for `a-/b` and for `a/-b`, and it reads as `a/-b`; with the space name
   `a-b` under `-` it wrote flags that read as flags of a space `a`. The error is
   `errc::malformed_source` and names the key, the delimiter and the space name. A template refuses
-  such a space name also where it lists no flag. Choose another delimiter or space name. `a/-b`
+  such a space name also where it lists no flag, and then names the space name and the delimiter
+  alone. Choose another delimiter or space name. `a/-b`
   still renders.
 - **Argv output refuses an anchor that leaves an ordinal where no flag can hold it**: one above the
   last segment of the anchor, as `cluster/node/way` over `cluster/node[0]/way[1]/via`, and one of

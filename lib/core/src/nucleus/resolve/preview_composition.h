@@ -53,8 +53,9 @@ public:
         auto content = over(part).compose(instance, {m_repeated, chosen.merged, m_lists.indexed_leaves()});
         if(!content)
             return unexpected(content.error());
-        const std::set<std::string> closing = std::move(content.value().collections);
-        preview_part                laid;
+        std::set<std::string> closing = std::move(content.value().collections);
+        closing.merge(m_keyed.collections());
+        preview_part laid;
         laid.replaced                             = std::move(content.value().replaced);
         std::vector<list_in_both_forms> twice     = std::move(content.value().twice);
         std::set<std::string>           inherited = inherited_from(content.value(), m_overrides.document_ranks());
