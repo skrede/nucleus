@@ -426,7 +426,9 @@ prefix `--<space_name><delimiter>`, so a `space_name` carrying `=`, a carriage
 return (CR) or a line feed (LF) is rejected as `errc::malformed_source` while
 rendering, before any byte reaches the destination. So is a key whose flag
 [does not read back as that key](cli-grammar.md#delimiter-grammar) under the given
-delimiter and space name.
+delimiter and space name. Every format also refuses a value that holds the
+[opening of a token](api-using.md#emit), `${`, which a load would expand, and the flat
+formats refuse a key that holds one.
 
 The `emit_*` conveniences render completely before attempting delivery through
 the shared adapter, so a render rejection is returned before the destination is

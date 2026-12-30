@@ -80,6 +80,8 @@ expected<flat_record, error> preflight_flat_record(
 {
     if(auto valid = validate_flat_key(key.text); !valid)
         return unexpected(valid.error());
+    if(auto valid = validate_no_token("key", key.text, key.text); !valid)
+        return unexpected(valid.error());
     auto values = flat_values_of(config, key.text);
     if(!values)
         return unexpected(values.error());
@@ -89,7 +91,7 @@ expected<flat_record, error> preflight_flat_record(
     if(auto valid = validate_flat_key(rendered.value()); !valid)
         return unexpected(valid.error());
     for(const std::string &value : values.value())
-        if(auto valid = validate_flat_value(key.text, value); !valid)
+        if(auto valid = validate_document_value(key.text, value); !valid)
             return unexpected(valid.error());
     return flat_record{std::move(rendered).value(), std::move(values).value()};
 }

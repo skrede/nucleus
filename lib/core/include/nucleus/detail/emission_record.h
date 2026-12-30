@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 #include <optional>
+#include <string_view>
 
 namespace nucleus {
 
@@ -38,6 +39,12 @@ struct emission_record
 };
 
 const emission_record &emission_record_of(const config &loaded);
+
+// A load reads the first "${" of a text as the opening of a token, a complete one or not, and no character before it escapes it.
+inline bool opens_token(std::string_view text)
+{
+    return text.find("${") != std::string_view::npos;
+}
 
 }
 

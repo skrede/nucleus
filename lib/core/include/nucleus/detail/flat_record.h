@@ -67,6 +67,21 @@ inline expected<void, error> validate_flat_value(std::string_view key,
                                                                     key)});
 }
 
+inline expected<void, error> validate_no_token(std::string_view role, std::string_view key, std::string_view text)
+{
+    if(!opens_token(text))
+        return {};
+    return unexpected(error{errc::malformed_source, nucleus::format("flat render: {} '{}' holds '${{', which a load reads as the opening of a token", role, key)});
+}
+
+// A template does not ask this of its allowed values, which a person reads and not a load.
+inline expected<void, error> validate_document_value(std::string_view key, std::string_view value)
+{
+    if(auto valid = validate_flat_value(key, value); !valid)
+        return valid;
+    return validate_no_token("value for key", key, value);
+}
+
 inline expected<void, error> validate_unwritten_key(const unwritten_key &key)
 {
     if(!key.refusal)

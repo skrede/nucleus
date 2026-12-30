@@ -5,6 +5,8 @@
 #include "nucleus/format.h"
 #include "nucleus/expected.h"
 
+#include "nucleus/detail/emission_record.h"
+
 #include "nucleus/keyspace/key_path.h"
 
 #include <span>
@@ -167,8 +169,12 @@ inline expected<void, error> validate_xml_stored_values(
         std::string_view subject, const std::vector<std::string> &values)
 {
     for(const std::string &value : values)
+    {
         if(!is_valid_xml_text(value))
             return unexpected(xml_grammar_error(subject, "value carries text XML cannot represent"));
+        if(detail::opens_token(value))
+            return unexpected(xml_grammar_error(subject, "value holds '${', which a load reads as the opening of a token"));
+    }
     return {};
 }
 

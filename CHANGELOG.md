@@ -1083,6 +1083,17 @@ additions. Entries describe behavior, not internals.
   `--0-1-via` and `--0-host`, and the replay under the same anchor was refused with
   `errc::schema_violation`. Give the anchor the ordinal, `cluster/node[0]/way` or
   `cluster/server[0]`, or place it further up, at `cluster`.
+- **No emitter writes a value that a load would expand.** A value that holds the opening of a
+  token, `${`, complete or not, fails with `errc::malformed_source` and a message that names the
+  key, in argv, environment and XML output, with a schema and without. This turns a previously
+  clean rendering into a failure. `${rel:none ?? "${rel:host}"}` loads such a text, and
+  `config::from_values` holds whatever it is given. 0.4.2 wrote the text as it is, and the next load
+  expanded it to another value without an error or failed with `errc::unresolved_token`. The same
+  holds for the name of a selected instance whose key no source wrote; 0.4.2 left that key out. The
+  flat formats refuse a key with such a text as well, which every load refuses or expands.
+  A dollar sign without a brace directly behind it is written as before, and templates keep their
+  allowed values as they are. A host can therefore no longer write a token on purpose through an
+  emitter: write that line or element yourself, outside the emitter.
 - **`split_flag` is a new function in `nucleus/argv/cli_surface.h`.** It splits the body of a flag at
   the delimiter as `normalize_arg` does.
 
@@ -1090,6 +1101,8 @@ additions. Entries describe behavior, not internals.
 
 - **An XML document names the selected instance**, and a name with which a load would refuse the
   document is refused: see "A flat source may now restate the key of the selected instance" above.
+- **An XML document holds no value that a load would expand**: see "No emitter writes a value that a
+  load would expand" above.
 - **XML output without a space name is refused unless it has exactly one root element.** A
   document of a configuration with several top-level keys or with no key, and a template of a
   space with several root elements or with none, return `errc::malformed_source`, and the

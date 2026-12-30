@@ -611,6 +611,9 @@ ${"${HOME}/.config"}     ->  ${HOME}/.config
 ${'x'}                   ->  x
 ```
 
+A value that holds such text can be loaded and not be written: every emitter
+[refuses the opening of a token](api-using.md#emit), since the next load would expand it.
+
 Known limitation: the quoted arm has no escape of its own. A `'...'` arm can
 carry a `"`, and a `"..."` arm can carry a `'`, but text holding both quote
 characters cannot be carried through one arm, since there is no backslash

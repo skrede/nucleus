@@ -231,8 +231,9 @@ with `errc::layering_violation`, because the [key field](api-using.md#keying) ha
 the selected one.
 
 The key is there even if no source wrote the key field: `cluster/server/a/port=80` renders
-both entries above. A name that a path gives by a reference is rendered as it resolves. One
-that [finds no value](api-using.md#tree-references), such as an absent target, gives no key
+both entries above. A name that a path gives by a reference is rendered as it resolves,
+unless it holds the opening of a token, as described below. One that
+[finds no value](api-using.md#tree-references), such as an absent target, gives no key
 in any format; any other failure of a name fails the load. An anchor that leaves the key
 field out, such as `cluster/server/node`, leaves the flag out too, so its artifact cannot
 name the instance.
@@ -252,12 +253,22 @@ and no renderer writes it, since `cluster/server/name=a` beside the alias would 
 message names the key and the name and holds the reason that the load would give. Under an
 anchor that leaves the key field out, nothing is refused.
 
-Replay equality is semantic: the exact concrete key set and stored strings are
-preserved, with numeric ordinal ordering, except in the cases below and for one key.
+Replay equality is semantic: the exact concrete key set and the stored strings of an artifact
+are preserved, with numeric ordinal ordering, except in the cases below and for one key.
 Where no source wrote the key field, the configuration has no `cluster/server/name`,
 and the one replayed from any of its artifacts does, that one leaf more. Schema
 converters rerun and load metadata such as provenance and degradations are
 recomputed rather than encoded in the artifact.
+
+A stored string that holds the opening of a token, `${`, is refused in every format with
+`errc::malformed_source`, because a load would read it as a token: it would expand it to
+another string, or fail. This holds for a token that is not complete too, and no character
+before the `${` escapes it. A dollar sign alone, two of them and one with a blank before the
+brace, `$ {`, are data and are preserved. A load gives such a string where a
+[quoted arm](api-using.md#tree-references) holds one: `${rel:none ?? "${rel:host}"}` loads the
+text `${rel:host}`. The name of an instance counts as the value of its key field. The argv and
+environment renderers refuse a key with the opening of a token as well, since a load refuses
+the key, or expands the text where it names an instance. An anchor that leaves the value out refuses nothing.
 
 An overlay cannot say that something in the base is gone. Where the loaded
 configuration holds less than the base, or holds it at other ordinals, the replay

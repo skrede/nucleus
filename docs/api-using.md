@@ -1288,12 +1288,12 @@ name an instance, such as one with a `/`, with the reason that a load gives. The
 weaker `render_document_schema_blind(config)`
 operation validates only what the configuration alone shows and is deliberately
 explicit at the call site. It refuses a name or a character that XML does not
-have, a value with fields beneath it, an ordinal gap, one name with and without
-an ordinal, elements nested deeper than 64 levels, a key path longer than
-4,096 characters, an instance of the container with the primary key that is
-[named by ordinal](#ordinal-instances), and a selected instance whose name finds no
-value where its key field is required. Only a load tells it which container holds the
-key, so for a configuration built with `config::from_values` it checks neither of the
+have, a value that holds the opening of a token, a value with fields beneath it,
+an ordinal gap, one name with and without an ordinal, elements nested deeper than 64
+levels, a key path longer than 4,096 characters, an instance of the container with
+the primary key that is [named by ordinal](#ordinal-instances), and a selected instance
+whose name finds no value where its key field is required. Only a load tells it which
+container holds the key, so for a configuration built with `config::from_values` it checks neither of the
 last two and leaves the text of the key out of the path length. It cannot see that an
 element repeats, so a document with several siblings of one name loads only under the
 schema that declares them repeated.
@@ -1324,6 +1324,15 @@ so such a key is written as a child element. A carriage return in a value is wri
 reference `&#13;`, since a parser reads a raw one as a line feed; the flat
 formats, where it would end the line, refuse the value.
 
+A stored string that holds the opening of a token, `${`, is refused in every format with
+`errc::malformed_source`, because a load would read it as a token: it would expand it to
+another string, or fail. This holds for a token that is not complete too, and no character
+before the `${` escapes it. A dollar sign alone, two of them and one with a blank before the
+brace, `$ {`, are data and are preserved. A template keeps an allowed value of that kind,
+which is an annotation. To hand such a string to a load, write the entry yourself, with a
+[quoted arm](#tree-references) behind a reference that finds no value, as in
+`${rel:none ?? "${rel:host}"}`.
+
 Checked delivery has the same distinction between the two operations:
 
 ```cpp
@@ -1333,8 +1342,8 @@ auto weak = nucleus::xml::emit_document_schema_blind(config, std::cout);
 
 The owned artifact preserves semantic state, not source formatting: reloading
 with the same sealed schema and format settings preserves the exact concrete key
-set and stored strings. Built-in deterministic converters reproduce typed values;
-arbitrary host-converter determinism is not promised. Provenance and capability
+set and the stored strings of the artifact. Built-in deterministic converters
+reproduce typed values; arbitrary host-converter determinism is not promised. Provenance and capability
 degradations are recomputed by the new load rather than serialized. XML preserves
 the complete validated subtree; flat argv and environment output preserve
 concrete repeated paths as replayable overlays over the same structural base,
