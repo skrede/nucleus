@@ -61,7 +61,7 @@ nucleus_add_test(xml_declared_path_rendering_test
     LINK nucleus::xml nucleus::runtime)
 
 nucleus_add_test(xml_empty_element_rendering_test
-    SOURCES empty_element_rendering_test.cpp
+    SOURCES empty_element_rendering_test.cpp empty_element_overlay_test.cpp
     LINK nucleus::xml nucleus::runtime nucleus::env nucleus::argv)
 
 nucleus_add_test(xml_render_cost_test

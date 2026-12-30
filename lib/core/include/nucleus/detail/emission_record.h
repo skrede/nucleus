@@ -26,6 +26,13 @@ struct unwritten_key
 // What a load tells the emitters beside the values. A configuration that no load made has an empty record.
 struct emission_record
 {
+    emission_record()
+            : without_schema(false)
+    {
+    }
+
+    // Whether the space of the load declares no path. Only such a load takes an ordinal on an element that nothing declares repeated.
+    bool without_schema;
     // The path of the container that holds the primary key. Empty without a key and for one at the root, which has no ordinal.
     std::string keyed_container;
     // The path of the key field, also of one at the root. Empty without a key.

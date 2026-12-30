@@ -38,7 +38,7 @@ inline expected<std::string, error> render_template(
         const config_space &space, const cli_delimiter &delimiter = {},
         const key_path &anchor = {}, std::string_view space_name = {})
 {
-    const detail::flag_spelling spelling{{}, anchor, delimiter, std::string(space_name)};
+    const detail::flag_spelling spelling{false, {}, anchor, delimiter, std::string(space_name)};
     return nucleus::detail::render_flat_template(
             space, detail::render_prefix(delimiter, space_name), anchor,
             [&spelling](const key_path &concrete, const key_path &path)
@@ -51,8 +51,8 @@ inline expected<std::string, error> render_document(
         const config &config, const cli_delimiter &delimiter = {},
         const key_path &anchor = {}, std::string_view space_name = {})
 {
-    const std::string          &keyed = nucleus::detail::emission_record_of(config).keyed_container;
-    const detail::flag_spelling spelling{key_path::parse(keyed).value_or(key_path{}), anchor, delimiter, std::string(space_name)};
+    const nucleus::detail::emission_record &record = nucleus::detail::emission_record_of(config);
+    const detail::flag_spelling             spelling{record.without_schema, key_path::parse(record.keyed_container).value_or(key_path{}), anchor, delimiter, std::string(space_name)};
     return nucleus::detail::render_flat_document(
             config, detail::render_prefix(delimiter, space_name), anchor,
             [&spelling](const key_path &concrete, const key_path &path)

@@ -18,4 +18,5 @@ if(NUCLEUS_BUILD_SOURCE_XML)
         SOURCES seam_test.cpp seam_projection_test.cpp
         LINK nucleus::xml nucleus::env nucleus::argv)
     nucleus_add_test(token_text_test LINK nucleus::xml nucleus::env nucleus::argv nucleus::runtime)
+    nucleus_add_test(undeclared_ordinal_test LINK nucleus::xml nucleus::env nucleus::argv nucleus::runtime)
 endif()

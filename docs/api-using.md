@@ -1292,12 +1292,14 @@ explicit at the call site. It refuses a name or a character that XML does not
 have, a value that holds the opening of a token, a value with fields beneath it,
 an ordinal gap, one name with and without an ordinal, elements nested deeper than 64
 levels, a key path longer than 4,096 characters, an instance of the container with
-the primary key that is [named by ordinal](#ordinal-instances), and a selected instance
-whose name finds no value where its key field is required. Only a load tells it which
-container holds the key, so for a configuration built with `config::from_values` it checks neither of the
-last two and leaves the text of the key out of the path length. It cannot see that an
-element repeats, so a document with several siblings of one name loads only under the
-schema that declares them repeated.
+the primary key that is [named by ordinal](#ordinal-instances), a selected instance
+whose name finds no value where its key field is required, and every ordinal, that of a list
+element included, in a configuration loaded in a space that declares no path, since no
+document gives an element an ordinal there. Only a load tells it which container holds the
+key and whether the space declares a path, so for a configuration built with
+`config::from_values` it checks none of the last three and leaves the text of the key out of
+the path length. It cannot see that an element repeats, so a document with several siblings of
+one name loads only under the schema that declares them repeated.
 
 An XML document has one root element. A configuration with several top-level
 keys, or with none, therefore needs a space name, which names the root:

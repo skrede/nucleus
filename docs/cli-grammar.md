@@ -228,6 +228,12 @@ load tells it which container that is: a configuration built with `config::from_
 lists in brackets and all its containers plain, `--cluster-server-0-host=h` included, which
 [no reader takes](#ordinal-segment-rule--repeated-containers) for an instance named by ordinal.
 
+A space that declares no path checks none, so it loads an ordinal on any element, and nothing
+tells the reader of a flag that an element repeats: `--a-0-b=1` is the key `a/0/b` there. The
+artifact of a configuration that such a space loaded therefore has every ordinal in brackets:
+`a[0]/b=1` renders as `--a[0]-b=1`. `recognizer_of` that space takes no flag at all, so read the
+artifact without a recognizer.
+
 The argv renderer and source must use the same delimiter and anchor. A
 canonical repeated anchor such as `cluster/node` selects every concrete
 instance and retains its ordinal in the relative flag: `--0-port=8000`,
@@ -245,6 +251,7 @@ key beneath an anchor that leaves an ordinal out, with `errc::malformed_source`:
 |----------------|-----|------------------|
 | `cluster/node/way`: an ordinal above the last segment | `cluster/node[0]/way[1]/via` | `cluster/node[0]/way`, or `cluster/node` and above |
 | `cluster/server`, which holds the primary key: the ordinal needs a bracket | `cluster/server[0]/host` | `cluster/server[0]`, or `cluster` |
+| `a`, loaded in a space that declares no path: the ordinal needs a bracket | `a[0]/b` | `a[0]`, or none |
 
 The anchor `cluster/server` stays good for a selected instance, whose keys have no ordinal
 there: `cluster/server/host` renders as `--host=h`.
@@ -286,6 +293,13 @@ and the one replayed from any of its artifacts does, that one leaf more. Schema
 converters rerun and load metadata such as provenance and degradations are
 recomputed rather than encoded in the artifact.
 
+That one key can change another value where the flags stand beneath an anchor. The replay
+resolves the values that the anchor leaves out anew, with the key among them, and a reference
+to the key that fell back before finds the name. With `cluster/label=${rel:server/name ?? "none"}`
+and `cluster/server/a/host=h`, the label loads as `none`; over this base the flags beneath
+`cluster/server` make it `a`, without an error. The flags beneath `cluster`, or without an
+anchor, state the label, so they replay it as `none`.
+
 A stored string that holds the opening of a token, `${`, is refused in every format with
 `errc::malformed_source`, because a load would read it as a token: it would expand it to
 another string, or fail. This holds for a token that is not complete too, and no character
@@ -312,8 +326,11 @@ the base. These two remain:
 An environment or argv artifact cannot hold an empty container element, such as `<tls/>`
 in a document, since the configuration has no key for it. A
 [constraint group](constraint-groups.md#absent-containers) that only such an element
-satisfies is therefore satisfied by the base alone: over a base without the element the
-replay is refused. An XML document holds the element.
+satisfies is therefore satisfied by the base alone, as long as its element stays: over a
+base without the element the replay is refused. The environment artifact of a repeated
+instance that holds other values too replaces that instance whole, and the element goes with
+it, so its replay is refused even over the base that it came from. The argv artifact overrides
+the fields of the instance, which keeps its element. An XML document holds the element.
 
 These replays are refused:
 
@@ -322,6 +339,9 @@ These replays are refused:
   such an instance, `cluster/server[7]` included;
 - an environment artifact holding a collection merged by `merge_mode::unite`, whose
   identifiers the base already introduced;
+- an environment artifact of a repeated instance that holds an empty container element beside
+  other values, if a constraint group needs that element: the replay is refused with
+  `errc::schema_violation`;
 - an artifact of a selected instance that holds no key, if it holds a `unique` field that
   another instance of the base states too: it names no instance, so its value counts for
   both. That is an environment or argv artifact of an instance whose name finds no value,

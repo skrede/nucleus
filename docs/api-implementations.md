@@ -468,7 +468,9 @@ the sealed space, the text of the primary key included. The key is written as an
 attribute, or as a child element where its name is `inherit` or `extend`, since the reader
 takes those two attributes as inheritance grammar. A carriage return goes out as `&#13;`
 in XML and is refused by the flat formats. Explicit `render_document_schema_blind` and
-`emit_document_schema_blind` operations expose the weaker config-only path.
+`emit_document_schema_blind` operations expose the weaker config-only path. They refuse
+every ordinal in a configuration loaded in a space that declares no path, which argv writes in
+[brackets](cli-grammar.md#flat-replay-and-repeated-anchors).
 The caller owns any subsequent flush, close, rename, or durability policy.
 
 The runtime module ships no emitter — its "format" is C++ code. See

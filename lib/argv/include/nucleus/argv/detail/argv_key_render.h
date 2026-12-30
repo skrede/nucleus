@@ -21,9 +21,11 @@
 
 namespace nucleus::argv::detail {
 
-// What the flags of one artifact share. `keyed` is the container with the primary key, empty where none is known.
+// What the flags of one artifact share. `bracketed` tells that no reader takes a plain ordinal, and `keyed` is the container with the
+// primary key, empty where none is known.
 struct flag_spelling
 {
+    bool          bracketed;
     key_path      keyed;
     key_path      anchor;
     cli_delimiter delimiter;
@@ -31,10 +33,12 @@ struct flag_spelling
 };
 
 // The recognizer reads the ordinal of a list element, and that of the container with the primary key, in brackets only.
-inline bool takes_bracket(const key_path &concrete, std::size_t position, const key_path &keyed)
+inline bool takes_bracket(const key_path &concrete, std::size_t position, const flag_spelling &spelling)
 {
     const std::size_t depth = position + 1;
-    return depth == concrete.size() || (depth == keyed.size() && nucleus::detail::flat_anchor_matches(concrete, keyed));
+    if(spelling.bracketed || depth == concrete.size())
+        return true;
+    return depth == spelling.keyed.size() && nucleus::detail::flat_anchor_matches(concrete, spelling.keyed);
 }
 
 inline expected<void, error> check_segments(const key_path &concrete)
@@ -54,7 +58,7 @@ inline expected<void, error> check_anchor(const key_path &concrete, const flag_s
         const std::string &segment = concrete.segments()[i];
         if(key_path::is_indexed_segment(fixed[i]) || !key_path::is_indexed_segment(segment))
             continue;
-        if(i + 1 < fixed.size() || takes_bracket(concrete, i, spelling.keyed))
+        if(i + 1 < fixed.size() || takes_bracket(concrete, i, spelling))
             return unexpected(error{errc::malformed_source, nucleus::format("argv render: beneath the anchor '{}' no flag can name '{}' of key '{}'; give the anchor that ordinal or place it further up", spelling.anchor.str(), segment, concrete.str())});
     }
     return {};
@@ -70,7 +74,7 @@ inline expected<std::vector<std::string>, error> flag_pieces(const key_path &con
         const std::string_view base    = key_path::base_name(segment);
         if(base.find(spelling.delimiter.str()) != std::string_view::npos)
             return unexpected(error{errc::malformed_source, nucleus::format("argv render: key '{}' contains delimiter '{}' inside segment '{}'", path.str(), spelling.delimiter.str(), base)});
-        const bool plain = key_path::is_indexed_segment(segment) && !takes_bracket(concrete, concrete.size() + i - path.size(), spelling.keyed);
+        const bool plain = key_path::is_indexed_segment(segment) && !takes_bracket(concrete, concrete.size() + i - path.size(), spelling);
         pieces.emplace_back(plain ? base : std::string_view(segment));
         if(plain)
             pieces.push_back(std::to_string(key_path::ordinal_of(segment)));

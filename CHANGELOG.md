@@ -154,8 +154,13 @@ additions. Entries describe behavior, not internals.
   no `cluster/server/tls/ca` &mdash; a silent value change. An XML document holds the
   element again, see "XML emission" below. An environment or argv artifact has no line for
   it, where 0.4.2 wrote an empty value &mdash; changed emitted text without a diagnostic
-  &mdash; so a group that only the element satisfies needs it in the base of the replay. A
-  document source of your own reports such a node with the new `value::empty_element()`; an
+  &mdash; so a group that only the element satisfies needs it in the base of the replay. That
+  does not help the environment artifact of a repeated instance that holds a value too, since it
+  replaces the instance whole. With at least one of `tls` and `plain` required in the repeated
+  `server`, `<server><label>L</label><tls/></server>` gives an artifact whose replay over that
+  document fails with `errc::schema_violation`, where 0.4.2 replayed it &mdash; a previously
+  clean load that becomes a failure. Use the argv artifact, which keeps the element of the
+  base, or the XML document. A document source of your own reports such a node with the new `value::empty_element()`; an
   empty string on a container is refused, where 0.4.2 stored it. An empty element on the
   container that holds the primary key, such as `<server/>`, names no instance and is not
   present for a group, where 0.4.2 stored the empty string and counted it; this can turn a
@@ -464,11 +469,21 @@ additions. Entries describe behavior, not internals.
   this concerns only an instance that holds nothing but an empty container element. Let the rule
   accept the key beside the content, or give the instance content that goes with a key.
 
+  Flags beneath an anchor add the key too, and a value of the base that the anchor leaves out and
+  that refers to the key with a fallback now finds the name. Over
+  `cluster/label=${rel:server/name ?? "none"}` and `cluster/server/a/host=h`, the flags beneath
+  `cluster/server` change the label from `none` to `a`, where 0.4.2 left the key out and the
+  replay kept `none` &mdash; a silent value change. Anchor the artifact at `cluster`, or nowhere:
+  it then states the label.
+
   To know the answer, a load that selects an instance whose key no source wrote now checks its
   content once more with the key in it, and runs the converter of the key field on the name. A
   host validator, which 0.4.2 ran once for each instance of its container, therefore runs twice in
   such a load, so one that counts its calls or changes anything gives another result, without a
-  diagnostic. 0.4.2 did not run the converter there. No refusal of these checks fails the load.
+  diagnostic. 0.4.2 did not run the converter there. No refusal of these checks fails the load. An
+  exception that a host validator throws in the second check counts as a refusal of the key, and the
+  message of the renderer holds the text of a `std::exception`. One that it throws in the first check
+  leaves `load_config`, as under 0.4.2.
 
   An instance whose key field stands at the root of the keyspace, which 0.4.2 loaded without its
   content, is refused by `xml::render_document`, since no element can hold that key; use the
@@ -1085,6 +1100,10 @@ additions. Entries describe behavior, not internals.
   was replayed over its base, with the recognizer of the space and without; it replays now. If
   you store argv artifacts with such flags, render them again. A configuration built with
   `config::from_values` knows no primary key, so all its containers keep the plain ordinal.
+  A configuration loaded in a space that declares no path has the bracket on every ordinal:
+  `a[0]/b=1` renders as `--a[0]-b=1` &mdash; changed emitted text without a diagnostic. 0.4.2 wrote
+  `--a-0-b=1`, which loads as the key `a/0/b` without an error. Render such artifacts again, and
+  read them without a recognizer, since that of such a space takes no flag.
 - **Argv and environment output names the selected instance**, and refuses a name with which a
   load would refuse the artifact: see "A flat source may now restate the key of the selected instance" above.
 - **Argv output refuses a key with a segment of digits only.** `server/2/port` fails with
@@ -1104,7 +1123,9 @@ additions. Entries describe behavior, not internals.
   `errc::malformed_source`, which turns a previously clean rendering into a failure. 0.4.2 wrote
   `--0-1-via` and `--0-host`, and the replay under the same anchor was refused with
   `errc::schema_violation`. Give the anchor the ordinal, `cluster/node[0]/way` or
-  `cluster/server[0]`, or place it further up, at `cluster`.
+  `cluster/server[0]`, or place it further up, at `cluster`. The same holds for `a` over `a[0]/b` in
+  a configuration loaded in a space that declares no path. There 0.4.2 wrote `--0-b=1`, and its replay
+  gave the key `a/0/b` without an error. Anchor at `a[0]`, or nowhere.
 - **No emitter writes a value that a load would expand.** A value that holds the opening of a
   token, `${`, complete or not, fails with `errc::malformed_source` and a message that names the
   key, in argv, environment and XML output, with a schema and without. This turns a previously
@@ -1165,6 +1186,11 @@ additions. Entries describe behavior, not internals.
     `cluster/server/host`, and of two its reader kept the last value without an error. Name the
     instances by their key and select one, or use the environment or argv artifact. `render_document`
     refuses such an instance as before.
+  - Any ordinal in a configuration loaded in a space that declares no path, such as `a[0]/b` or
+    the list element `a/t[0]`, from `render_document_schema_blind`. 0.4.2 wrote an element without
+    an ordinal, which came back as `a/b` or `a/t`, and of several its reader kept the last value
+    without an error. Use the environment or argv artifact, or load and render with a space that
+    declares the element with `repeated_element`.
   - Elements nested deeper than the 64 levels that the reader takes, with and without a
     schema, in documents and in templates. Declare a flatter structure.
   - A key path longer than the 4,096 characters that the reader takes since this release, with

@@ -51,9 +51,11 @@ config loaded(const config_space &space, const values &content)
     return std::move(result).value();
 }
 
+key_path anchor_of(const std::string &anchored_at) { return anchored_at.empty() ? key_path{} : key_path::parse(anchored_at).value(); }
+
 expected<std::string, error> flags_beneath(const std::string &anchored_at, const config &from)
 {
-    return argv::render_document(from, {}, key_path::parse(anchored_at).value());
+    return argv::render_document(from, {}, anchor_of(anchored_at));
 }
 
 argv_source anchored_flags(const config_space &space, const std::string &anchored_at, const expected<std::string, error> &rendered)
@@ -64,7 +66,7 @@ argv_source anchored_flags(const config_space &space, const std::string &anchore
     for(std::string line; std::getline(input, line);)
         lines.push_back(line);
     argv_source flags(lines);
-    flags.anchor_at(key_path::parse(anchored_at).value()).recognize_with(recognizer_of(space));
+    flags.anchor_at(anchor_of(anchored_at)).recognize_with(recognizer_of(space));
     return flags;
 }
 
@@ -75,6 +77,15 @@ std::string replayed(const config_space &space, const std::string &anchored_at, 
     for(const auto &[path, value] : content)
         base.emplace_back(path, "old");
     return outcome_with_reason(load_config(space, source_stack{runtime_source(base), anchored_flags(space, anchored_at, flags_beneath(anchored_at, loaded(space, content)))}));
+}
+
+// Over the values that gave the configuration, with the server `a` selected.
+std::string replayed_on_its_base(const config_space &space, const std::string &anchored_at, const values &base)
+{
+    const load_options select_a{.selection = "a"};
+    const load_result  original = load_values(space, base, select_a);
+    REQUIRE(original);
+    return outcome_with_reason(load_config(space, source_stack{runtime_source(base), anchored_flags(space, anchored_at, flags_beneath(anchored_at, *original))}, select_a));
 }
 
 void check_refused(const std::string &anchored_at, const config &from, const std::string &segment, const std::string &key)
@@ -141,13 +152,19 @@ TEST_CASE("an anchor that leaves the key out leaves a unique value to every inst
     const config_space space  = sealed_space({element("cluster", anchor::root()), element("server", anchor::keyspace("cluster")), primary_key_element("name", server),
                                               element("auth", server), unique_element("user", anchor::keyspace("cluster/server/auth"))});
     const values       base{{"cluster/server/a/auth/user", "ua"}, {"cluster/server/b/auth/user", "ub"}};
-    const load_options select_a{.selection = "a"};
-    const auto         over_base = [&](const std::string &anchored_at)
-    {
-        const load_result original = load_values(space, base, select_a);
-        REQUIRE(original);
-        return outcome_with_reason(load_config(space, source_stack{runtime_source(base), anchored_flags(space, anchored_at, flags_beneath(anchored_at, *original))}, select_a));
-    };
-    CHECK(over_base("cluster/server") == "loaded cluster/server/auth/user=ua cluster/server/name=a");
-    CHECK(over_base("cluster/server/auth") == "layering_violation: unique field 'auth/user' in container 'cluster/server' has duplicate value 'ua' across instances: 'a', 'b'");
+    CHECK(replayed_on_its_base(space, "cluster/server", base) == "loaded cluster/server/auth/user=ua cluster/server/name=a");
+    CHECK(replayed_on_its_base(space, "cluster/server/auth", base) == "layering_violation: unique field 'auth/user' in container 'cluster/server' has duplicate value 'ua' across instances: 'a', 'b'");
+}
+
+// docs/cli-grammar.md, "Flat replay and repeated anchors".
+TEST_CASE("an anchor that leaves out a value with a reference to the added key changes that value", "[emit][argv][anchor]")
+{
+    const anchor       server = anchor::keyspace("cluster/server");
+    const config_space space  = sealed_space({element("cluster", anchor::root()), element("label", anchor::keyspace("cluster")), element("server", anchor::keyspace("cluster")),
+                                              primary_key_element("name", server), element("host", server)});
+    const values       base{{"cluster/label", R"(${rel:server/name ?? "none"})"}, {"cluster/server/a/host", "h"}};
+    REQUIRE(outcome(load_values(space, base, {.selection = "a"})) == "loaded cluster/label=none cluster/server/host=h");
+    CHECK(replayed_on_its_base(space, "cluster/server", base) == "loaded cluster/label=a cluster/server/host=h cluster/server/name=a");
+    for(const std::string anchored_at : {"", "cluster"})
+        CHECK(replayed_on_its_base(space, anchored_at, base) == "loaded cluster/label=none cluster/server/host=h cluster/server/name=a");
 }

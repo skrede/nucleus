@@ -3,6 +3,7 @@
 
 #include "nucleus/resolve/schema_gate.h"
 #include "nucleus/resolve/instance_name.h"
+#include "nucleus/resolve/thrown_refusal.h"
 #include "nucleus/resolve/typed_conversion.h"
 
 #include "nucleus/format.h"
@@ -42,7 +43,8 @@ public:
     detail::emission_record record_of(const instance_name &name, std::vector<std::string> marks) const
     {
         detail::emission_record record;
-        record.marks = std::move(marks);
+        record.marks          = std::move(marks);
+        record.without_schema = m_schema.surface().empty();
 
         const auto key = std::ranges::find_if(m_schema.elements(), &schema_element::identity);
         if(key == m_schema.elements().end())
@@ -77,13 +79,20 @@ private:
             return unusable;
         keyspace written = m_building;
         written.set(key.declared_path(), value::owned(name));
-        if(auto judged = m_gate.validate(written); !judged)
-            return std::move(judged).error().message;
+        if(auto refused = refusal_or_exception([&]
+                                               { return gate_fault(written); }))
+            return refused;
         const converter_registry::converter *converter = converter_for(key, m_converters);
         if(converter == nullptr)
             return std::nullopt;
         auto converted = (*converter)(name);
         return converted ? std::nullopt : std::optional<std::string>(std::move(converted).error());
+    }
+
+    std::optional<std::string> gate_fault(const keyspace &written) const
+    {
+        auto judged = m_gate.validate(written);
+        return judged ? std::nullopt : std::optional<std::string>(std::move(judged).error().message);
     }
 };
 

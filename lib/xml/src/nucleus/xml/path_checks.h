@@ -68,6 +68,15 @@ inline expected<bool, error> validate_schema_path(const document_leaf &leaf,
     return role->primary;
 }
 
+// The reader gives an ordinal only to an element that the schema declares repeated.
+inline expected<void, error> validate_unindexed(const std::string &key, const key_path &path)
+{
+    for(std::size_t index = 0; index < path.size(); ++index)
+        if(key_path::is_indexed_segment(path.segments()[index]))
+            return unexpected(xml_incompatible(key, nucleus::format("the space declares no repeated element, so no document gives '{}' an ordinal", document_path_prefix(path.segments(), index + 1, true))));
+    return {};
+}
+
 // A keyed instance named by ordinal has no name to write, and a document without one reads as content of every instance.
 inline expected<void, error> validate_keyed_instance(const std::string &key,
                                                      const key_path    &path,

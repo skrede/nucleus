@@ -127,9 +127,9 @@ expected<validated_document_plan, error> validate_document_schema_blind(
     if(!record.required_without_name.empty())
         return unexpected(absent_key(record.required_without_name));
     const key_path keyed          = key_path::parse(record.keyed_container).value_or(key_path{});
-    const auto     refuse_ordinal = [&keyed](const document_leaf &leaf, const key_path &path) -> expected<bool, error>
+    const auto     refuse_ordinal = [&](const document_leaf &leaf, const key_path &path) -> expected<bool, error>
     {
-        if(auto valid = validate_keyed_instance(leaf.key, path, keyed); !valid)
+        if(auto valid = record.without_schema ? validate_unindexed(leaf.key, path) : validate_keyed_instance(leaf.key, path, keyed); !valid)
             return unexpected(std::move(valid).error());
         return false;
     };

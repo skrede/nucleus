@@ -151,11 +151,13 @@ the name, so the load judges its content a second time with the key in it, by al
 keyrefs. A refusal of this second pass does not fail the load. The renderers report it when
 they refuse the artifact.
 
-A `validate_group` validator therefore runs twice in a load that selects an instance whose key
-no source wrote, unless the first pass refuses the load, and once in every other load, for each
-instance of its container. In the second pass the key field holds the name, and nothing tells
-the validator that no source wrote it. There is no second pass for a name that finds no value
-or cannot name an instance, such as the text `x/y` of a reference.
+A `validate_group` validator therefore runs twice, for each instance of its container, in a
+load that succeeds and selects an instance whose key no source wrote. In every other load it
+runs at most once. In the second pass the key field holds the name, and nothing tells
+the validator that no source wrote it. An exception that it throws leaves `load_config` in the
+first pass. In the second pass it counts as a refusal of the key, and the message of the
+renderers holds the text of a `std::exception`. There is no second pass for a name that finds
+no value or cannot name an instance, such as the text `x/y` of a reference.
 
 ## Identity groups
 
