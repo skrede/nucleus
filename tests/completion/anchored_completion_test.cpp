@@ -1,6 +1,7 @@
 #include "known_failing/load_test_support.h"
 
 #include "nucleus/error.h"
+#include "nucleus/format.h"
 #include "nucleus/config_space.h"
 
 #include "nucleus/completion/completion.h"
@@ -164,7 +165,7 @@ TEST_CASE("an ordinal on any other element of an anchor is refused for both shel
             const auto refused = space.generate_completion(which, "myapp", {}, path_of(anchored_at));
             REQUIRE_FALSE(refused);
             CHECK(refused.error().code == errc::malformed_source);
-            CHECK(refused.error().message == "completion anchor '" + anchored_at + "' carries an ordinal on '" + named + "', which is neither a repeated container nor the one with the primary key");
+            CHECK(refused.error().message == nucleus::format("completion anchor '{}' carries an ordinal on '{}', which is neither a repeated container nor the one with the primary key", anchored_at, named));
         }
 }
 

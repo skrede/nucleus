@@ -129,9 +129,11 @@ TEST_CASE("an emitter writes exactly the texts that a load gives back", "[emit]"
 
 TEST_CASE("the name of a selected instance that holds a token text is refused in every artifact", "[emit]")
 {
-    const std::string  quoted = R"(${rel:none ?? "${rel:user}"})", port = "cluster/server/" + quoted + "/port";
+    const std::string  quoted    = R"(${rel:none ?? "${rel:user}"})";
+    const std::string  port      = "cluster/server/" + quoted + "/port";
     const config_space space     = server_space(key_of_server());
-    const load_result  unwritten = load_values(space, {{port, "80"}}), written = load_values(space, {{port, "80"}, {"cluster/server/name", quoted}});
+    const load_result  unwritten = load_values(space, {{port, "80"}});
+    const load_result  written   = load_values(space, {{port, "80"}, {"cluster/server/name", quoted}});
     REQUIRE(content_of(unwritten) == content{{"cluster/server/port", "80"}});
     REQUIRE(content_of(written) == content{{"cluster/server/name", "${rel:user}"}, {"cluster/server/port", "80"}});
     for(const artifact form : every_artifact)

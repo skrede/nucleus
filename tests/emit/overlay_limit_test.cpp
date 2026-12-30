@@ -19,6 +19,7 @@
 #include "nucleus/config_source/source_handle.h"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <string>
 #include <vector>
@@ -38,18 +39,22 @@ enum class flat_format
 
 using values = std::vector<std::pair<std::string, std::string>>;
 
-// cluster / {node[] / {label, port, tag[]}, server (keyed by name) / node[] / label, route[] / {id, hop}}
-config_space cluster_space(merge_mode routes = merge_mode::replace_by_key)
+// cluster / {node[] / {label, port, user, tag[]}, server (keyed by name) / node[] / {label, user, id}, route[] / {id, hop}}, each user unique
+config_space cluster_space(merge_mode routes = merge_mode::replace_by_key, bool identified_nodes = false)
 {
     const anchor         cluster = anchor::keyspace("cluster");
     const anchor         node    = anchor::keyspace("cluster/node");
     const anchor         route   = anchor::keyspace("cluster/route");
+    const anchor         server  = anchor::keyspace("cluster/server");
+    const anchor         inner   = anchor::keyspace("cluster/server/node");
     config_space_builder builder;
-    for(const schema_element &each : {element("cluster", anchor::root()), repeated_element("node", cluster), element("label", node), element("port", node), repeated_element("tag", node),
-                                      element("server", cluster), primary_key_element("name", anchor::keyspace("cluster/server")), repeated_element("node", anchor::keyspace("cluster/server")),
-                                      element("label", anchor::keyspace("cluster/server/node")), merging(repeated_element("route", cluster), routes), element("id", route), element("hop", route)})
+    for(const schema_element &each : {element("cluster", anchor::root()), repeated_element("node", cluster), element("label", node), element("port", node), unique_element("user", node), repeated_element("tag", node),
+                                      element("server", cluster), primary_key_element("name", server), repeated_element("node", server), element("label", inner), unique_element("user", inner), element("id", inner),
+                                      merging(repeated_element("route", cluster), routes), element("id", route), element("hop", route)})
         REQUIRE(builder.register_element(each));
     REQUIRE(builder.register_identity_group(identity_group("routes", cluster).members({"route"}).field("id")));
+    if(identified_nodes)
+        REQUIRE(builder.register_identity_group(identity_group("nodes", server).members({"node"}).field("id")));
     return builder_result_test::built(builder);
 }
 
@@ -142,6 +147,32 @@ TEST_CASE("the environment artifact of a container that closed up gains an insta
     check_exact(flat_format::env, space, {{{"server/a/name", "a"}, {"server/a/node[0]/label", "K"}}, {{"server/node[0]/label", "L"}}}, first, select_a);
     check_exact(flat_format::argv, space, {{{"server/a/name", "a"}, {"server/a/node[2]/label", "L"}}}, first, select_a);
     CHECK(outcome_with_reason(replayed(flat_format::env, space, {{{"server/a/name", "a"}, {"server/a/node[2]/label", "L"}}}, select_a)) == first + " cluster/server/node[1]/label=L");
+}
+
+TEST_CASE("the environment artifact of a container that closed up is refused where the gained instance repeats a unique value", "[emit][env][overlay]")
+{
+    const load_options select_a{.selection = "a"};
+    const auto [field, reason] = GENERATE(std::pair<std::string, std::string>{"user", "unique field 'cluster/server/node/user' has duplicate value 'u'"},
+                                          std::pair<std::string, std::string>{"id", "identifier 'id'='u' is not unique within the slice"});
+    const config_space space   = cluster_space(merge_mode::replace_by_key, field == "id");
+    const values       first{{"server/a/name", "a"}, {"server/a/node[0]/" + field, "u"}};
+    const values       third{{"server/a/name", "a"}, {"server/a/node[2]/" + field, "u"}};
+    const std::string  result = "loaded cluster/server/name=a cluster/server/node[0]/" + field + "=u";
+    check_exact(flat_format::env, space, {first}, result, select_a);
+    check_exact(flat_format::argv, space, {first}, result, select_a);
+    check_exact(flat_format::argv, space, {third}, result, select_a);
+    check_refused(replayed(flat_format::env, space, {third}, select_a), errc::schema_violation, reason);
+}
+
+TEST_CASE("the flags of a replaced instance are refused where a field that comes back repeats a unique value", "[emit][argv][overlay]")
+{
+    const config_space space = cluster_space();
+    const values       base{{"node[0]/label", "L"}, {"node[0]/user", "u"}, {"node[1]/user", "v"}};
+    const values       moved{{"node[0]/label", "N"}, {"node[1]/user", "u"}};
+    const std::string  result = "loaded cluster/node[0]/label=N";
+    check_exact(flat_format::argv, space, {base, {{"node[0]/label", "N"}, {"node[0]/user", "w"}, {"node[1]/user", "u"}}}, result + " cluster/node[0]/user=w cluster/node[1]/user=u");
+    check_exact(flat_format::env, space, {base, moved}, result + " cluster/node[1]/user=u");
+    check_refused(replayed(flat_format::argv, space, {base, moved}), errc::schema_violation, "unique field 'cluster/node/user' has duplicate value 'u'");
 }
 
 TEST_CASE("the environment artifact of a collection merged by union is refused over its own base", "[emit][env][overlay]")

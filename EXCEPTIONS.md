@@ -187,7 +187,7 @@ example grant reaches line counts and nothing else.
 
 It exists because ctags emits no function tag for a macro-introduced body, so until the gate was
 taught to walk them by brace depth it had measured none of the lines holding nearly all the test
-logic. Of the 2190 bodies under `tests/` the median is 11 lines and the longest is 60, so 60 refuses
+logic. Of the 2232 bodies under `tests/` the median is 11 lines and the longest is 60, so 60 refuses
 what no readable scenario needs while leaving setup-heavy integration cases room.
 
 The test-case-body exemption moves no figure in "Where the count stands". Those count registered
@@ -201,7 +201,7 @@ None.
 
 ## Carried — library files over the 200-line ceiling
 
-11 of 243 units.
+11 of 245 units.
 
 | File | Lines |
 |---|---|
@@ -215,11 +215,11 @@ None.
 | `lib/core/src/nucleus/tokenizer/tree_resolver_scope.cpp` | 259 |
 | `lib/core/src/nucleus/tokenizer/token_lexer.cpp` | 218 |
 | `lib/core/include/nucleus/schema/schema.h` | 217 |
-| `lib/argv/include/nucleus/argv/multispace_argv_source.h` | 204 |
+| `lib/argv/include/nucleus/argv/multispace_argv_source.h` | 203 |
 
 ## Carried — test files over the 200-line ceiling
 
-32 of 462 units. Test units are held to the same ceiling.
+32 of 470 units. Test units are held to the same ceiling.
 
 Two rows here rose to close the pathname expansion the generated bash completion performed
 over its own candidates, and one of the two rose again for the zsh description escaper.
@@ -286,7 +286,7 @@ instead, each into a second source of the same test executable, so none of them 
 | `tests/resolve/resolution_test.cpp` | 289 |
 | `tests/schema/keyed_composition_test.cpp` | 282 |
 | `tests/schema/enforcer_test.cpp` | 273 |
-| `tests/completion/smoke_test.cpp` | 257 |
+| `tests/completion/smoke_test.cpp` | 250 |
 | `tests/tokenizer/token_resolution_test.cpp` | 247 |
 | `tests/config_source/discovery_test.cpp` | 241 |
 | `tests/tokenizer/pkey_tokenizer_test.cpp` | 236 |
@@ -347,7 +347,7 @@ sets the decomposition problem.
 | `lib/core/src/nucleus/tokenizer/token_lexer.cpp` | 3 | 46 |
 | `lib/argv/include/nucleus/argv/cli_surface.h` | 1 | 45 |
 | `lib/core/src/nucleus/resolve/configuration_space.cpp` | 3 | 39 |
-| `lib/argv/include/nucleus/argv/argv_source.h` | 1 | 38 |
+| `lib/argv/include/nucleus/argv/argv_source.h` | 1 | 36 |
 | `lib/core/include/nucleus/diagnostics/key_suggester.h` | 2 | 33 |
 | `lib/core/src/nucleus/query/query.cpp` | 1 | 33 |
 | `lib/core/include/nucleus/config_source/extension_registry.h` | 1 | 32 |

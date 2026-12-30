@@ -196,7 +196,9 @@ wildcard: after the user types `--cluster-node-2`, the sub-path completions
 (`-port`, etc.) are offered for any ordinal in the accepted domain. Completion scripts
 have no knowledge of the actual instance count at the time they are generated. They
 offer the plain ordinal and never a bracket; a repeated leaf is offered without an
-ordinal, as `--cluster-tag`.
+ordinal, as `--cluster-tag`. They also offer the field of a repeated container without an
+ordinal, `--cluster-node-port`, as `argv::render_template` lists it. No source takes that flag,
+so give the ordinal.
 
 `generate_completion` refuses, with `errc::malformed_source`, a space name that is not a single
 segment, such as `a/b`, and an anchor with an ordinal on anything else than a repeated container or
@@ -296,14 +298,16 @@ the key, or expands the text where it names an instance. An anchor that leaves t
 
 An overlay cannot say that something in the base is gone. Where the loaded
 configuration holds less than the base, or holds it at other ordinals, the replay
-succeeds with more than was emitted. A leaf list is exempt in both artifacts: its
+holds more than was emitted. It is refused with `errc::schema_violation` if that breaks a rule
+of the schema: an instance or a field that comes with it can repeat a `unique` value or
+the identifier of an identity group. A leaf list is exempt in both artifacts: its
 ordinals run from `0`, so it replaces the [whole list](keyed-composition.md#the-three-modes) of
 the base. These two remain:
 
 | Artifact | Base and result | Replay over the base |
 |----------|-----------------|----------------------|
-| environment | a container of the selected instance [closed up](keyed-composition.md#primary-keyed-containers-without-a-merge-mode): `cluster/server/a/node[2]/label=L` loads `node[0]` | `node[0]` and `node[1]`, both `L` |
-| argv | a higher layer replaced an instance whole: `node[0]/{label=L, port=1}` under `node[0]/label=N` loads the label alone | `node[0]` with the label `N` and the port `1`, since a flag overrides one field |
+| environment | a container of the selected instance [closed up](keyed-composition.md#primary-keyed-containers-without-a-merge-mode): `cluster/server/a/node[2]/label=L` loads `node[0]` | `node[0]` and `node[1]`, both `L`; refused if `label` is `unique` or an identifier |
+| argv | a higher layer replaced an instance whole: `node[0]/{label=L, port=1}` under `node[0]/label=N` loads the label alone | `node[0]` with the label `N` and the port `1`, since a flag overrides one field; refused if `port` is `unique` and another node of the result holds `1` |
 
 An environment or argv artifact cannot hold an empty container element, such as `<tls/>`
 in a document, since the configuration has no key for it. A
@@ -372,8 +376,8 @@ also silently skipped (no inner key remains after stripping).
 
 ### Trio invariant extension for named spaces
 
-The trio invariant — emit and completion produce exactly the flags that parse
-correctly — extends to named spaces:
+The trio invariant — emit and completion spell a flag as the source reads it —
+extends to named spaces:
 
 ```cpp
 argv::emit_template(space, out, delimiter, anchor, "alpha");

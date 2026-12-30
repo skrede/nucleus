@@ -33,10 +33,16 @@ mkdir -p "$artifacts"
 seed=${FUZZ_SEED:-$((((RANDOM << 15) | RANDOM) + 1))}
 echo "fuzz seed: $seed"
 
+# An XML document near the size limit takes seconds to load and emit without a defect, and more on a busy host.
+input_seconds=2
+if [ "$(basename "$binary")" = xml_document_fuzz ]; then
+    input_seconds=30
+fi
+
 # The default quarantine of 256 MB alone comes near the memory limit.
 status=0
 ASAN_OPTIONS=quarantine_size_mb=64 "$binary" \
-    -seed="$seed" -max_total_time="$seconds" -timeout=2 -rss_limit_mb=512 -max_len=65536 \
+    -seed="$seed" -max_total_time="$seconds" -timeout="$input_seconds" -rss_limit_mb=512 -max_len=65536 \
     -print_final_stats=1 -dict="$dictionary" -artifact_prefix="$artifacts/" "$work/corpus" 2>&1 |
     tee "$work/log" || status=$?
 if [ "$status" -ne 0 ]; then

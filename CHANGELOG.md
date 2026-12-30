@@ -433,19 +433,19 @@ additions. Entries describe behavior, not internals.
   &mdash; again a previously clean load that becomes a failure. If only the second document gives
   a host, and it is `x`, `b` has none and `a` loads, as under 0.4.2.
 
-  Every artifact now names the selected instance even if no source wrote its key field. With `a`
-  selected, `cluster/server/a/port=80` renders `--cluster-server-name=a` in argv,
-  `cluster/server/name=a` in the environment and `<server name="a">` in XML beside the port,
-  where 0.4.2 rendered the port alone &mdash; changed emitted text without a diagnostic. The
-  configuration loaded from the artifact holds `cluster/server/name`, which the original lacks,
-  and nothing else is added. The XML document now loads under the selection of `a`, which 0.4.2
-  refused with `errc::invalid_selection`. With a `required` key field 0.4.2 refused to write the
-  document at all, which turns a failure into a clean rendering. Without the key, an environment
-  or argv artifact would now be refused as a duplicate over a base in which another server states
-  the same `unique` field: `cluster/server/user=ua` over `cluster/server/a/user=ua` and
-  `cluster/server/b/user=ub` fails the load with `errc::layering_violation`, where 0.4.2 loaded
-  it, which turns a previously clean load into a failure. Render artifacts that 0.4.2 wrote
-  again.
+  Every artifact now names the selected instance even if no source wrote its key field, unless the
+  anchor of argv output leaves that field out. With `a` selected, `cluster/server/a/port=80`
+  renders `--cluster-server-name=a` in argv, `cluster/server/name=a` in the environment and
+  `<server name="a">` in XML beside the port, where 0.4.2 rendered the port alone &mdash; changed
+  emitted text without a diagnostic. The configuration loaded from the artifact holds
+  `cluster/server/name`, which the original lacks. The XML document now loads under the selection
+  of `a`, which 0.4.2 refused with `errc::invalid_selection`. With a `required` key field 0.4.2
+  refused to write the document at all, which turns a failure into a clean rendering. Without the
+  key, an environment or argv artifact would now be refused as a duplicate over a base in which
+  another server states the same `unique` field: `cluster/server/user=ua` over
+  `cluster/server/a/user=ua` and `cluster/server/b/user=ub` fails the load with
+  `errc::layering_violation`, where 0.4.2 loaded it, which turns a previously clean load into a
+  failure. Render artifacts that 0.4.2 wrote again.
 
   A name with which the load of the artifact would fail is refused by all three renderers with
   `errc::malformed_source`, which turns a previously clean rendering into a failure: one outside
