@@ -356,8 +356,13 @@ additions. Entries describe behavior, not internals.
   - Without a recognizer, 0.4.2 also merged a collection inside the node by its key, where the flags
     now override its entries. Over the entry `{id=a, v=1}` of `cluster/node/route`, merged by `id`,
     `--route[0]-id=r` added an entry `r` beside `a`; it now loads `{id=r, v=1}` alone &mdash; a
-    silent value change. The same holds where two argv sources, or a layer below the flags, give the
-    same bracket. Write an ordinal that no entry has to add one, `--route[7]-id=r`.
+    silent value change. An entry is lost in the same way where two argv sources, or a layer above
+    the flags, give the same bracket: of `--route[0]-id=r` and `route[0]/id=h` above it only `h`
+    loads. With `merge_mode::replace_by_key`, a flag that states a known identifier at an ordinal
+    that no entry has, `--route[7]-id=a`, changed that entry; it is now refused with
+    `errc::schema_violation` as not unique, which turns a previously clean load into a failure.
+    Spell the whole path in brackets without the anchor to merge by the key as before,
+    `--cluster-node[0]-route[0]-id=r`.
   - Beneath an ordinal that no instance has, `cluster/node[5]`, 0.4.2 added the node without a
     recognizer. The flag is now refused with `errc::schema_violation` as out of range, which turns
     a previously clean load into a failure. The same holds for the container with the primary key,
