@@ -366,7 +366,8 @@ additions. Entries describe behavior, not internals.
   To replace a node whole, or to add an instance, spell the bracket in the flag itself:
   `--cluster-node[0]-port=9`, `--cluster-server[7]-port=9`.
 - **`argv_source` and the views of `multispace_argv_source` have a new function, `anchor_depth()`.**
-  It gives the number of segments of the anchor.
+  It gives the number of segments of the anchor. A source with a public function of that name counts
+  as an argv source.
 - **A plain ordinal with a leading zero is now refused, from every source.** `--cluster-node-00-port=9`
   and `--cluster-node-01-port=9` are unknown flags for an `argv_source` with the recognizer,
   `errc::schema_violation`. Without it, and for `cluster/node/01/port` from a runtime or environment
@@ -378,8 +379,9 @@ additions. Entries describe behavior, not internals.
   environment source, or a source of your own, `cluster/node/0/port=9` now names the instance
   as `cluster/node[0]/port=9` does and replaces it whole: over `node[0]/{label=L, port=1}` it
   loads `node[0]` with port `9` alone, where 0.4.2 kept the label &mdash; a silent value change.
-  Only `argv_source` and the views of `multispace_argv_source` count as argv, so a source of
-  your own that wraps or imitates one of them is no longer read as argv. An entry for a slot
+  Only `argv_source`, the views of `multispace_argv_source` and a source with a public
+  `anchor_depth()` count as argv, so a source of your own that wraps or imitates one of them is
+  no longer read as argv unless it hands that function on. An entry for a slot
   below a named instance, `cluster/server/a/route/0/method`, obeys the scope policy, where
   0.4.2 refused it as out of range, which turns a failure into a clean load. Give every field of
   the instance, or hand the tokens to `argv_source`.
@@ -1126,6 +1128,21 @@ additions. Entries describe behavior, not internals.
   `cluster/server[0]`, or place it further up, at `cluster`. The same holds for `a` over `a[0]/b` in
   a configuration loaded in a space that declares no path. There 0.4.2 wrote `--0-b=1`, and its replay
   gave the key `a/0/b` without an error. Anchor at `a[0]`, or nowhere.
+- **An argv template beneath an anchor lists the fields that completion offers there:**
+  - Beneath an anchor with an ordinal, such as `cluster/node[0]`, `cluster/node[0]/way` or
+    `cluster/server[0]`, `argv::render_template` lists the fields of the instance, `--port=` for the
+    first &mdash; changed emitted text without a diagnostic. 0.4.2 gave an empty text. Give each
+    repeated container that a flag still crosses its ordinal when you fill the template in.
+  - Beneath an anchor that leaves out an ordinal above its last segment, such as `cluster/node/way`,
+    the template is empty &mdash; changed emitted text without a diagnostic. 0.4.2 wrote `--via=`,
+    which no source takes. The anchor `cluster/node/port`, on a field behind such an ordinal, was
+    refused with `errc::malformed_source` and gives an empty text too, which turns a failure into
+    a clean rendering. Give the anchor the ordinal, `cluster/node[0]/way`. A collection merged by
+    key is the exception that the section on shell completion names.
+  - An ordinal on an element that has no instances, as in `cluster[0]` or `cluster/node[0]/box[0]`,
+    and an anchor on a field behind an ordinal, `cluster/node[0]/port`, are refused with
+    `errc::malformed_source`, which turns a previously clean rendering into a failure. 0.4.2 gave an
+    empty text. Drop the ordinal, or anchor at the container of the field.
 - **No emitter writes a value that a load would expand.** A value that holds the opening of a
   token, `${`, complete or not, fails with `errc::malformed_source` and a message that names the
   key, in argv, environment and XML output, with a schema and without. This turns a previously
@@ -1224,10 +1241,11 @@ additions. Entries describe behavior, not internals.
   No configuration loaded under that schema holds one; `config::from_values` can. 0.4.2 wrote
   it, and the reader of this release refuses each such document. This turns a previously clean
   rendering into a failure. Rename the instance.
-- **`schema_query_context` answers two more questions about the schema**, for a format module of your
-  own: `declared_paths()` lists every declared path with the paths that lead to one, and
-  `key_fault()` says why a text cannot name an instance. `schema_projection` has `declared_paths()`
-  too.
+- **`schema_query_context` answers three more questions about the schema**, for a format module of your
+  own: `declared_paths()` lists every declared path with the paths that lead to one,
+  `key_fault()` says why a text cannot name an instance, and `merge_identifier_of()` gives the
+  declared path of the identifier by which a repeated element merges. `schema_projection` has
+  `declared_paths()` too.
 
 ### Shell completion
 
@@ -1235,11 +1253,19 @@ additions. Entries describe behavior, not internals.
   `a/b` returns `errc::malformed_source`, which turns a previously clean generation into a failure.
   0.4.2 offered `--a-b-port`, a flag that no source takes, since `multispace_argv_source` routes a
   flag by its first segment. Give the space a name of one segment, such as `a_b`.
+- **A space name that does not end at the first delimiter of its flags is now refused**, such as
+  `a-b` under `-` or `a-` under `--`. `generate_completion` returns `errc::malformed_source`, which
+  turns a previously clean generation into a failure. 0.4.2 offered `--a-b-port`, which
+  `multispace_argv_source` reads as a flag of a space `a`. Choose another space name, such as `a_b`,
+  or another delimiter.
 - **No flag is offered beneath an anchor that leaves out an ordinal above its last segment.** Beneath
   `cluster/node/way`, where `cluster/node` repeats, the bash and zsh scripts and the text of
   `generate_help` hold no flag &mdash; changed emitted text without a diagnostic. 0.4.2 offered
   `--via` and `--*-via` there, which no source takes. Give the anchor the ordinal,
-  `cluster/node[0]/way`.
+  `cluster/node[0]/way`. A collection merged by key is the exception where a flag beneath the anchor
+  can state its identifier and no other repeated container stands around it: with `cluster/route`
+  merged by `box/id`, `--id` and `--v` are offered beneath `cluster/route/box` as before, and
+  `--id=r1 --v=9` loads there.
 - **An anchor may name an instance of the container with the primary key by ordinal.**
   `generate_completion` with the anchor `cluster/server[0]` offers the flags that it offers for
   `cluster/server`; 0.4.2 refused it with `errc::malformed_source`. This turns a failure into a

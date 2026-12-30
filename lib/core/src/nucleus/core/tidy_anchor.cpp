@@ -44,6 +44,7 @@
 #include "nucleus/config_source/argv/key_recognizer.h"
 
 #include "nucleus/detail/expected.h"
+#include "nucleus/detail/flag_anchor.h"
 #include "nucleus/detail/flat_anchor.h"
 #include "nucleus/detail/flat_record.h"
 #include "nucleus/detail/flat_emitter.h"

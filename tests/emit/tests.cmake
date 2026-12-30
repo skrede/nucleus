@@ -11,6 +11,7 @@ nucleus_add_test(flag_spelling_test
     LINK nucleus::env nucleus::argv nucleus::runtime)
 nucleus_add_test(overlay_limit_test LINK nucleus::env nucleus::argv nucleus::runtime)
 nucleus_add_test(emitter_contract_test LINK nucleus::env nucleus::argv)
+nucleus_add_test(argv_template_anchor_test LINK nucleus::argv nucleus::runtime)
 
 if(NUCLEUS_BUILD_SOURCE_XML)
     # The seam proof builds all three emitters from one space, so it links all three modules.

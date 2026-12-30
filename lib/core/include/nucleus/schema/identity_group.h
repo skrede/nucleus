@@ -4,7 +4,9 @@
 #include "nucleus/schema/anchor.h"
 
 #include "nucleus/keyspace/key_path.h"
+#include "nucleus/keyspace/canonical_path.h"
 
+#include <span>
 #include <string>
 #include <vector>
 #include <utility>
@@ -26,6 +28,20 @@ struct identity_group_spec
     key_path container() const { return at.under(); }
 };
 
+namespace detail {
+
+// The identifier by which the instances of the element at `element_path` merge; empty where no group has it as a member.
+inline std::string merge_key_field(std::span<const identity_group_spec> groups, const std::string &element_path)
+{
+    for(const identity_group_spec &g : groups)
+        for(const std::string &m : g.members)
+            if(extended_path(g.container().str(), m) == element_path)
+                return g.field;
+    return {};
+}
+
+}
+
 // Fluent: identity_group("namespace", anchor::keyspace(parent)).members({...}).field("name").
 // field(...) is the terminal -- it returns the finished spec, so register_identity_group(...)
 // needs no conversion operator.
@@ -35,7 +51,7 @@ public:
     identity_group(std::string name, anchor at)
     {
         m_spec.name = std::move(name);
-        m_spec.at = std::move(at);
+        m_spec.at   = std::move(at);
     }
 
     identity_group &members(std::vector<std::string> names)

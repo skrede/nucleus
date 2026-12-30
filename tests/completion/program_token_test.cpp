@@ -4,13 +4,16 @@
 
 #include "nucleus/schema/anchor.h"
 #include "nucleus/schema/schema.h"
+#include "nucleus/schema/cli_flag.h"
 
 #include "nucleus/error.h"
+#include "nucleus/format.h"
 #include "nucleus/config_space.h"
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <string>
+#include <utility>
 #include <string_view>
 
 // The program name reaches shell command position unquoted -- `complete -F fn <prog>`
@@ -133,5 +136,29 @@ TEST_CASE("a space name outside the bare-token grammar is refused for both shell
         CAPTURE(name);
         REQUIRE(space.generate_completion(nucleus::shell::bash, "myapp", {}, {}, name));
         REQUIRE(space.generate_completion(nucleus::shell::zsh, "myapp", {}, {}, name));
+    }
+}
+
+TEST_CASE("a space name that no flag can lead with under the delimiter is refused for both shells", "[facade][completion]")
+{
+    const nucleus::config_space space = one_element_space();
+
+    for(const auto &[name, delimiter] : {std::pair<std::string, std::string>{"a-b", "-"}, {"a-", "--"}, {"x.", "."}})
+    {
+        CAPTURE(name, delimiter);
+        for(const nucleus::shell which : {nucleus::shell::bash, nucleus::shell::zsh})
+        {
+            const auto refused = space.generate_completion(which, "myapp", nucleus::cli_delimiter::parse(delimiter).value(), {}, name);
+            REQUIRE_FALSE(refused);
+            REQUIRE(refused.error().code == nucleus::errc::malformed_source);
+            REQUIRE(refused.error().message == nucleus::format("space name '{}' does not end at the first delimiter '{}' of a flag that it leads; choose another space name or delimiter", name, delimiter));
+        }
+    }
+
+    for(const auto &[name, delimiter] : {std::pair<std::string, std::string>{"a-b", "_"}, {"a", "-"}, {"a-b", "--"}})
+    {
+        CAPTURE(name, delimiter);
+        REQUIRE(space.generate_completion(nucleus::shell::bash, "myapp", nucleus::cli_delimiter::parse(delimiter).value(), {}, name));
+        REQUIRE(space.generate_completion(nucleus::shell::zsh, "myapp", nucleus::cli_delimiter::parse(delimiter).value(), {}, name));
     }
 }

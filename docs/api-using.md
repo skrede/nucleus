@@ -1504,7 +1504,8 @@ A host that re-delimits its CLI (`argv_source::delimit_with`) or anchors it
 keeping the completed flags identical to the parsed ones. When `space_name` is
 non-empty, every completion entry is prefixed with the space name, matching a
 `multispace_argv_source` that routes tokens by their first segment. The name is
-therefore a single segment, so `a/b` is refused, and it is held to the same
+therefore a single segment, so `a/b` is refused, and so is a name that the delimiter
+would split, such as `a-b` under `-`, whose flags would go to a space `a`. It is held to the same
 bare-command-token grammar as `prog`, since the prefix reaches the generated
 script's word list beside every flag it carries. Which anchors are refused, and
 beneath which the script offers no flag, stands in

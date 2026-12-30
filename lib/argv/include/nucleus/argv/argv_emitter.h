@@ -5,12 +5,16 @@
 
 #include "nucleus/error.h"
 #include "nucleus/config.h"
+#include "nucleus/format.h"
 #include "nucleus/expected.h"
 #include "nucleus/config_space.h"
 
+#include "nucleus/detail/flag_anchor.h"
 #include "nucleus/detail/flat_emitter.h"
 #include "nucleus/detail/emission_record.h"
 #include "nucleus/detail/emitter_delivery.h"
+
+#include "nucleus/query/schema_query_context.h"
 
 #include "nucleus/schema/cli_flag.h"
 
@@ -18,6 +22,8 @@
 
 #include <string>
 #include <ostream>
+#include <utility>
+#include <optional>
 #include <string_view>
 
 namespace nucleus::argv {
@@ -32,15 +38,31 @@ inline std::string render_prefix(const cli_delimiter &delimiter,
             : std::string("--") + std::string(space_name) + delimiter.str();
 }
 
+inline expected<void, error> check_template_anchor(const schema_query_context &schema, const key_path &anchor)
+{
+    const std::optional<std::string> element = nucleus::detail::misplaced_ordinal(schema, anchor);
+    if(!element)
+        return {};
+    return unexpected(error{errc::malformed_source,
+                            nucleus::format("argv render: the anchor '{}' carries an ordinal on '{}', which is neither a repeated container nor the one with the primary key",
+                                            anchor.str(), *element)});
+}
+
 }
 
 inline expected<std::string, error> render_template(
         const config_space &space, const cli_delimiter &delimiter = {},
         const key_path &anchor = {}, std::string_view space_name = {})
 {
-    const detail::flag_spelling spelling{false, {}, anchor, delimiter, std::string(space_name)};
+    const schema_query_context schema = space.query_context();
+    if(auto valid = detail::check_template_anchor(schema, anchor); !valid)
+        return unexpected(std::move(valid).error());
+    if(nucleus::detail::leaves_ordinal_out(schema, anchor))
+        return std::string{};
+    const key_path              canonical = nucleus::detail::canonical_anchor(anchor);
+    const detail::flag_spelling spelling{false, {}, canonical, delimiter, std::string(space_name)};
     return nucleus::detail::render_flat_template(
-            space, detail::render_prefix(delimiter, space_name), anchor,
+            space, detail::render_prefix(delimiter, space_name), canonical,
             [&spelling](const key_path &concrete, const key_path &path)
             {
                 return detail::render_argv_key(concrete, path, spelling);

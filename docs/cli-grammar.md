@@ -52,7 +52,8 @@ of its own with `errc::malformed_source`, whatever other keys there are:
 Over everything that the renderer writes, the mapping is a bijection: each flag names one
 key and reads back as it. `emit_template` / `emit_document` / `generate_completion` and
 `argv_source` all share one grammar when given the same delimiter, anchor and space name:
-the *trio invariant*.
+the *trio invariant*. Completion refuses the space names that the renderer refuses, so `a-b`
+is no space name under `-` for either.
 
 ## Ordinal segment rule — repeated containers
 
@@ -103,9 +104,11 @@ Supplying an out-of-range index is a loud error that names the actual
 instance count. To add an instance, write the bracket or use another source.
 
 Only `argv_source` and the views of `multispace_argv_source` override by a plain
-ordinal. From any other source, a source of your own that wraps `argv_source`
-included, with an anchor or without, `cluster/node/0/port` names the instance as
-`cluster/node[0]/port` does: it replaces `node[0]` whole, or adds it when no lower layer holds it.
+ordinal, and a source of your own that wraps one of them and
+[hands on its `anchor_depth()`](api-extending.md#affordances). From any other source, one that
+wraps `argv_source` without that function included, with an anchor or without,
+`cluster/node/0/port` names the instance as `cluster/node[0]/port` does: it replaces `node[0]`
+whole, or adds it when no lower layer holds it.
 
 **An ordinal in the anchor of an argv source counts as a plain one.** Beneath the anchor
 `cluster/node[0]`, `--port=9` is `--cluster-node-0-port=9`: it changes the port of the instance
@@ -122,9 +125,13 @@ An anchor that names the server by its key takes no ordinal behind the key, sinc
 counts the instances as the selected server loads them. With `a` selected, anchor at
 `cluster/server/node[0]`; beneath `cluster/server/a/node[0]` every flag is refused.
 
-An anchor therefore never adds an instance. To add one, or to replace an instance of a repeated
-container whole, spell the bracket in the flag: `--cluster-server[7]-port=9`,
+An ordinal in an anchor therefore never adds an instance. To add one, or to replace an instance of
+a repeated container whole, spell the bracket in the flag: `--cluster-server[7]-port=9`,
 `--cluster-node[0]-port=9`.
+
+Give an anchor its ordinal in brackets. The source reads `cluster/node/0` as well, and `--port=9`
+beneath it changes the first node. The argv renderer and completion take that `0` for the name of an
+element: beneath such an anchor they write and offer nothing, without an error.
 
 A flag that spells every ordinal in brackets is an entry like that of any other source, with
 `recognize_with(nucleus::recognizer_of(space))` or without. `--cluster-node[5]-port=1` adds
@@ -201,12 +208,29 @@ ordinal, `--cluster-node-port`, as `argv::render_template` lists it. No source t
 so give the ordinal.
 
 `generate_completion` refuses, with `errc::malformed_source`, a space name that is not a single
-segment, such as `a/b`, and an anchor with an ordinal on anything else than a repeated container or
-the container with the primary key, so `cluster/node[0]` and `cluster/server[0]` are good anchors.
+segment, such as `a/b`, one that does not end at the first delimiter of a flag that it leads, such
+as `a-b` under `-` or `a-` under `--`, and an anchor with an ordinal on anything else than a
+repeated container or the container with the primary key, so `cluster/node[0]` and
+`cluster/server[0]` are good anchors.
+
 Beneath an anchor that leaves out the ordinal of a repeated container above its last segment, such
 as `cluster/node/way`, [no flag can name the instance](#flat-replay-and-repeated-anchors), so the
 script offers none, and `generate_help` lists none. Give the anchor that ordinal:
-`cluster/node[0]/way`.
+`cluster/node[0]/way`. A collection [merged by key](keyed-composition.md#the-merge-key) needs no
+ordinal where a flag beneath the anchor states the identifier. With `cluster/route` merged by
+`box/id`, the flags beneath `cluster/route/box` are offered, and `--id=r1 --v=9` loads there as an
+entry of its own; `--v=9` without an identifier beside it is refused. Nothing is offered where the
+collection stands in another repeated container: beneath `cluster/node/route/box` the node has no
+name, and the ordinal in `cluster/node[0]/route/box` makes each flag an override, which adds no
+entry. Nor is anything offered beneath `cluster/route/box` where the identifier is `id` of the
+route, which no flag there can state.
+
+`argv::render_template` follows the same rules. It lists the fields that completion offers beneath
+the anchor, so it is empty beneath `cluster/node/way`, and it refuses the anchors that completion
+refuses. Completion offers containers as well, such as `--way`, which the template leaves out. An
+anchor on a field, `cluster/mode` or `cluster/node[0]/port`, has no field beneath it: the template
+refuses it, and the script offers nothing. `cluster/node/port`, which leaves out an ordinal too,
+gives an empty template.
 
 ### Flat replay and repeated anchors
 
@@ -244,8 +268,8 @@ Environment emission has no anchor setting; it emits exact concrete key paths
 such as `cluster/node[1]/port=8001`.
 
 A flag can hold one ordinal in front, that of the last segment of the anchor, and
-only a plain one, since a bracket needs a name before it. The renderer refuses every other
-key beneath an anchor that leaves an ordinal out, with `errc::malformed_source`:
+only a plain one, since a bracket needs a name before it. `argv::render_document` refuses every
+other key beneath an anchor that leaves an ordinal out, with `errc::malformed_source`:
 
 | Refused anchor | Key | Use in its place |
 |----------------|-----|------------------|
@@ -408,13 +432,15 @@ the exact token that `multispace_argv_source::for_space("alpha")` parses back.
 ```cpp
 auto script = space.generate_completion(shell::bash, "mytool", delimiter, anchor, "alpha");
 if(!script)
-    return 1;   // the program name or the space name is not a bare command token
+    return 1;   // the program name or the space name is no bare command token, or no flag can begin with that space name
 ```
 produces completion entries prefixed with `--alpha-`, matching the same grammar. The
 call returns `expected<std::string, error>`: a program name outside the bare-command-token
 grammar (opening with a letter, digit or `_`, then letters, digits, `.`, `_`, `-`) is
 refused instead of emitted as script text. So is a space name outside it, `a/b` included: the
-source routes a flag by its first segment, so the name of a space is one segment.
+source routes a flag by its first segment, so the name of a space is one segment. For the same
+reason a space name is refused that the delimiter would split, such as `a-b` under `-`: the source
+would route its flags to a space `a`.
 
 Both accept `space_name` as their last (defaulted) parameter so existing call
 sites without a space name are unaffected.

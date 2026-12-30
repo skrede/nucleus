@@ -46,7 +46,7 @@ public:
             if(!el.repeated || el.merge == merge_mode::replace_by_ordinal)
                 continue;
             const std::string cpath = el.declared_path().str();
-            const std::string field = merge_key_field(schema.identity_groups(), cpath);
+            const std::string field = detail::merge_key_field(schema.identity_groups(), cpath);
             if(field.empty())
                 continue;
             m_keyed_modes[cpath]  = el.merge;

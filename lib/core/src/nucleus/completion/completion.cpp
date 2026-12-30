@@ -115,7 +115,7 @@ expected<std::string, error> generate_completion(shell which, const schema_regis
 {
     if(auto valid = check_program_token(prog); !valid)
         return unexpected(std::move(valid).error());
-    auto space = check_space_name(space_name);
+    auto space = check_space_name(space_name, delimiter);
     if(!space)
         return unexpected(std::move(space).error());
     if(auto valid = detail::check_anchor(schema, anchor); !valid)

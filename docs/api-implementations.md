@@ -352,7 +352,9 @@ argv.delimit_with(delim);
   `generate_completion` accept the same anchor — keys outside it are not
   addressable in the anchored grammar and are skipped. An ordinal in the anchor names an
   instance that exists, so beneath `cluster/node[0]` a flag
-  [overrides one field](cli-grammar.md#ordinal-segment-rule--repeated-containers) of it:
+  [overrides one field](cli-grammar.md#ordinal-segment-rule--repeated-containers) of it.
+  Write that ordinal in brackets: the source reads `cluster/node/0` too, but the emitter and
+  `generate_completion` find nothing beneath it:
 
 ```cpp
 nucleus::argv_source argv(std::vector<std::string>{"--host=edge"});
@@ -447,8 +449,11 @@ flush, no rollback — is stated in
 `render_template` projects a **sealed space's declared schema** into a blank
 document template; `render_document` projects a **resolved configuration** into
 a populated one, with the key of a selected instance also where no source wrote
-[its key field](cli-grammar.md#flat-replay-and-repeated-anchors). A repeated path emits one entry per value in numeric ordinal
-order in every format. The flat formats preserve concrete ordinals as overlays;
+[its key field](cli-grammar.md#flat-replay-and-repeated-anchors). Beneath an anchor the argv
+template lists the fields that
+[completion offers there](cli-grammar.md#ordinal-segment-rule--repeated-containers), so none
+where the anchor leaves out an ordinal above its last segment that a flag would need. A repeated
+path emits one entry per value in numeric ordinal order in every format. The flat formats preserve concrete ordinals as overlays;
 their spelling is defined only by
 [CLI Grammar and Multi-Space Addressing](cli-grammar.md#ordinal-segment-rule--repeated-containers).
 

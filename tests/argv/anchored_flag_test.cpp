@@ -5,12 +5,15 @@
 
 #include "nucleus/argv/argv_emitter.h"
 
+#include "nucleus/completion/completion.h"
+
 #include "nucleus/keyspace/key_path.h"
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <string>
 #include <vector>
+#include <cstddef>
 
 using namespace nucleus;
 using namespace nucleus::anchored_flag_test;
@@ -26,6 +29,11 @@ struct anchored_row
 };
 
 const values one_node{{"cluster/node[0]/label", "L"}, {"cluster/node[0]/port", "1"}, {"cluster/node[0]/box/v", "1"}, {"cluster/node[0]/way[0]/via", "a"}};
+
+struct counted_flags : host_flags
+{
+    std::size_t anchor_depth() const { return flags.anchor_depth(); }
+};
 
 void check_rows(const values &base, const std::vector<anchored_row> &rows, const load_options &options = {})
 {
@@ -130,4 +138,38 @@ TEST_CASE("a source of the host's own that wraps an anchored argv source names t
     const config_space space = cluster_space();
     CHECK(loaded(space, {}, one_node, source_handle(wrapped("cluster/node[0]", "port=9"))) == "loaded cluster/node[0]/port=9");
     CHECK(loaded(space, {}, {{"cluster/node[0]/port", "1"}}, source_handle(wrapped("cluster/node[1]", "port=9"))) == "loaded cluster/node[0]/port=1 cluster/node[1]/port=9");
+}
+
+// docs/api-extending.md, "Optional affordances"
+TEST_CASE("a source that hands on the anchor depth of the argv source it wraps overrides one field", "[argv][anchor][ordinal]")
+{
+    const config_space space = cluster_space();
+    const values       base{{"cluster/node[0]/label", "L"}, {"cluster/node[0]/port", "1"}};
+    const std::string  changed = "loaded cluster/node[0]/label=L cluster/node[0]/port=9";
+    CHECK(loaded(space, {}, base, source_handle(counted_flags{wrapped("cluster/node[0]", "port=9")})) == changed);
+    CHECK(loaded(space, {}, base, source_handle(counted_flags{{argv_source({"--cluster-node-0-port=9"})}})) == changed);
+    CHECK(loaded(space, {}, base, source_handle(host_flags{argv_source({"--cluster-node-0-port=9"})})) == "loaded cluster/node[0]/port=9");
+}
+
+// docs/cli-grammar.md, "Ordinal segment rule": an anchor takes its ordinal in brackets.
+TEST_CASE("an anchor with a plain ordinal is read by the source and selects nothing elsewhere", "[argv][anchor][ordinal]")
+{
+    const config_space space = cluster_space();
+    const key_path     plain = key_path::parse("cluster/node/0").value();
+    const values       base{{"cluster/node[0]/label", "L"}, {"cluster/node[0]/port", "1"}};
+    for(const reader by : readers)
+        CHECK(loaded(space, {}, base, flags_beneath(space, by, plain.str(), {"port=9"})) == "loaded cluster/node[0]/label=L cluster/node[0]/port=9");
+
+    const load_result original = known_failing::load_values(space, base);
+    REQUIRE(original);
+    const auto document = argv::render_document(*original, {}, plain);
+    REQUIRE(document);
+    CHECK(document->empty());
+    const auto text = argv::render_template(space, {}, plain);
+    REQUIRE(text);
+    CHECK(text->empty());
+    const auto script = space.generate_completion(shell::bash, "myapp", {}, plain);
+    REQUIRE(script);
+    CHECK(script->find("--port") == std::string::npos);
+    CHECK(space.generate_help("myapp", {}, plain).find("--port") == std::string::npos);
 }

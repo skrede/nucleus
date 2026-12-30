@@ -5,10 +5,13 @@
 #include "nucleus/format.h"
 #include "nucleus/expected.h"
 
+#include "nucleus/schema/cli_flag.h"
+
 #include "nucleus/keyspace/key_path.h"
 
 #include "nucleus/utility/escaped_text.h"
 
+#include <string>
 #include <cstdint>
 #include <utility>
 #include <algorithm>
@@ -55,16 +58,31 @@ inline bool is_space_segment(std::string_view segment)
     return !segment.empty() && is_program_token_lead(segment.front()) && std::ranges::all_of(segment, is_program_token_char);
 }
 
+// A flag splits at the first delimiter from the left, which can begin inside the name: `a-` before `--` reads as `a`.
+inline expected<void, error> check_name_ends_at_delimiter(std::string_view space_name, const std::string &delimiter)
+{
+    if((std::string(space_name) + delimiter).find(delimiter) == space_name.size())
+        return {};
+    return unexpected(error{errc::malformed_source,
+                            nucleus::format("space name '{}' does not end at the first delimiter '{}' of a flag that it "
+                                            "leads; choose another space name or delimiter",
+                                            escaped_text(space_name), escaped_text(delimiter))});
+}
+
 // The multi-space argv source routes a flag by its first segment, and the argv renderer refuses any other space name. The name
 // lands in the same emitted word list as the flags, which a shell expands, and the path parser never constrains the bytes of a
 // segment, so it is held to the bare command-token grammar.
-inline expected<key_path, error> check_space_name(std::string_view space_name)
+inline expected<key_path, error> check_space_name(std::string_view space_name, const cli_delimiter &delimiter)
 {
     if(space_name.empty())
         return key_path{};
     auto parsed = key_path::parse(space_name);
     if(parsed && parsed->size() == 1 && is_space_segment(parsed->front()))
+    {
+        if(auto valid = check_name_ends_at_delimiter(space_name, delimiter.str()); !valid)
+            return unexpected(std::move(valid).error());
         return *std::move(parsed);
+    }
     return unexpected(error{errc::malformed_source,
                             nucleus::format("space name '{}' is not one segment that is a bare command token: it "
                                             "opens with a letter, digit or '_' and carries only letters, digits, "

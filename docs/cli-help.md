@@ -71,7 +71,8 @@ folded into a larger usage banner, or written to a man page. Flags render under 
 host-chosen `delimiter` and, when an `anchor` is given, relative to that subtree,
 matching the argv grammar exactly. Help lists the flags that completion offers there, in
 their plain spelling, and so none beneath an anchor that
-[leaves out an ordinal above its last segment](cli-grammar.md#ordinal-segment-rule--repeated-containers).
+[leaves out an ordinal above its last segment](cli-grammar.md#ordinal-segment-rule--repeated-containers),
+unless a flag there can state the identifier of a collection merged by key.
 
 ## Single source of truth
 

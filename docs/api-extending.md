@@ -147,11 +147,26 @@ models one, even to ignore the projection, is read as a document.
 
 A source of your own writes instances, not overrides, even when it wraps `argv_source`: the
 plain ordinal in `cluster/node/0/port` names `node[0]` and replaces it whole, and so does an
-ordinal in the anchor of the wrapped source. Only
-`argv_source` and the views of `multispace_argv_source`
-[override one field](cli-grammar.md#ordinal-segment-rule--repeated-containers), and only when
-they are on the stack themselves or `make_document` returns them. Pass the tokens to
-`argv_source` to keep a field override.
+ordinal in the anchor of the wrapped source. `argv_source` and the views of
+`multispace_argv_source`
+[override one field](cli-grammar.md#ordinal-segment-rule--repeated-containers) when they are on
+the stack themselves or `make_document` returns them. nucleus knows them by their public function
+`anchor_depth()`, so a source that wraps one of them overrides too if it hands that function on:
+
+```cpp
+struct counted_flags
+{
+    nucleus::argv_source flags;
+
+    nucleus::config_source_result pull() { return flags.pull(); }
+    std::size_t anchor_depth() const { return flags.anchor_depth(); }
+    static nucleus::capability_descriptor capabilities() { return nucleus::argv_source::capabilities(); }
+};
+```
+
+A plain ordinal in one of its flags then changes one field of an instance that exists, and the
+ordinals in the first `anchor_depth()` segments of every key count as plain ones. Leave the
+function out, and give no function of that name to a source that is to write instances.
 
 ---
 

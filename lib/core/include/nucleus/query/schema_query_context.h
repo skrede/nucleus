@@ -9,6 +9,8 @@
 #include "nucleus/schema/projection.h"
 #include "nucleus/schema/identity_group.h"
 
+#include "nucleus/keyspace/canonical_path.h"
+
 #include <map>
 #include <span>
 #include <string>
@@ -26,9 +28,8 @@ namespace nucleus {
 class schema_query_context
 {
 public:
-    // Constructed by config_space::query_context() — the sole caller with access
-    // to the claim ledger. Elements span is borrowed only for construction;
-    // owner_by_canonical_path is moved in.
+    // config_space::query_context() is the only caller that knows owners; without them owner_of() finds none.
+    // Both spans are borrowed only for construction.
     schema_query_context(std::span<const schema_element>                 elements,
                          std::map<std::string, owner_token, std::less<>> owner_by_canonical_path,
                          schema_projection                               projection,
@@ -38,14 +39,15 @@ public:
     {
         for(const identity_group_spec &g : identity_groups)
             m_namespaces.emplace(g.name, g);
-
         for(const schema_element &el : elements)
         {
             const std::string path = el.declared_path().str();
-            // Index keyref leaves by their canonical declared path so a keyref node
-            // can be dereferenced into its named identity namespace.
+            // By the canonical declared path, so that a keyref node leads to its identity namespace.
             if(!el.keyref_into.empty())
                 m_keyref_into.emplace(path, el.keyref_into);
+            if(el.repeated && el.merge != merge_mode::replace_by_ordinal)
+                if(const std::string field = detail::merge_key_field(identity_groups, path); !field.empty())
+                    m_merge_identifiers.emplace(path, extended_path(path, field));
             if(!el.identity)
                 continue;
             m_pkey_path      = path;
@@ -91,6 +93,13 @@ public:
         return ns == m_namespaces.end() ? nullptr : &ns->second;
     }
 
+    // The declared path of the identifier by which the entries of a repeated element merge; nullopt for any other path.
+    std::optional<std::string> merge_identifier_of(std::string_view canonical_path) const
+    {
+        const auto found = m_merge_identifiers.find(canonical_path);
+        return found == m_merge_identifiers.end() ? std::nullopt : std::optional<std::string>(found->second);
+    }
+
     // The leaf segment of the primary key element (e.g. "name").
     std::string_view primary_key_field() const { return m_pkey_field; }
 
@@ -111,6 +120,7 @@ private:
     // Identity namespaces by name, and keyref canonical declared path -> namespace name.
     std::map<std::string, identity_group_spec, std::less<>> m_namespaces;
     std::map<std::string, std::string, std::less<>>         m_keyref_into;
+    std::map<std::string, std::string, std::less<>>         m_merge_identifiers;
     std::string                                             m_pkey_path;
     std::string                                             m_pkey_field;
     std::string                                             m_pkey_container;

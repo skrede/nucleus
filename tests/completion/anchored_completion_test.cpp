@@ -1,3 +1,5 @@
+#include "completion/anchored_flag_test_support.h"
+
 #include "known_failing/load_test_support.h"
 
 #include "nucleus/error.h"
@@ -11,31 +13,23 @@
 #include "nucleus/schema/anchor.h"
 #include "nucleus/schema/schema.h"
 
-#include "nucleus/keyspace/key_path.h"
-
 #include "nucleus/runtime/runtime_source.h"
 
 #include "nucleus/config_source/source_stack.h"
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <set>
 #include <string>
 #include <vector>
 #include <cstddef>
-#include <sstream>
 #include <utility>
-#include <iterator>
 #include <algorithm>
 #include <string_view>
 
 using namespace nucleus;
+using namespace nucleus::anchored_flags;
 
 namespace {
-
-using flags = std::set<std::string>;
-
-key_path path_of(const std::string &text) { return key_path::parse(text).value(); }
 
 // cluster / {mode, node[] / {port, tag[], box / v, way[] / via}, server (keyed by name) / {host, link[] / to}}
 config_space cluster_space()
@@ -47,39 +41,6 @@ config_space cluster_space()
                                         element("v", anchor::keyspace("cluster/node/box")), repeated_element("way", node), repeated_element("tag", node), element("via", anchor::keyspace("cluster/node/way")),
                                         element("server", cluster), primary_key_element("name", server), element("host", server), repeated_element("link", server),
                                         element("to", anchor::keyspace("cluster/server/link"))});
-}
-
-// The words of the bash script that name a flag.
-flags offered(const config_space &space, const std::string &anchored_at)
-{
-    const auto script = space.generate_completion(shell::bash, "myapp", {}, path_of(anchored_at));
-    REQUIRE(script);
-    const std::string opening = "local flags='";
-    const std::size_t at      = script->find(opening) + opening.size();
-    REQUIRE(at >= opening.size());
-    std::istringstream words(script->substr(at, script->find('\'', at) - at));
-    flags              found;
-    for(std::string word; words >> word;)
-        found.insert(word);
-    return found;
-}
-
-flags helped(const config_space &space, const std::string &anchored_at)
-{
-    std::istringstream lines(space.generate_help("myapp", {}, path_of(anchored_at)));
-    flags              found;
-    for(std::string line; std::getline(lines, line);)
-        if(line.starts_with("  --"))
-            found.insert(line.substr(2, line.find(' ', 2) - 2));
-    return found;
-}
-
-flags without_slots(const flags &from)
-{
-    flags plain;
-    std::ranges::copy_if(from, std::inserter(plain, plain.end()), [](const std::string &flag)
-                         { return flag.find('*') == std::string::npos; });
-    return plain;
 }
 
 // Completion lists the name of a container as a flag too, which no source takes a value for.
