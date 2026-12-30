@@ -141,7 +141,7 @@ TEST_CASE("every repeated dimension a path crosses gets its own slot",
                {{"", "", "-", "--cluster-node-*-route-*-port", {15, 23}, {"--cluster-node-", "-route-", "-port"}},
                 {"cluster", "", "-", "--node-*-route-*-port", {7, 15}, {"--node-", "-route-", "-port"}},
                 {"", "", "__", "--cluster__node__*__route__*__port", {17, 27}, {"--cluster__node__", "__route__", "__port"}},
-                {"cluster/node/route", "", "-", "--*-port", {2}, {"--", "-port"}}});
+                {"cluster/node[0]/route", "", "-", "--*-port", {2}, {"--", "-port"}}});
 }
 
 TEST_CASE("a space name's segments carry no slot", "[completion][projection]")

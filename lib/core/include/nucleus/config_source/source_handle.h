@@ -11,12 +11,14 @@
 
 #include <memory>
 #include <cassert>
+#include <cstddef>
 #include <utility>
 
 namespace nucleus {
 
 class cli_ordinal;
 class strain_ledger;
+class ordinal_instances;
 
 // Move-only value type that erases a concept-satisfying source behind a manual vtable.
 // Erasure hides (does not remove) the vtable dispatch; the dispatch cost equals today's virtual.
@@ -77,6 +79,7 @@ public:
 private:
     friend class cli_ordinal;
     friend class strain_ledger;
+    friend class ordinal_instances;
 
     struct concept_t
     {
@@ -92,6 +95,7 @@ private:
         virtual config_source_result  do_pull()                             = 0;
         virtual bool                  models_document() const               = 0;
         virtual bool                  patches_by_plain_ordinal() const      = 0;
+        virtual std::size_t           anchor_depth() const                  = 0;
     };
 
     template<class S>
@@ -125,6 +129,14 @@ private:
 
         bool patches_by_plain_ordinal() const override { return detail::patches_by_plain_ordinal<S>; }
 
+        std::size_t anchor_depth() const override
+        {
+            if constexpr(detail::patches_by_plain_ordinal<S>)
+                return m_src.anchor_depth();
+            else
+                return 0;
+        }
+
         S m_src;
     };
 
@@ -134,6 +146,8 @@ private:
     bool models_document() const { return valid() && m_self->models_document(); }
 
     bool patches_by_plain_ordinal() const { return valid() && m_self->patches_by_plain_ordinal(); }
+
+    std::size_t anchor_depth() const { return valid() ? m_self->anchor_depth() : 0; }
 };
 
 }

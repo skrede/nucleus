@@ -6,6 +6,7 @@
 
 #include "nucleus/capability.h"
 
+#include <cstddef>
 #include <concepts>
 
 namespace nucleus {
@@ -46,7 +47,7 @@ namespace detail {
 // True for a source whose plain ordinal segment, `node/0/port`, overrides one field of an instance that exists; from any other
 // source it names the instance as `node[0]/port` does.
 template<typename S>
-inline constexpr bool patches_by_plain_ordinal = requires { typename S::plain_ordinal_patches; };
+inline constexpr bool patches_by_plain_ordinal = requires(const S s) { { s.anchor_depth() } -> std::convertible_to<std::size_t>; };
 
 }
 

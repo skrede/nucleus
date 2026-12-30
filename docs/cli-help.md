@@ -69,7 +69,9 @@ Only the returned string crosses the boundary: nucleus ships no `--help`
 subcommand. The host owns how the text is surfaced &mdash; printed on `--help`,
 folded into a larger usage banner, or written to a man page. Flags render under the
 host-chosen `delimiter` and, when an `anchor` is given, relative to that subtree,
-matching the argv grammar exactly.
+matching the argv grammar exactly. Help lists the flags that completion offers there, in
+their plain spelling, and so none beneath an anchor that
+[leaves out an ordinal above its last segment](cli-grammar.md#ordinal-segment-rule--repeated-containers).
 
 ## Single source of truth
 

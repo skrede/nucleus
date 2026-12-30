@@ -9,7 +9,6 @@
 #include "nucleus/resolve/written_ordinals.h"
 
 #include "nucleus/error.h"
-#include "nucleus/format.h"
 #include "nucleus/expected.h"
 
 #include "nucleus/keyspace/key_path.h"
@@ -63,7 +62,7 @@ public:
                 if(m_lists.admits(target.str(), precedence(each.patch)))
                     write(each.patch, target);
             if(!refused && !each.settled)
-                refused = out_of_range(each.patch, each.counted);
+                refused = ordinal_out_of_range(each.patch.get().ordinal, each.patch.get().container, each.counted);
         }
         if(refused)
             return unexpected(std::move(refused).value());
@@ -78,11 +77,6 @@ private:
     shared_slots                        m_shared;
     given_lists                         m_lists;
     list_appends                        m_appends;
-
-    static error out_of_range(const ordinal_patch &patch, std::size_t existing)
-    {
-        return error{errc::schema_violation, nucleus::format("argv ordinal {} for '{}' is out of range: {} instance(s) exist; out of range", patch.ordinal, patch.container, existing)};
-    }
 
     // An instance's own value wins over what it shares within a layer.
     std::size_t precedence(const ordinal_patch &patch) const { return 2 * patch.prov.rank + (m_shared.shares(patch.container) ? 0 : 1); }

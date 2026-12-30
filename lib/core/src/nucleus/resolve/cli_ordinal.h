@@ -8,6 +8,7 @@
 #include "nucleus/resolve/leaf_list_forms.h"
 #include "nucleus/resolve/ordinal_patches.h"
 #include "nucleus/resolve/content_admission.h"
+#include "nucleus/resolve/ordinal_instances.h"
 
 #include "nucleus/expected.h"
 
@@ -24,6 +25,7 @@
 #include <string>
 #include <vector>
 #include <cstddef>
+#include <cstdint>
 #include <utility>
 #include <optional>
 #include <algorithm>
@@ -38,6 +40,7 @@ public:
     explicit cli_ordinal(const schema_registry &schema)
             : m_schema(schema)
             , m_plain(schema)
+            , m_instances(schema)
     {
     }
 
@@ -46,6 +49,7 @@ public:
         m_parked.clear();
         m_stored.clear();
         m_list_overrides.clear();
+        m_instances.reset();
     }
 
     bool any_parked() const { return !m_parked.empty(); }
@@ -56,23 +60,17 @@ public:
             const keyspace_entry &entry, std::string &expanded,
             const layered_handle &layer)
     {
+        if(auto held = m_instances.admit(path, layer); !held)
+            return unexpected(held.error());
         if(!layer.handle->patches_by_plain_ordinal())
             return false;
-        auto spelled = m_plain.bracketed(path, repeated, entry, layer);
+        auto spelled = m_plain.bracketed(path, repeated, entry, layer, layer.handle->anchor_depth());
         if(!spelled)
             return unexpected(spelled.error());
-        plain_ordinals::bracketed_path &found = spelled.value();
-        if(!found.ordinal)
+        const auto ordinal = spelled.value().ordinal;
+        if(!ordinal)
             return false;
-        key_path          target{std::move(found.segments)};
-        const std::string declared = m_schema.canonical_text(target);
-        const bool        element  = key_path::is_indexed_segment(target.leaf());
-        const bool        appended = !element && lists.declares(declared);
-        if(element || appended)
-            m_list_overrides.emplace(layer.rank, declared);
-        m_parked.push_back(
-                {*found.ordinal, std::move(found.container), std::move(target), value::owned(std::move(expanded)),
-                 origin{layer.rank, layer.label, layer.owner, layer.inheritance_layer}, std::move(found.plain), appended});
+        park(*ordinal, std::move(spelled).value(), lists, expanded, layer);
         return true;
     }
 
@@ -126,10 +124,24 @@ public:
 private:
     const schema_registry       &m_schema;
     plain_ordinals               m_plain;
+    ordinal_instances            m_instances;
     std::vector<ordinal_patch>   m_parked;
     std::vector<stored_elements> m_stored;
     // By the rank of the layer and the declared path.
     std::set<std::pair<std::size_t, std::string>> m_list_overrides;
+
+    void park(std::uint64_t ordinal, plain_ordinals::bracketed_path found, const leaf_list_forms &lists, std::string &expanded, const layered_handle &layer)
+    {
+        key_path          target{std::move(found.segments)};
+        const std::string declared = m_schema.canonical_text(target);
+        const bool        element  = key_path::is_indexed_segment(target.leaf());
+        const bool        appended = !element && lists.declares(declared);
+        if(element || appended)
+            m_list_overrides.emplace(layer.rank, declared);
+        m_parked.push_back(
+                {ordinal, std::move(found.container), std::move(target), value::owned(std::move(expanded)),
+                 origin{layer.rank, layer.label, layer.owner, layer.inheritance_layer}, std::move(found.plain), appended});
+    }
 };
 
 }

@@ -116,14 +116,22 @@ TEST_CASE("a space name outside the bare-token grammar is refused for both shell
 {
     const nucleus::config_space space = one_element_space();
 
-    for(std::string_view name : {"$(id)", "a;b", "a b", "a|b", "node[0]", "-lead", ".lead", "a/-b"})
+    for(std::string_view name : {"$(id)", "a;b", "a b", "a|b", "node[0]", "-lead", ".lead", "a/-b", "a/b", "a/b_2.x", "a/7"})
     {
         CAPTURE(name);
         const auto refused = space.generate_completion(nucleus::shell::bash, "myapp", {}, {}, name);
         REQUIRE_FALSE(refused);
         REQUIRE(refused.error().code == nucleus::errc::malformed_source);
-        REQUIRE_FALSE(space.generate_completion(nucleus::shell::zsh, "myapp", {}, {}, name));
+        REQUIRE(refused.error().message.starts_with("space name '" + std::string(name) + "' is not one segment that is a bare command token: "));
+        const auto zsh = space.generate_completion(nucleus::shell::zsh, "myapp", {}, {}, name);
+        REQUIRE_FALSE(zsh);
+        REQUIRE(zsh.error().message == refused.error().message);
     }
 
-    REQUIRE(space.generate_completion(nucleus::shell::bash, "myapp", {}, {}, "a/b_2.x"));
+    for(std::string_view name : {"a", "b_2.x", "7"})
+    {
+        CAPTURE(name);
+        REQUIRE(space.generate_completion(nucleus::shell::bash, "myapp", {}, {}, name));
+        REQUIRE(space.generate_completion(nucleus::shell::zsh, "myapp", {}, {}, name));
+    }
 }

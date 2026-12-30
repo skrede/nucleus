@@ -316,6 +316,7 @@ explicit argv_source(std::vector<std::string> args);
 argv_source &recognize_with(key_recognizer recognizer);   // which keys are admissible
 argv_source &delimit_with(cli_delimiter delimiter);        // flag delimiter, default "-"
 argv_source &anchor_at(key_path anchor);                   // fixed path prefix, default none
+std::size_t anchor_depth() const;                          // how many segments the anchor has
 argv_source &policy(unknown_key_policy policy);            // strict (default) | lenient
 argv_source &log_to(log_sink &sink);
 
@@ -348,9 +349,10 @@ argv.delimit_with(delim);
 - An anchor makes EVERY flag relative to a fixed path prefix, so a keyspace under
   one never-changing root drops it from the whole flag surface (`--host=x` →
   `server/host`). The recognizer still sees the full path, and the emitter and
-  `generate_completion` accept the same anchor, [with one exception](cli-grammar.md#ordinal-segment-rule--repeated-containers)
-  — keys outside it are not
-  addressable in the anchored grammar and are skipped:
+  `generate_completion` accept the same anchor — keys outside it are not
+  addressable in the anchored grammar and are skipped. An ordinal in the anchor names an
+  instance that exists, so beneath `cluster/node[0]` a flag
+  [overrides one field](cli-grammar.md#ordinal-segment-rule--repeated-containers) of it:
 
 ```cpp
 nucleus::argv_source argv(std::vector<std::string>{"--host=edge"});

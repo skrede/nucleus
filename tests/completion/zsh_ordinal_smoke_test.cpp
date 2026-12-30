@@ -62,6 +62,16 @@ schema_registry route_registry()
     return reg;
 }
 
+schema_registry server_registry()
+{
+    schema_registry reg;
+    REQUIRE(reg.attach(nucleus::element("cluster", anchor::root())));
+    REQUIRE(reg.attach(nucleus::element("server", anchor::keyspace(path_of("cluster")))));
+    REQUIRE(reg.attach(nucleus::primary_key_element("name", anchor::keyspace(path_of("cluster/server")))));
+    REQUIRE(reg.attach(nucleus::element("host", anchor::keyspace(path_of("cluster/server")))));
+    return reg;
+}
+
 std::string script(const schema_registry &reg, const key_path &at = {})
 {
     return script_of(generate_completion(shell::zsh, reg, "myapp", {}, at));
@@ -153,4 +163,14 @@ TEST_CASE("a typed ordinal completes the repeated-container flag under real zsh"
     };
     for(const zsh_session &session : sessions)
         require_quiet(session);
+}
+
+TEST_CASE("an anchor offers under real zsh only what a flag beneath it can address", "[completion][smoke][zsh][ordinal]")
+{
+    if(!zsh_available())
+        SKIP("no zsh with zsh/zpty reachable");
+    const std::vector<ordinal_row> nothing{{"myapp --", {}, "myapp --", "myapp --"}, {"myapp --0-", {}, "myapp --0-", "myapp --0-"}};
+    const std::vector<ordinal_row> host{{"myapp --h", {"--host"}, "myapp --host ", "myapp --host "}};
+    require_quiet(check_rows(script(route_registry(), path_of("cluster/node/route")), nothing));
+    require_quiet(check_rows(script(server_registry(), path_of("cluster/server[0]")), host));
 }

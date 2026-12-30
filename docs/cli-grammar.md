@@ -104,8 +104,27 @@ instance count. To add an instance, write the bracket or use another source.
 
 Only `argv_source` and the views of `multispace_argv_source` override by a plain
 ordinal. From any other source, a source of your own that wraps `argv_source`
-included, `cluster/node/0/port` names the instance as `cluster/node[0]/port` does:
-it replaces `node[0]` whole, or adds it when no lower layer holds it.
+included, with an anchor or without, `cluster/node/0/port` names the instance as
+`cluster/node[0]/port` does: it replaces `node[0]` whole, or adds it when no lower layer holds it.
+
+**An ordinal in the anchor of an argv source counts as a plain one.** Beneath the anchor
+`cluster/node[0]`, `--port=9` is `--cluster-node-0-port=9`: it changes the port of the instance
+that exists and keeps everything else of it. Beneath `cluster/node[5]` it is refused as out of
+range where no instance has that ordinal. What the flag spells behind the anchor keeps its
+meaning: `--tag[0]=y` gives the whole list of that instance.
+
+The container with the primary key has no plain ordinal, so its bracket stays one in an anchor.
+Beneath `cluster/server[0]`, `--port=9` keeps the other fields of that server. The instance has to
+exist here as well, in a layer below the flags: beneath `cluster/server[7]` the flag is refused as
+out of range where none of these holds that server, even if a layer above the flags adds it.
+
+An anchor that names the server by its key takes no ordinal behind the key, since a plain ordinal
+counts the instances as the selected server loads them. With `a` selected, anchor at
+`cluster/server/node[0]`; beneath `cluster/server/a/node[0]` every flag is refused.
+
+An anchor therefore never adds an instance. To add one, or to replace an instance of a repeated
+container whole, spell the bracket in the flag: `--cluster-server[7]-port=9`,
+`--cluster-node[0]-port=9`.
 
 A flag that spells every ordinal in brackets is an entry like that of any other source, with
 `recognize_with(nucleus::recognizer_of(space))` or without. `--cluster-node[5]-port=1` adds
@@ -177,11 +196,15 @@ wildcard: after the user types `--cluster-node-2`, the sub-path completions
 (`-port`, etc.) are offered for any ordinal in the accepted domain. Completion scripts
 have no knowledge of the actual instance count at the time they are generated. They
 offer the plain ordinal and never a bracket; a repeated leaf is offered without an
-ordinal, as `--cluster-tag`. `generate_completion` does not make the checks of the argv renderer:
-with a space name that is not a single segment, and with an anchor whose flags
-[cannot hold an ordinal](#flat-replay-and-repeated-anchors), such as `cluster/node/way`, it offers
-flags that no source takes. It refuses an anchor with an ordinal on the container that holds the
-primary key, `cluster/server[0]`, which the renderer and the source accept.
+ordinal, as `--cluster-tag`.
+
+`generate_completion` refuses, with `errc::malformed_source`, a space name that is not a single
+segment, such as `a/b`, and an anchor with an ordinal on anything else than a repeated container or
+the container with the primary key, so `cluster/node[0]` and `cluster/server[0]` are good anchors.
+Beneath an anchor that leaves out the ordinal of a repeated container above its last segment, such
+as `cluster/node/way`, [no flag can name the instance](#flat-replay-and-repeated-anchors), so the
+script offers none, and `generate_help` lists none. Give the anchor that ordinal:
+`cluster/node[0]/way`.
 
 ### Flat replay and repeated anchors
 
@@ -208,8 +231,9 @@ canonical repeated anchor such as `cluster/node` selects every concrete
 instance and retains its ordinal in the relative flag: `--0-port=8000`,
 `--1-port=8001`. A concrete repeated anchor such as `cluster/node[1]` selects
 only that instance and removes the fixed ordinal from the relative flag:
-`--port=8001`. Environment emission has no anchor setting; it emits exact
-concrete key paths such as `cluster/node[1]/port=8001`.
+`--port=8001`, which the source reads as `--cluster-node-1-port=8001`.
+Environment emission has no anchor setting; it emits exact concrete key paths
+such as `cluster/node[1]/port=8001`.
 
 A flag can hold one ordinal in front, that of the last segment of the anchor, and
 only a plain one, since a bracket needs a name before it. The renderer refuses every other
@@ -290,7 +314,8 @@ replay is refused. An XML document holds the element.
 These replays are refused:
 
 - an argv artifact holding an instance that a layer above the base added, whose
-  plain ordinal is out of range in the base;
+  plain ordinal is out of range in the base, and one beneath an anchor with the ordinal of
+  such an instance, `cluster/server[7]` included;
 - an environment artifact holding a collection merged by `merge_mode::unite`, whose
   identifiers the base already introduced;
 - an artifact of a selected instance that holds no key, if it holds a `unique` field that
@@ -359,12 +384,13 @@ the exact token that `multispace_argv_source::for_space("alpha")` parses back.
 ```cpp
 auto script = space.generate_completion(shell::bash, "mytool", delimiter, anchor, "alpha");
 if(!script)
-    return 1;   // the program name is not a bare command token
+    return 1;   // the program name or the space name is not a bare command token
 ```
 produces completion entries prefixed with `--alpha-`, matching the same grammar. The
 call returns `expected<std::string, error>`: a program name outside the bare-command-token
 grammar (opening with a letter, digit or `_`, then letters, digits, `.`, `_`, `-`) is
-refused instead of emitted as script text.
+refused instead of emitted as script text. So is a space name outside it, `a/b` included: the
+source routes a flag by its first segment, so the name of a space is one segment.
 
 Both accept `space_name` as their last (defaulted) parameter so existing call
 sites without a space name are unaffected.

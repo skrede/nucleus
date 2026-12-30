@@ -2,6 +2,7 @@
 #include "nucleus/completion/zsh_emitter.h"
 #include "nucleus/completion/bash_emitter.h"
 #include "nucleus/completion/program_token.h"
+#include "nucleus/completion/addressed_paths.h"
 #include "nucleus/completion/completion_model.h"
 #include "nucleus/completion/completion_generator.h"
 #include "nucleus/completion/completion_projection.h"
@@ -66,15 +67,11 @@ help_groups grouped_help_lines(const schema_registry &schema, const cli_delimite
         by_path.emplace(el.declared_path().str(), std::cref(el));
     const key_path canonical = detail::canonical_anchor(anchor);
     help_groups    groups;
-    for(const key_path &path : schema.surface())
+    for(const key_path &path : detail::addressed_paths(schema, anchor))
     {
-        if(!detail::anchor_admits(path, canonical))
-            continue;
-        const key_path relative = canonical.empty() ? path : path.relative_to(canonical);
-        if(relative.empty())
-            continue;
-        const std::string flag = flag_of(relative, delimiter);
-        const auto        it   = by_path.find(path.str());
+        const key_path    relative = path.relative_to(canonical);
+        const std::string flag     = flag_of(relative, delimiter);
+        const auto        it       = by_path.find(path.str());
         groups[relative.segments().front()].push_back(it != by_path.end() ? help_line(flag, it->second)
                                                                           : "  " + detail::displayed_text(flag));
     }
@@ -100,12 +97,12 @@ std::string emitted_script(shell which, const completion_model &model)
     std::string script;
     switch(which)
     {
-    case shell::zsh:
-        script = zsh_emitter{}.emit(model);
-        break;
-    case shell::bash:
-        script = bash_emitter{}.emit(model);
-        break;
+        case shell::zsh:
+            script = zsh_emitter{}.emit(model);
+            break;
+        case shell::bash:
+            script = bash_emitter{}.emit(model);
+            break;
     }
     return script;
 }

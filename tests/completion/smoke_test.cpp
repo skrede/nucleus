@@ -40,7 +40,7 @@ schema_registry fixture()
     schema_registry reg;
     REQUIRE(reg.attach(nucleus::element("logging", anchor::root())));
     REQUIRE(reg.attach(nucleus::enum_element("level", anchor::keyspace(path_of("logging")),
-                                     {"debug", "info", "warn", "error"})));
+                                             {"debug", "info", "warn", "error"})));
     return reg;
 }
 }
@@ -55,8 +55,8 @@ TEST_CASE("the generated bash script actually completes under real bash",
 
     {
         const std::string script = completion +
-            "\nCOMP_WORDS=(myapp --log)\nCOMP_CWORD=1\n_myapp_complete\n"
-            "echo \"${COMPREPLY[@]}\"\n";
+                "\nCOMP_WORDS=(myapp --log)\nCOMP_CWORD=1\n_myapp_complete\n"
+                "echo \"${COMPREPLY[@]}\"\n";
         const std::string out = run_bash(script);
         REQUIRE(out.find("--logging") != std::string::npos);
         REQUIRE(out.find("--logging-level") != std::string::npos);
@@ -77,8 +77,8 @@ TEST_CASE("the generated bash script actually completes under real bash",
 
     {
         const std::string script = completion +
-            "\nCOMP_WORDS=(myapp --logging-level = w)\nCOMP_CWORD=3\n"
-            "_myapp_complete\necho \"${COMPREPLY[@]}\"\n";
+                "\nCOMP_WORDS=(myapp --logging-level = w)\nCOMP_CWORD=3\n"
+                "_myapp_complete\necho \"${COMPREPLY[@]}\"\n";
         const std::string out = run_bash(script);
         REQUIRE(out.find("warn") != std::string::npos);
         REQUIRE(out.find("debug") == std::string::npos);
@@ -91,7 +91,7 @@ TEST_CASE("an allowed value containing a space completes as one candidate",
     schema_registry reg;
     REQUIRE(reg.attach(nucleus::element("region", anchor::root())));
     REQUIRE(reg.attach(nucleus::enum_element("zone", anchor::keyspace(path_of("region")),
-                                     {"us east", "other"})));
+                                             {"us east", "other"})));
     const std::string completion = script_of(generate_completion(shell::bash, reg, "myapp"));
 
     // The separator inside the value is escaped; the one between the two values is not.
@@ -114,14 +114,9 @@ TEST_CASE("a space name places the ordinal wildcard on the segment the path reac
     REQUIRE(reg.attach(nucleus::repeated_element("node", anchor::root())));
     REQUIRE(reg.attach(nucleus::element("port", anchor::keyspace(path_of("node")))));
 
-    const std::string two = script_of(generate_completion(shell::bash, reg, "myapp", {}, {}, "a/b"));
-    REQUIRE(two.find("--a-b-node-*-port") != std::string::npos);
-    REQUIRE(two.find("--a-b-*-node-port") == std::string::npos);
-
-    // The one- and zero-segment shapes are what the replaced ternary already got right; they
-    // are asserted here so widening the count cannot move them.
     const std::string one = script_of(generate_completion(shell::bash, reg, "myapp", {}, {}, "a"));
     REQUIRE(one.find("--a-node-*-port") != std::string::npos);
+    REQUIRE(one.find("--a-*-node-port") == std::string::npos);
     const std::string none = script_of(generate_completion(shell::bash, reg, "myapp"));
     REQUIRE(none.find("--node-*-port") != std::string::npos);
 }
@@ -137,12 +132,13 @@ TEST_CASE("no shell construct in a word list fires or corrupts the candidate",
     const scratch_tree             dir("nucleus_completion_word_list");
     const std::string              s = (dir.path() / "sentinel").string();
     const std::vector<std::string> payloads{
-        "a<(:>" + s + ")b",     // process substitution
-        "a$(touch " + s + ")b", // command substitution
-        "a`touch " + s + "`b",  // its backquoted spelling
-        "~root/z$((6*7)){x,y}>q&r;t|u\xe2\x80\xae" "b"};
+            "a<(:>" + s + ")b",     // process substitution
+            "a$(touch " + s + ")b", // command substitution
+            "a`touch " + s + "`b",  // its backquoted spelling
+            "~root/z$((6*7)){x,y}>q&r;t|u\xe2\x80\xae"
+            "b"};
     nucleus::completion_model model{"myapp", {{"--v", "d", payloads}}};
-    std::string expected = "--v\n";
+    std::string               expected = "--v\n";
     for(const std::string &payload : payloads)
     {
         model.options.push_back({"--" + payload, "d", {}});
@@ -191,7 +187,7 @@ TEST_CASE("an allowed value carrying a glob is offered literally", "[completion]
     schema_registry reg;
     REQUIRE(reg.attach(nucleus::element("region", anchor::root())));
     REQUIRE(reg.attach(nucleus::enum_element("zone", anchor::keyspace(path_of("region")),
-                                     {"*", "us-east"})));
+                                             {"*", "us-east"})));
 
     const std::string out = run_seeded(
             script_of(generate_completion(shell::bash, reg, "myapp")),
@@ -227,31 +223,28 @@ TEST_CASE("driving the completion leaves the caller's glob setting as it found i
 // the rest inert.
 TEST_CASE("a hostile option description cannot leave the zsh spec entry", "[completion]")
 {
-    const auto emitted = [](const std::string &description) {
+    const auto emitted = [](const std::string &description)
+    {
         return nucleus::zsh_emitter{}.emit({"myapp", {{"--f", description, {"v1"}}}});
     };
 
     // The breakout: an unescaped `]` would hand `:*:->state` to the action field.
-    REQUIRE(emitted("d]:*:->state").find("'--f=[d\\]\\:*\\:->state]:value:(v1)'")
-            != std::string::npos);
+    REQUIRE(emitted("d]:*:->state").find("'--f=[d\\]\\:*\\:->state]:value:(v1)'") != std::string::npos);
     // A trailing backslash would leave the description unterminated and the spec invalid.
     REQUIRE(emitted("d\\").find("'--f=[d\\\\]:value:(v1)'") != std::string::npos);
     REQUIRE(emitted("a[b").find("'--f=[a\\[b]:value:(v1)'") != std::string::npos);
 
     // Inert unescaped, because the spec is one single-quoted word.
-    REQUIRE(emitted("d$(id)`id`;id|id&").find("'--f=[d$(id)`id`;id|id&]:value:(v1)'")
-            != std::string::npos);
+    REQUIRE(emitted("d$(id)`id`;id|id&").find("'--f=[d$(id)`id`;id|id&]:value:(v1)'") != std::string::npos);
     // The one byte that wrapper does treat as special closes and reopens it instead of ending it.
     REQUIRE(emitted("d'x").find("'--f=[d'\\''x]:value:(v1)'") != std::string::npos);
 
     // No non-printable byte reaches the spec: a newline cannot break it across the script's
     // lines, and an escape sequence cannot reach the terminal that draws the menu.
-    REQUIRE(emitted("a\nb\x1b[2Jc\x7f\x07").find("'--f=[a^Jb^\\[\\[2Jc^?^G]:value:(v1)'")
-            != std::string::npos);
+    REQUIRE(emitted("a\nb\x1b[2Jc\x7f\x07").find("'--f=[a^Jb^\\[\\[2Jc^?^G]:value:(v1)'") != std::string::npos);
 
     // Prose keeps its spaces and its ordinary punctuation; only the colon carries a mark, and
     // zsh strips that one before display.
     REQUIRE(emitted("set the level (default: info), e.g. \"warn\" -- 100% sure")
-                .find("[set the level (default\\: info), e.g. \"warn\" -- 100% sure]")
-            != std::string::npos);
+                    .find("[set the level (default\\: info), e.g. \"warn\" -- 100% sure]") != std::string::npos);
 }

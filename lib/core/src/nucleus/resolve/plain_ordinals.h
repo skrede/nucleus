@@ -24,7 +24,8 @@
 
 namespace nucleus {
 
-// Puts each plain ordinal of a path in brackets: node/0/port becomes node[0]/port.
+// Puts each plain ordinal of a path in brackets: node/0/port becomes node[0]/port. An ordinal among the first `anchored` segments,
+// which a source's anchor gives, counts as a plain one however it is spelled.
 class plain_ordinals
 {
 public:
@@ -47,23 +48,24 @@ public:
 
     expected<bracketed_path, resolve_fold_error> bracketed(
             const key_path &path, const std::set<std::string> &repeated,
-            const keyspace_entry &entry, const layered_handle &layer) const
+            const keyspace_entry &entry, const layered_handle &layer, std::size_t anchored = 0) const
     {
         bracketed_path result{{}, {}, {}, {}};
-        for(const std::string &segment : path.segments())
+        for(std::size_t i = 0; i < path.size(); ++i)
         {
+            const std::string &segment = path.segments()[i];
             if(!counts(result, segment, repeated))
             {
                 result.segments.push_back(segment);
+                if(i < anchored && names_repeated(result, repeated))
+                    note(result, key_path::ordinal_of(segment));
                 continue;
             }
             const auto ordinal = ordinal_of(segment, entry, layer);
             if(!ordinal)
                 return unexpected(ordinal.error());
-            result.ordinal   = ordinal.value();
-            result.container = key_path{result.segments}.str();
-            result.plain.push_back(result.segments.size() - 1);
             result.segments.back() += "[" + std::to_string(ordinal.value()) + "]";
+            note(result, ordinal.value());
         }
         return result;
     }
@@ -83,6 +85,20 @@ private:
         if(!decimal(segment) || before.segments.empty() || key_path::is_indexed_segment(before.segments.back()))
             return false;
         return repeated.contains(m_schema.canonical_text(key_path{before.segments}));
+    }
+
+    // The container with the primary key is no repeated one, so its ordinal stays a bracketed one: it has no plain form.
+    bool names_repeated(const bracketed_path &path, const std::set<std::string> &repeated) const
+    {
+        return key_path::is_indexed_segment(path.segments.back()) && repeated.contains(m_schema.canonical_text(key_path{path.segments}));
+    }
+
+    static void note(bracketed_path &path, std::uint64_t ordinal)
+    {
+        const std::string instance = key_path{path.segments}.str();
+        path.ordinal               = ordinal;
+        path.container             = instance.substr(0, instance.rfind('['));
+        path.plain.push_back(path.segments.size() - 1);
     }
 
     static expected<std::uint64_t, resolve_fold_error>

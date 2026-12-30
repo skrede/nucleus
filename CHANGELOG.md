@@ -340,6 +340,28 @@ additions. Entries describe behavior, not internals.
   0.4.2 the recognizer refused every flag with a bracket as unknown, with `errc::schema_violation`;
   this turns a failure into a clean load. A bracket on an element that has no instances, such as
   `--cluster[0]-mode=v`, is refused as before.
+- **An ordinal in the anchor of an argv source now addresses the instance that exists.** Under
+  `anchor_at` with `cluster/node[0]`, `--port=9` changes the port of that node and keeps its other
+  fields, as `--cluster-node-0-port=9` does. An `argv_source` and a view of a
+  `multispace_argv_source` read their anchor this way, with a recognizer and without:
+  - With `recognizer_of(space)`, 0.4.2 refused every flag beneath such an anchor as unknown, with
+    `errc::schema_violation`. This turns a failure into a clean load.
+  - Without a recognizer, 0.4.2 replaced the node whole, so the port alone was left of it &mdash; a
+    silent value change.
+  - Beneath an ordinal that no instance has, `cluster/node[5]`, 0.4.2 added the node without a
+    recognizer. The flag is now refused with `errc::schema_violation` as out of range, which turns
+    a previously clean load into a failure. The same holds for the container with the primary key,
+    beneath `cluster/server[7]` where no layer below the flags holds that server. Beneath
+    `cluster/server[0]` a flag keeps the other fields, as it did.
+  - Beneath an anchor with an ordinal behind a key, `cluster/server/a/node[0]`, 0.4.2 replaced the
+    node whole or, where the scope policy keeps the flag out, dropped the flag without a recognizer.
+    Each such flag is now refused as out of range, like `--cluster-server-a-node-0-label=x`, which
+    turns a previously clean load into a failure. Select `a` and anchor at `cluster/server/node[0]`.
+
+  To replace a node whole, or to add an instance, spell the bracket in the flag itself:
+  `--cluster-node[0]-port=9`, `--cluster-server[7]-port=9`.
+- **`argv_source` and the views of `multispace_argv_source` have a new function, `anchor_depth()`.**
+  It gives the number of segments of the anchor.
 - **A plain ordinal with a leading zero is now refused, from every source.** `--cluster-node-00-port=9`
   and `--cluster-node-01-port=9` are unknown flags for an `argv_source` with the recognizer,
   `errc::schema_violation`. Without it, and for `cluster/node/01/port` from a runtime or environment
@@ -1180,6 +1202,23 @@ additions. Entries describe behavior, not internals.
   own: `declared_paths()` lists every declared path with the paths that lead to one, and
   `key_fault()` says why a text cannot name an instance. `schema_projection` has `declared_paths()`
   too.
+
+### Shell completion
+
+- **A space name of several segments is now refused.** `generate_completion` with the space name
+  `a/b` returns `errc::malformed_source`, which turns a previously clean generation into a failure.
+  0.4.2 offered `--a-b-port`, a flag that no source takes, since `multispace_argv_source` routes a
+  flag by its first segment. Give the space a name of one segment, such as `a_b`.
+- **No flag is offered beneath an anchor that leaves out an ordinal above its last segment.** Beneath
+  `cluster/node/way`, where `cluster/node` repeats, the bash and zsh scripts and the text of
+  `generate_help` hold no flag &mdash; changed emitted text without a diagnostic. 0.4.2 offered
+  `--via` and `--*-via` there, which no source takes. Give the anchor the ordinal,
+  `cluster/node[0]/way`.
+- **An anchor may name an instance of the container with the primary key by ordinal.**
+  `generate_completion` with the anchor `cluster/server[0]` offers the flags that it offers for
+  `cluster/server`; 0.4.2 refused it with `errc::malformed_source`. This turns a failure into a
+  clean generation. An ordinal on any other element that is no repeated container is refused as
+  before, with a message that names both kinds.
 
 ### Tokenizer
 

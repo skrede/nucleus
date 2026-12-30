@@ -10,6 +10,8 @@ nucleus_add_test(zsh_spec_test)
 
 nucleus_add_test(completion_projection_test)
 
+nucleus_add_test(anchored_completion_test LINK nucleus::argv nucleus::runtime)
+
 nucleus_add_test(bash_ordinal_test)
 
 nucleus_add_test(bash_ordinal_smoke_test PROPERTIES SKIP_RETURN_CODE 4)

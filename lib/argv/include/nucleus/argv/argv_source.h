@@ -22,6 +22,7 @@
 
 #include <string>
 #include <vector>
+#include <cstddef>
 #include <utility>
 #include <functional>
 
@@ -61,8 +62,6 @@ enum class unknown_key_policy
 class argv_source final
 {
 public:
-    using plain_ordinal_patches = void;
-
     argv_source() = default;
 
     explicit argv_source(std::vector<std::string> args)
@@ -96,6 +95,9 @@ public:
         m_anchor = std::move(anchor);
         return *this;
     }
+
+    // How many leading segments of each key the anchor gives. The fold reads an ordinal among them as a plain one.
+    std::size_t anchor_depth() const { return m_anchor.size(); }
 
     argv_source &policy(unknown_key_policy policy)
     {
@@ -133,9 +135,7 @@ public:
                 return unexpected(config_source_error{
                         errc::malformed_source, std::move(mapped).error()});
 
-            key_path path = std::move(mapped.value().key);
-            if(!m_anchor.empty())
-                path = m_anchor.join(path);
+            const key_path path = m_anchor.join(mapped.value().key);
 
             const bool recognized = !m_recognizer || m_recognizer(path);
             if(!recognized)

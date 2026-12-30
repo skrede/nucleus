@@ -57,6 +57,16 @@ schema_registry route_registry()
     return reg;
 }
 
+schema_registry server_registry()
+{
+    schema_registry reg;
+    REQUIRE(reg.attach(nucleus::element("cluster", anchor::root())));
+    REQUIRE(reg.attach(nucleus::element("server", anchor::keyspace(path_of("cluster")))));
+    REQUIRE(reg.attach(nucleus::primary_key_element("name", anchor::keyspace(path_of("cluster/server")))));
+    REQUIRE(reg.attach(nucleus::element("host", anchor::keyspace(path_of("cluster/server")))));
+    return reg;
+}
+
 std::string script(const schema_registry &reg, const key_path &at = {})
 {
     return script_of(generate_completion(shell::bash, reg, "myapp", {}, at));
@@ -120,6 +130,18 @@ TEST_CASE("a typed ordinal completes the repeated-container flag under real bash
             REQUIRE(run_bash(row.script + drive(row.words)) == row.expected);
         }
     }
+}
+
+TEST_CASE("an anchor offers under real bash only what a flag beneath it can address", "[completion][smoke][ordinal]")
+{
+    if(!bash_available())
+        SKIP("no bash 5.0 or later on PATH");
+
+    const std::string unaddressed = script(route_registry(), path_of("cluster/node/route"));
+    for(const std::string words : {"--", "--p", "--0-", "''"})
+        CHECK(run_bash(unaddressed + drive(words)).empty());
+    CHECK(run_bash(script(route_registry(), path_of("cluster/node[0]/route")) + drive("--0-")) == "--0-port\n");
+    CHECK(run_bash(script(server_registry(), path_of("cluster/server[0]")) + drive("--h")) == "--host\n");
 }
 
 // The completed word keeps a `*` for the slot the user has not reached, and the directory holds

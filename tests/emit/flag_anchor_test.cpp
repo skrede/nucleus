@@ -99,6 +99,21 @@ TEST_CASE("an anchor replays while it leaves at most its own last ordinal to the
     CHECK(replayed(space, "cluster/node[0]/way[1]", {ways[1]}) == "loaded cluster/node[0]/way[1]/via=b");
 }
 
+TEST_CASE("an anchor with an ordinal replays onto an instance that holds more than the anchored part", "[emit][argv][anchor]")
+{
+    const anchor       node  = anchor::keyspace("cluster/node");
+    const config_space space = sealed_space({element("cluster", anchor::root()), repeated_element("node", anchor::keyspace("cluster")), element("label", node),
+                                             repeated_element("tag", node), element("box", node), element("v", anchor::keyspace("cluster/node/box"))});
+    const values       content{{"cluster/node[0]/box/v", "1"}, {"cluster/node[0]/label", "L"}, {"cluster/node[0]/tag[0]", "x"}, {"cluster/node[1]/label", "M"}};
+    const config       original = loaded(space, content);
+    for(const std::string anchored_at : {"cluster", "cluster/node", "cluster/node[0]", "cluster/node[0]/box", "cluster/node[1]"})
+    {
+        CAPTURE(anchored_at);
+        const load_result replay = load_config(space, source_stack{runtime_source(content), anchored_flags(space, anchored_at, flags_beneath(anchored_at, original))});
+        CHECK(outcome_with_reason(replay) == outcome(load_result(original)));
+    }
+}
+
 TEST_CASE("an anchor over an ordinal above its last segment has no flags", "[emit][argv][anchor]")
 {
     const config from = loaded(route_space(), ways);

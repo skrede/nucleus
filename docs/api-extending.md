@@ -146,7 +146,8 @@ on the stack that models neither concept is read as a flat source, and a flat so
 models one, even to ignore the projection, is read as a document.
 
 A source of your own writes instances, not overrides, even when it wraps `argv_source`: the
-plain ordinal in `cluster/node/0/port` names `node[0]` and replaces it whole. Only
+plain ordinal in `cluster/node/0/port` names `node[0]` and replaces it whole, and so does an
+ordinal in the anchor of the wrapped source. Only
 `argv_source` and the views of `multispace_argv_source`
 [override one field](cli-grammar.md#ordinal-segment-rule--repeated-containers), and only when
 they are on the stack themselves or `make_document` returns them. Pass the tokens to

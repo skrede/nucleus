@@ -28,6 +28,7 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include <cstddef>
 #include <utility>
 #include <string_view>
 
@@ -82,7 +83,7 @@ public:
     class space_view
     {
     public:
-        using plain_ordinal_patches = void;
+        std::size_t anchor_depth() const { return m_anchor.size(); }
 
         space_view &recognize_with(key_recognizer recognizer)
         {
@@ -173,9 +174,7 @@ public:
         expected<void, config_source_error>
         take(const std::string &token, const key_path &path, std::string text, config_source_batch &batch) const
         {
-            key_path stripped = path.relative_to(key_path(std::vector<std::string>{path.front()}));
-            if(!m_anchor.empty())
-                stripped = m_anchor.join(stripped);
+            const key_path stripped = m_anchor.join(path.relative_to(key_path(std::vector<std::string>{path.front()})));
             if(m_recognizer && !m_recognizer(stripped))
             {
                 if(m_policy == unknown_key_policy::strict)

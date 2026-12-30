@@ -1,19 +1,14 @@
 #ifndef HPP_GUARD_NUCLEUS_COMPLETION_COMPLETION_PROJECTION_H
 #define HPP_GUARD_NUCLEUS_COMPLETION_COMPLETION_PROJECTION_H
 
+#include "nucleus/completion/addressed_paths.h"
 #include "nucleus/completion/completion_model.h"
-
-#include "nucleus/error.h"
-#include "nucleus/format.h"
-#include "nucleus/expected.h"
 
 #include "nucleus/schema/schema.h"
 #include "nucleus/schema/cli_flag.h"
 #include "nucleus/schema/schema_registry.h"
 
 #include "nucleus/keyspace/key_path.h"
-
-#include "nucleus/utility/escaped_text.h"
 
 #include "nucleus/detail/expected.h"
 
@@ -59,41 +54,6 @@ descriptions(const schema_registry &schema)
     return out;
 }
 
-// Read as the flat argv renderer reads an anchor: each segment by its base name, so a
-// concrete anchor selects the same canonical subtree its canonical form does.
-inline key_path canonical_anchor(const key_path &anchor)
-{
-    std::vector<std::string> segments;
-    for(const std::string &segment : anchor.segments())
-        segments.emplace_back(key_path::base_name(segment));
-    return key_path(std::move(segments));
-}
-
-inline bool anchor_admits(const key_path &path, const key_path &canonical)
-{
-    return canonical.empty() || (path.starts_with(canonical) && path.size() > canonical.size());
-}
-
-// An ordinal on a segment that names no repeated container selects no instance, so it is
-// refused rather than read canonically into a surface the argv source cannot address.
-inline expected<void, error> check_anchor(const schema_registry &schema, const key_path &anchor)
-{
-    const std::set<std::string> containers = schema.repeated_container_paths();
-    std::string                 prefix;
-    for(const std::string &segment : anchor.segments())
-    {
-        if(!prefix.empty())
-            prefix += key_path::separator;
-        prefix += key_path::base_name(segment);
-        if(key_path::is_indexed_segment(segment) && !containers.contains(prefix))
-            return unexpected(error{errc::malformed_source,
-                                    nucleus::format("completion anchor '{}' carries an ordinal on '{}', which is not a "
-                                                    "repeated container",
-                                                    escaped_text(anchor.str()), escaped_text(prefix))});
-    }
-    return {};
-}
-
 inline std::vector<std::size_t> crossing_depths(const key_path &path, const std::set<std::string> &containers,
                                                 const key_path &anchor, std::size_t space_size)
 {
@@ -110,7 +70,7 @@ inline std::vector<std::size_t> crossing_depths(const key_path &path, const std:
         prefix += path.segments()[depth - 1];
         // depth counts full-path segments; the flag counts effective-path segments,
         // which drop the anchor prefix and gain the space name. A crossing above the
-        // anchor is refused before the subtraction, which would wrap: it has no
+        // anchor is passed over before the subtraction, which would wrap: it has no
         // position in the flag. A crossing at a canonical anchor leads the relative flag.
         if(containers.contains(prefix) && depth >= first)
             depths.push_back(depth - anchor.size() + space_size);
@@ -172,12 +132,8 @@ inline completion_model completion_projection(const schema_registry &schema, std
     const std::set<std::string> containers = schema.repeated_container_paths();
     const key_path              canonical  = canonical_anchor(anchor);
     completion_model            model{std::string(prog), {}};
-    for(const key_path &path : schema.surface())
+    for(const key_path &path : addressed_paths(schema, anchor))
     {
-        // Under an anchor only strictly-descendant paths are addressable; they
-        // complete by their relative flag. Value sets stay keyed by full path.
-        if(!anchor_admits(path, canonical))
-            continue;
         const key_path relative  = canonical.empty() ? path : path.relative_to(canonical);
         const key_path effective = space.empty() ? relative : space.join(relative);
         model.options.push_back(plain_option(path, effective, delimiter, values, descs));

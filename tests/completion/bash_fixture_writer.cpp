@@ -137,7 +137,7 @@ std::int32_t write_shapes(const std::filesystem::path &dir, const nucleus::cli_d
     failures += write_script(dir, "ordinal.bash", ordinal, {}, {}, {});
     failures += write_script(dir, "nested.bash", nested, {}, {}, {});
     failures += write_script(dir, "star.bash", ordinal, star, {}, {});
-    failures += write_script(dir, "spaced.bash", root_node, {}, {}, "a/7");
+    failures += write_script(dir, "spaced.bash", root_node, {}, {}, "7");
     failures += write_script(dir, "anchored.bash", ordinal, {}, anchored, {});
     failures += write_script(dir, "values.bash", values, {}, {}, {});
     failures += write_script(dir, "quoted.bash", quoted, {}, {}, {});

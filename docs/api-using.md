@@ -286,7 +286,8 @@ CLI flags address nested instances with one plain ordinal segment per repeated
 dimension. From argv alone such a segment overrides one field of an instance that exists;
 from any other source `cluster/node/0/port` replaces or adds the instance as
 `cluster/node[0]/port` does (see
-[CLI Grammar](cli-grammar.md#ordinal-segment-rule--repeated-containers)). Within one
+[CLI Grammar](cli-grammar.md#ordinal-segment-rule--repeated-containers)). An ordinal in
+the anchor of an argv source counts as a plain one. Within one
 argv source, two assignments to the same concrete path have the same rank and the later
 token wins. Reversing the tokens reverses the winner. This does not weaken source-stack
 precedence: a lower-rank assignment cannot replace a value supplied by a higher-rank source.
@@ -1500,9 +1501,12 @@ A host that re-delimits its CLI (`argv_source::delimit_with`) or anchors it
 (`argv_source::anchor_at`) passes the same `cli_delimiter` and anchor here,
 keeping the completed flags identical to the parsed ones. When `space_name` is
 non-empty, every completion entry is prefixed with the space name, matching a
-`multispace_argv_source` that routes tokens by their first segment. Each of its
-segments is held to the same bare-command-token grammar as `prog`, since the
-prefix reaches the generated script's word list beside every flag it carries.
+`multispace_argv_source` that routes tokens by their first segment. The name is
+therefore a single segment, so `a/b` is refused, and it is held to the same
+bare-command-token grammar as `prog`, since the prefix reaches the generated
+script's word list beside every flag it carries. Which anchors are refused, and
+beneath which the script offers no flag, stands in
+[CLI Grammar](cli-grammar.md#ordinal-segment-rule--repeated-containers).
 An `enum_element`'s value set becomes that flag's completion candidates.
 Registration refuses an allowed value carrying a control character, so every
 candidate reaches the script as registered. A host that

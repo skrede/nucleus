@@ -36,9 +36,9 @@ schema_registry fixture()
     schema_registry reg;
     REQUIRE(reg.attach(nucleus::element("logging", anchor::root())));
     REQUIRE(reg.attach(nucleus::described(
-        nucleus::enum_element("level", anchor::keyspace(path_of("logging")),
-                              {"debug", "info", "warn", "error"}),
-        "set the level: info by default")));
+            nucleus::enum_element("level", anchor::keyspace(path_of("logging")),
+                                  {"debug", "info", "warn", "error"}),
+            "set the level: info by default")));
     REQUIRE(reg.attach(nucleus::element("plexus", anchor::root())));
     REQUIRE(reg.attach(nucleus::element("port", anchor::keyspace(path_of("plexus")))));
     return reg;
@@ -155,7 +155,7 @@ TEST_CASE("the zsh script matches the golden projection byte-for-byte", "[comple
 
 TEST_CASE("completion renders flags under the host-chosen delimiter", "[completion][delimiter]")
 {
-    const auto delim = nucleus::cli_delimiter::parse("__").value();
+    const auto        delim = nucleus::cli_delimiter::parse("__").value();
     const std::string bash  = script_of(generate_completion(shell::bash, fixture(), "myapp", delim));
     REQUIRE(bash.find("--logging__level") != std::string::npos);
     REQUIRE(bash.find("--logging-level") == std::string::npos);
@@ -183,7 +183,7 @@ TEST_CASE("zsh uses its own _arguments model, not reused bash quoting", "[comple
 
 TEST_CASE("adding a flag changes the generated completion", "[completion][drift]")
 {
-    schema_registry reg = fixture();
+    schema_registry   reg    = fixture();
     const std::string before = script_of(generate_completion(shell::bash, reg, "myapp"));
 
     REQUIRE(reg.attach(nucleus::element("verbose", anchor::root())));
@@ -199,14 +199,14 @@ TEST_CASE("adding an enum value changes the generated completion", "[completion]
     schema_registry base;
     REQUIRE(base.attach(nucleus::element("logging", anchor::root())));
     REQUIRE(base.attach(nucleus::enum_element("level", anchor::keyspace(path_of("logging")),
-                                      {"debug", "info"})));
+                                              {"debug", "info"})));
     const std::string before     = script_of(generate_completion(shell::bash, base, "myapp"));
     const std::string before_zsh = script_of(generate_completion(shell::zsh, base, "myapp"));
 
     schema_registry grown;
     REQUIRE(grown.attach(nucleus::element("logging", anchor::root())));
     REQUIRE(grown.attach(nucleus::enum_element("level", anchor::keyspace(path_of("logging")),
-                                       {"debug", "info", "trace"})));
+                                               {"debug", "info", "trace"})));
     const std::string after     = script_of(generate_completion(shell::bash, grown, "myapp"));
     const std::string after_zsh = script_of(generate_completion(shell::zsh, grown, "myapp"));
 
@@ -230,8 +230,8 @@ TEST_CASE("attaching a description moves the zsh script and not the bash one",
     schema_registry described;
     REQUIRE(described.attach(nucleus::element("plexus", anchor::root())));
     REQUIRE(described.attach(nucleus::described(
-        nucleus::element("port", anchor::keyspace(path_of("plexus"))),
-        "listen here: an unprivileged port")));
+            nucleus::element("port", anchor::keyspace(path_of("plexus"))),
+            "listen here: an unprivileged port")));
 
     const std::string before_zsh = script_of(generate_completion(shell::zsh, plain, "myapp"));
     const std::string after_zsh  = script_of(generate_completion(shell::zsh, described, "myapp"));
@@ -249,7 +249,7 @@ TEST_CASE("a value containing a quote cannot break out of the bash literal",
     schema_registry reg;
     REQUIRE(reg.attach(nucleus::element("mode", anchor::root())));
     REQUIRE(reg.attach(nucleus::enum_element("kind", anchor::keyspace(path_of("mode")),
-                                     {"a'b"})));
+                                             {"a'b"})));
     const std::string bash = script_of(generate_completion(shell::bash, reg, "myapp"));
     // Escaped once for the word-list expansion, then again out of the script literal.
     REQUIRE(bash.find("'a\\'\\''b'") != std::string::npos);
@@ -275,7 +275,7 @@ schema_registry repeated_cluster_registry()
 TEST_CASE("completion emits wildcard flag for path crossing a repeated container",
           "[completion][repeated_container]")
 {
-    const schema_registry reg = repeated_cluster_registry();
+    const schema_registry reg  = repeated_cluster_registry();
     const std::string     bash = script_of(generate_completion(shell::bash, reg, "myapp"));
 
     REQUIRE(bash.find("--cluster-node-endpoint-port") != std::string::npos);
@@ -306,6 +306,6 @@ TEST_CASE("an anchor below the repeated container emits no duplicate flag",
           "[completion][repeated_container]")
 {
     const std::string bash = script_of(generate_completion(shell::bash, repeated_cluster_registry(), "myapp",
-                                                           {}, path_of("cluster/node/endpoint")));
+                                                           {}, path_of("cluster/node[0]/endpoint")));
     REQUIRE(bash.find("local flags='--port'\n") != std::string::npos);
 }

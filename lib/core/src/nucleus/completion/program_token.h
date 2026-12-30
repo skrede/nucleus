@@ -22,8 +22,7 @@ namespace nucleus {
 inline bool is_program_token_lead(char c)
 {
     const auto byte = static_cast<std::uint8_t>(c);
-    return (byte >= 'a' && byte <= 'z') || (byte >= 'A' && byte <= 'Z')
-        || (byte >= '0' && byte <= '9') || c == '_';
+    return (byte >= 'a' && byte <= 'z') || (byte >= 'A' && byte <= 'Z') || (byte >= '0' && byte <= '9') || c == '_';
 }
 
 inline bool is_program_token_char(char c)
@@ -44,38 +43,33 @@ inline expected<void, error> check_program_token(std::string_view prog)
     if(opens_as_command && std::ranges::all_of(prog, is_program_token_char))
         return {};
     return unexpected(error{errc::malformed_source,
-        nucleus::format("program name '{}' is not a bare command token: a program "
-                        "name opens with a letter, digit or '_' and carries only "
-                        "letters, digits, '.', '_' and '-' (it reaches shell "
-                        "command position unquoted)",
-                        escaped_text(prog))});
+                            nucleus::format("program name '{}' is not a bare command token: a program "
+                                            "name opens with a letter, digit or '_' and carries only "
+                                            "letters, digits, '.', '_' and '-' (it reaches shell "
+                                            "command position unquoted)",
+                                            escaped_text(prog))});
 }
 
 inline bool is_space_segment(std::string_view segment)
 {
-    return !segment.empty() && is_program_token_lead(segment.front())
-        && std::ranges::all_of(segment, is_program_token_char);
+    return !segment.empty() && is_program_token_lead(segment.front()) && std::ranges::all_of(segment, is_program_token_char);
 }
 
-// The space name becomes the leading segments of every completion entry, so it lands in
-// the same emitted word list the flags do -- and a word list is expanded, not merely
-// split. The path parser constrains a path's SHAPE and never the bytes a segment
-// carries, so each segment is held to the bare command-token grammar beside it rather
-// than to the parser alone. The parser's own message is not forwarded -- it quotes the
-// offending text raw, which is the forgery every diagnostic here escapes.
+// The multi-space argv source routes a flag by its first segment, and the argv renderer refuses any other space name. The name
+// lands in the same emitted word list as the flags, which a shell expands, and the path parser never constrains the bytes of a
+// segment, so it is held to the bare command-token grammar.
 inline expected<key_path, error> check_space_name(std::string_view space_name)
 {
     if(space_name.empty())
         return key_path{};
     auto parsed = key_path::parse(space_name);
-    if(parsed && std::ranges::all_of(parsed->segments(), is_space_segment))
+    if(parsed && parsed->size() == 1 && is_space_segment(parsed->front()))
         return *std::move(parsed);
     return unexpected(error{errc::malformed_source,
-        nucleus::format("space name '{}' is not a path of bare command tokens: a path carries "
-                        "no empty segment and no leading or trailing '/', and each segment "
-                        "opens with a letter, digit or '_' and carries only letters, digits, "
-                        "'.', '_' and '-'",
-                        escaped_text(space_name))});
+                            nucleus::format("space name '{}' is not one segment that is a bare command token: it "
+                                            "opens with a letter, digit or '_' and carries only letters, digits, "
+                                            "'.', '_' and '-'",
+                                            escaped_text(space_name))});
 }
 
 }
