@@ -104,7 +104,7 @@ A comment that says what the next line already says is noise: delete it.
   `error()` throws `std::bad_variant_access`, as `std::expected`'s `value()`
   throws on misuse; RTTI and `std::any` are used where typed values need them.
 * Every fallible operation returns `nucleus::expected`; failures carry
-  `nucleus::error` — an `errc` code naming the failure class plus the verbatim
+  `nucleus::error` — an `errc` code naming the failure class plus the
   human-readable reason. New failure paths attach the correct `errc`, and
   internal code may catch a standard-library throw at a seam and convert it.
 * `nucleus::expected` stays the project's own type on the C++20 floor and moves

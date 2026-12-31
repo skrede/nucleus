@@ -1,6 +1,6 @@
 #include "nucleus/keyspace/storage_shape.h"
 
-#include "nucleus/format.h"
+#include "nucleus/detail/message_format.h"
 
 #include <map>
 #include <string>
@@ -46,7 +46,7 @@ expected<void, error> validate_storage_shape(std::span<const key_path> paths)
         auto [found, inserted]      = shapes.try_emplace(
                 canonical, stored_shape{signature, path.str()});
         if(!inserted && found->second.signature != signature)
-            return unexpected(error{errc::schema_violation, nucleus::format("canonical path '{}' has conflicting concrete paths '{}' and '{}'; "
+            return unexpected(error{errc::schema_violation, detail::message("canonical path '{}' has conflicting concrete paths '{}' and '{}'; "
                                                                             "a leaf family must use one indexed storage shape",
                                                                             canonical, found->second.concrete_path, path.str())});
     }

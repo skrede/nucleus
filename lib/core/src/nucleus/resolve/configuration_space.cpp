@@ -12,6 +12,8 @@
 #include "nucleus/config_space.h"
 #include "nucleus/registration_policy.h"
 
+#include "nucleus/detail/message_format.h"
+
 #include "nucleus/query/schema_query_context.h"
 
 #include "nucleus/completion/completion_generator.h"
@@ -30,8 +32,6 @@
 #include "nucleus/tokenizer/builtin_tokenizers.h"
 #include "nucleus/tokenizer/tokenizer_registry.h"
 #include "nucleus/tokenizer/tree_tokenizer_registry.h"
-
-#include "nucleus/utility/escaped_text.h"
 
 #include "nucleus/config_source/argv/key_recognizer.h"
 
@@ -81,7 +81,7 @@ struct space_core
         registration_request const request{kind, owner};
         policy_verdict const       verdict = m_policy->review(request);
         if(!verdict.accepted())
-            return unexpected(error{errc::rejected_registration, verdict.reason()});
+            return unexpected(error{errc::rejected_registration, detail::message("{}", verdict.reason())});
         return registration_ok();
     }
 
@@ -137,12 +137,12 @@ public:
         {
             naming.emplace("the space name");
             naming->add(claimant{
-                    nucleus::format("build() sealed the space as '{}'", escaped_text(name)),
+                    detail::message("build() sealed the space as '{}'", name),
                     owner_token{}});
         }
         naming->add(claimant{
-                nucleus::format("name('{}') refused: the builder is already sealed",
-                                escaped_text(space_name)),
+                detail::message("name('{}') refused: the builder is already sealed",
+                                space_name),
                 owner_token{}});
     }
 
@@ -186,7 +186,7 @@ inline bool is_reserved_tree_tokenizer_name(std::string_view name)
 registration_result reject_if_invalid_anchor(const anchor &at, std::string_view what)
 {
     if(at.is_invalid())
-        return unexpected(error{errc::malformed_source, nucleus::format("{}: anchor path '{}' is malformed", what, escaped_text(at.invalid_path()))});
+        return unexpected(error{errc::malformed_source, detail::message("{}: anchor path '{}' is malformed", what, at.invalid_path())});
     return registration_ok();
 }
 
@@ -196,9 +196,9 @@ template<typename State>
 registration_result reject_if_built(const State *state, std::string_view what)
 {
     if(!state)
-        return unexpected(error{errc::sealed_builder, nucleus::format("{} is not allowed: the builder was moved from", what)});
+        return unexpected(error{errc::sealed_builder, detail::message("{} is not allowed: the builder was moved from", what)});
     if(state->built)
-        return unexpected(error{errc::sealed_builder, nucleus::format("{} is not allowed: the builder has already been built", what)});
+        return unexpected(error{errc::sealed_builder, detail::message("{} is not allowed: the builder has already been built", what)});
     return registration_ok();
 }
 
@@ -206,7 +206,7 @@ registration_result reject_if_built(const State *state, std::string_view what)
 registration_result reject_if_moved_from(bool moved_from, std::string_view what)
 {
     if(moved_from)
-        return unexpected(error{errc::sealed_builder, nucleus::format("{} is not allowed: the config_space was moved from", what)});
+        return unexpected(error{errc::sealed_builder, detail::message("{} is not allowed: the config_space was moved from", what)});
     return registration_ok();
 }
 
@@ -317,10 +317,10 @@ registration_result config_space_builder::register_element(schema_element elemen
     // schema.attach() so the error reaches the host at schema-build time.
     if(element.identity && !element.container().empty())
     {
-        std::string category = std::string(key_path::base_name(element.container().leaf()));
+        const std::string category = std::string(key_path::base_name(element.container().leaf()));
         if(is_reserved_tree_tokenizer_name(category))
             return unexpected(error{errc::rejected_registration,
-                                    nucleus::format("tree tokenizer category '{}' collides with a reserved name; "
+                                    detail::message("tree tokenizer category '{}' collides with a reserved name; "
                                                     "rename the schema element",
                                                     category)});
     }
@@ -361,7 +361,7 @@ registration_result config_space_builder::register_identity_group(identity_group
     // rejected so host identifiers can never shadow a builtin.
     if(is_reserved_tree_tokenizer_name(group.name) || group.name.starts_with("nucleus"))
         return unexpected(error{errc::rejected_registration,
-                                nucleus::format("identity group namespace '{}' collides with a reserved name", escaped_text(group.name))});
+                                detail::message("identity group namespace '{}' collides with a reserved name", group.name)});
     if(auto attached = m_impl->schema.attach_identity_group(std::move(group)); !attached)
         return unexpected(error{errc::rejected_registration, std::move(attached).error()});
     return registration_ok();
@@ -396,7 +396,7 @@ registration_result config_space_builder::install_tree_tokenizer(tree_tokenizer 
         return guard;
     if(is_reserved_tree_tokenizer_name(tok.category()))
         return unexpected(error{errc::rejected_registration,
-                                nucleus::format("tree tokenizer category '{}' collides with a reserved name; "
+                                detail::message("tree tokenizer category '{}' collides with a reserved name; "
                                                 "rename the schema element",
                                                 tok.category())});
     if(auto verdict = m_impl->review(registration_kind::tokenizer, owner); !verdict)

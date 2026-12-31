@@ -4,9 +4,10 @@
 #include "document_path.h"
 
 #include "nucleus/error.h"
-#include "nucleus/format.h"
 #include "nucleus/expected.h"
 #include "nucleus/capability.h"
+
+#include "nucleus/detail/message_format.h"
 
 #include "nucleus/schema/projection.h"
 
@@ -168,7 +169,7 @@ private:
     expected<depth_guard, error> push_depth()
     {
         if(m_depth >= m_cap)
-            return unexpected(error{errc::invalid_inheritance, nucleus::format("inheritance chain depth {} exceeded the configured limit of {}; "
+            return unexpected(error{errc::invalid_inheritance, detail::message("inheritance chain depth {} exceeded the configured limit of {}; "
                                                                                "raise the depth cap if intentional",
                                                                                m_depth, m_cap)});
         ++m_depth;
@@ -178,9 +179,7 @@ private:
     expected<path_guard, error> push_path(std::string key)
     {
         if(m_visited.contains(key))
-            return unexpected(error{errc::invalid_inheritance, nucleus::format("inheritance cycle detected at '{}': this file was already visited "
-                                                                               "in the current chain",
-                                                                               key)});
+            return unexpected(error{errc::invalid_inheritance, detail::message("inheritance cycle detected at '{}': this file was already visited in the current chain", key)});
         m_visited.insert(key);
         return path_guard(this, std::move(key));
     }
@@ -228,9 +227,9 @@ private:
         // in the initially-requested set is exempt.
         if(is_parent && m_admissibility && !m_requested.contains(*norm))
         {
-            std::string reason = m_admissibility(handle.capabilities());
+            const std::string reason = m_admissibility(handle.capabilities());
             if(!reason.empty())
-                return unexpected(error{errc::invalid_inheritance, nucleus::format("chain admissibility check rejected parent '{}': {}", path, reason)});
+                return unexpected(error{errc::invalid_inheritance, detail::message("chain admissibility check rejected parent '{}': {}", path, reason)});
         }
 
         handle.apply_projection(projection);
@@ -239,7 +238,7 @@ private:
         // forward its code and add the chain context to the message.
         config_source_result pulled = handle.pull();
         if(!pulled)
-            return unexpected(error{pulled.error().code, nucleus::format("inheritance chain: source '{}': {}", path, pulled.error().message)});
+            return unexpected(error{pulled.error().code, detail::message("inheritance chain: source '{}': {}", path, pulled.error().message)});
 
         // Query the inheritance declaration AFTER pull() (arena is populated).
         inherit_declaration const decl = handle.inheritance();
@@ -251,7 +250,7 @@ private:
             // canonical, so the recorded provenance path stays portable.
             const expected<std::string, error> parent = parent_document_path(*file, decl.path);
             if(!parent)
-                return unexpected(error{parent.error().code, nucleus::format("inheritance chain: source '{}': {}", path, parent.error().message)});
+                return unexpected(error{parent.error().code, detail::message("inheritance chain: source '{}': {}", path, parent.error().message)});
 
             auto rec = expand_one(*parent, make, projection, policy, out, true);
             if(!rec)

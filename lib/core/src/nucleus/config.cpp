@@ -1,5 +1,7 @@
 #include "nucleus/config.h"
 
+#include "nucleus/detail/message_format.h"
+
 #include "nucleus/keyspace/storage_shape.h"
 
 #include <map>
@@ -19,7 +21,7 @@ expected<void, error> reject_unrenderable_key(std::string_view key)
 {
     if(key.find('=') == std::string_view::npos && key.find('\r') == std::string_view::npos && key.find('\n') == std::string_view::npos)
         return {};
-    return unexpected(error{errc::malformed_source, nucleus::format("config value path '{}' carries '=', a newline or a carriage return, which "
+    return unexpected(error{errc::malformed_source, detail::message("config value path '{}' carries '=', a newline or a carriage return, which "
                                                                     "no flat record can spell",
                                                                     key)});
 }
@@ -35,7 +37,7 @@ expected<std::vector<key_path>, error> parse_value_paths(
             return unexpected(std::move(renderable).error());
         auto parsed = key_path::parse(text);
         if(!parsed)
-            return unexpected(error{errc::malformed_source, nucleus::format("invalid config value path '{}': {}", text, parsed.error())});
+            return unexpected(error{errc::malformed_source, detail::message("invalid config value path '{}': {}", text, parsed.error())});
         paths.push_back(std::move(parsed).value());
     }
     return paths;

@@ -85,8 +85,9 @@ expected<config_space, error> build();   // seals; the builder is spent afterwar
 ```
 
 - `registration_result` is `expected<void, error>`: truthy on success. On
-  failure the code is `errc::rejected_registration` (the registration policy's
-  reason, verbatim, in `message`) or `errc::sealed_builder`.
+  failure the code is `errc::rejected_registration` or `errc::sealed_builder`.
+  The reason of a registration policy is the whole `message`, with control
+  characters and line breaks shown as escapes such as `\n` or `\x1b`.
 - Check each registration result: `if(!builder.register_element(...)) ...`.
 - `register_schema` refuses a path that is not one or more non-empty segments
   joined by `/`, or that holds a segment breaking the
@@ -900,8 +901,10 @@ The stack is borrowed, not consumed: it stays valid afterward, so the same
 stack can pre-flight via `check_capabilities()` and then load, or load more
 than once. Any failure — a source pull error, a gate refusal, a token error, a
 schema or conversion violation — returns an [`error`](#expected) whose `code`
-names the failing pipeline stage and whose `message` carries the verbatim
-reason. A [moved-from space](#config_space--the-sealed-space) is refused before any stage, with
+names the failing pipeline stage and whose `message` carries the reason. A
+value, a path or a text of the host that a message quotes cannot add a line to
+it: control characters and line breaks in it are shown as escapes. A
+[moved-from space](#config_space--the-sealed-space) is refused before any stage, with
 `errc::sealed_builder`.
 
 ```cpp
@@ -1403,7 +1406,7 @@ constexpr std::string_view to_string(errc code);
 
 struct error {
     errc        code;       // machine-readable: branch on this
-    std::string message;    // verbatim human-readable reason
+    std::string message;    // human-readable reason
 };
 std::string to_string(const error &e);                      // "code: message"
 std::ostream &operator<<(std::ostream &os, const error &e); // same rendering
@@ -1477,6 +1480,10 @@ const std::vector<claimant> &claimants() const;
 std::size_t size() const;
 std::string describe() const;
 ```
+
+`describe()` has one line for the key, one for each claimant and a closing one.
+Control characters and line breaks in the key or in a location are shown as
+escapes there; `key_path()` and `claimants()` return the texts as recorded.
 
 See [`examples/basics/diagnostics.cpp`](../examples/basics/diagnostics.cpp).
 

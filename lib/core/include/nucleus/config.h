@@ -2,10 +2,10 @@
 #define HPP_GUARD_NUCLEUS_CONFIG_H
 
 #include "nucleus/error.h"
-#include "nucleus/format.h"
 #include "nucleus/expected.h"
 #include "nucleus/config_node.h"
 
+#include "nucleus/detail/message_format.h"
 #include "nucleus/detail/emission_record.h"
 
 #include "nucleus/config_source/degradation.h"
@@ -94,20 +94,20 @@ public:
         {
             if(contains(key))
                 return unexpected(error{errc::missing_converter,
-                                        "path '" + std::string(key) + "' declares no type converter"});
+                                        detail::message("path '{}' declares no type converter", key)});
             if(auto crossing = crossing_repeated_container(key); crossing)
                 return unexpected(error{errc::index_required,
-                                        nucleus::format(
+                                        detail::message(
                                                 "path '{}' crosses repeated container '{}' "
                                                 "-- index required, {} instance(s)",
                                                 key, crossing->path, crossing->count)});
             return unexpected(error{errc::absent_key,
-                                    "path '" + std::string(key) + "' is absent"});
+                                    detail::message("path '{}' is absent", key)});
         }
         const T *typed = std::any_cast<T>(&it->second);
         if(typed == nullptr)
             return unexpected(error{errc::mismatched_type,
-                                    "type mismatch for path '" + std::string(key) + "': stored type does not match requested type"});
+                                    detail::message("type mismatch for path '{}': stored type does not match requested type", key)});
         return *typed;
     }
 
@@ -123,7 +123,7 @@ public:
             const T *typed = std::any_cast<T>(&v);
             if(typed == nullptr)
                 return unexpected(error{errc::mismatched_type,
-                                        std::string("type mismatch for path '") + k + "': stored element type does not match requested type"});
+                                        detail::message("type mismatch for path '{}': stored element type does not match requested type", k)});
             gathered.emplace_back(ordinal_sort_key(k), *typed);
         }
 
@@ -133,9 +133,9 @@ public:
         for(const auto &[candidate, ignored] : m_values)
             if(gather_path_matches(candidate, key))
                 return unexpected(error{errc::missing_converter,
-                                        std::string("path '") + key + "' declares no type converter"});
+                                        detail::message("path '{}' declares no type converter", key)});
         return unexpected(error{errc::absent_key,
-                                std::string("path '") + key + "' is absent"});
+                                detail::message("path '{}' is absent", key)});
     }
 
     std::size_t size() const;
@@ -412,7 +412,7 @@ inline expected<T, error> config_node::as() const
 {
     if(!m_config)
         return unexpected(error{errc::absent_key,
-                                "path '" + m_path + "' is absent"});
+                                detail::message("path '{}' is absent", m_path)});
     // For std::string, return the raw scalar value directly so callers do not
     // need to register a string converter just to read a plain text field.
     if constexpr(std::is_same_v<T, std::string>)

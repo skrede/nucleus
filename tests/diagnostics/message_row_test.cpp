@@ -14,7 +14,7 @@ using namespace nucleus::message_test;
 
 namespace {
 
-constexpr std::array every_reach{reaching::any_text, reaching::one_line_text, reaching::xml_text, reaching::xml_name, reaching::printable_text, reaching::utf8_letters};
+constexpr std::array every_reach{reaching::any_text, reaching::one_line_text, reaching::path_text, reaching::xml_text, reaching::xml_name, reaching::printable_text, reaching::utf8_letters};
 
 std::string raw_echo(const std::string &text)
 {
@@ -55,7 +55,7 @@ std::string faults(std::string (*provoked_with)(const std::string &), reaching t
 
 TEST_CASE("a row refuses a message that misquotes its text", "[diagnostics]")
 {
-    for(const reaching texts : {reaching::any_text, reaching::one_line_text, reaching::xml_text, reaching::xml_name})
+    for(const reaching texts : {reaching::any_text, reaching::one_line_text, reaching::path_text, reaching::xml_text, reaching::xml_name})
         CHECK(faults(raw_echo, texts) != "");
     for(const reaching texts : every_reach)
     {

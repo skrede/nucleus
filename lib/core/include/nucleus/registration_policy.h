@@ -25,10 +25,10 @@ constexpr std::string_view to_string(registration_kind kind)
 {
     switch(kind)
     {
-        case registration_kind::schema:    return "schema";
-        case registration_kind::tokenizer: return "tokenizer";
+        case registration_kind::schema:        return "schema";
+        case registration_kind::tokenizer:     return "tokenizer";
         case registration_kind::config_source: return "source";
-        case registration_kind::converter: return "converter";
+        case registration_kind::converter:     return "converter";
     }
     return "unknown";
 }
@@ -40,11 +40,12 @@ constexpr std::string_view to_string(registration_kind kind)
 struct registration_request
 {
     registration_kind kind{};
-    owner_token owner;
+    owner_token       owner;
 };
 
 // The verdict a policy returns. accept lets the registration commit; reject
-// stops it with a host-supplied reason that the core surfaces verbatim.
+// stops it with a host-supplied reason, whose control characters and line breaks
+// the core shows as escapes.
 class policy_verdict
 {
 public:
@@ -55,16 +56,17 @@ public:
         return policy_verdict{false, std::move(reason)};
     }
 
-    bool accepted() const { return m_accepted; }
+    bool               accepted() const { return m_accepted; }
     const std::string &reason() const { return m_reason; }
 
 private:
     policy_verdict(bool accepted, std::string reason)
-        : m_accepted(accepted), m_reason(std::move(reason))
+            : m_accepted(accepted)
+            , m_reason(std::move(reason))
     {
     }
 
-    bool m_accepted;
+    bool        m_accepted;
     std::string m_reason;
 };
 
@@ -76,7 +78,7 @@ private:
 class registration_policy
 {
 public:
-    registration_policy() = default;
+    registration_policy()          = default;
     virtual ~registration_policy() = default;
 
     virtual policy_verdict review(const registration_request &request)
@@ -86,10 +88,10 @@ public:
     }
 
 protected:
-    registration_policy(const registration_policy &) = default;
+    registration_policy(const registration_policy &)            = default;
     registration_policy &operator=(const registration_policy &) = default;
-    registration_policy(registration_policy &&) = default;
-    registration_policy &operator=(registration_policy &&) = default;
+    registration_policy(registration_policy &&)                 = default;
+    registration_policy &operator=(registration_policy &&)      = default;
 };
 
 }

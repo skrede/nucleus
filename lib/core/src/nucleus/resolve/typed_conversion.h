@@ -4,8 +4,9 @@
 #include "nucleus/resolve/resolve_types.h"
 
 #include "nucleus/error.h"
-#include "nucleus/format.h"
 #include "nucleus/expected.h"
+
+#include "nucleus/detail/message_format.h"
 
 #include "nucleus/keyspace/value.h"
 #include "nucleus/keyspace/key_path.h"
@@ -126,7 +127,7 @@ private:
         const origin *orig        = m_provenance.of(path_str);
         if(orig != nullptr)
             layer_label = orig->layer;
-        return error{errc::failed_conversion, nucleus::format("conversion failed for '{}': {} (layer: {})", path_str, reason, layer_label)};
+        return error{errc::failed_conversion, detail::message("conversion failed for '{}': {} (layer: {})", path_str, reason, layer_label)};
     }
 };
 

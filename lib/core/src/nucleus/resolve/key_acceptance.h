@@ -86,7 +86,7 @@ private:
         if(converter == nullptr)
             return std::nullopt;
         auto converted = (*converter)(name);
-        return converted ? std::nullopt : std::optional<std::string>(std::move(converted).error());
+        return converted ? std::nullopt : std::optional<std::string>(detail::displayed_text(converted.error()));
     }
 
     std::optional<std::string> gate_fault(const keyspace &written) const

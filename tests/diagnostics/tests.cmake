@@ -5,9 +5,13 @@ nucleus_add_test(message_format_test)
 nucleus_add_test(message_rows_test
     SOURCES message_row_test.cpp
             flag_message_test.cpp
+            chain_message_test.cpp
             keyed_message_test.cpp
+            config_message_test.cpp
+            report_message_test.cpp
             strain_message_test.cpp
             ordinal_message_test.cpp
+            host_text_message_test.cpp
             keyspace_message_test.cpp
             token_message_test.cpp
             reference_message_test.cpp

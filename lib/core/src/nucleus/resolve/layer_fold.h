@@ -5,8 +5,9 @@
 #include "nucleus/resolve/leaf_list_forms.h"
 
 #include "nucleus/error.h"
-#include "nucleus/format.h"
 #include "nucleus/expected.h"
+
+#include "nucleus/detail/message_format.h"
 
 #include "nucleus/keyspace/key_path.h"
 
@@ -69,7 +70,7 @@ public:
         layer.handle->apply_projection(m_projection);
         m_pulled = layer.handle->pull();
         if(!m_pulled)
-            return unexpected(error{m_pulled.error().code, nucleus::format("source '{}': {}", layer.label, m_pulled.error().message)});
+            return unexpected(error{m_pulled.error().code, detail::message("source '{}': {}", layer.label, m_pulled.error().message)});
         return std::ref(m_pulled.value());
     }
 
@@ -137,7 +138,7 @@ private:
         for(const extend_disposition &d : batch.dispositions)
             if(m_repeated_containers.contains(d.container_path))
                 return unexpected(error{errc::layering_violation,
-                                        nucleus::format(
+                                        detail::message(
                                                 "extend= targeting repeated container '{}' is not "
                                                 "supported: a repeated container composes across layers "
                                                 "by ordinal instance, not by extension",

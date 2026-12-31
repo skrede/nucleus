@@ -14,11 +14,12 @@
 namespace nucleus::message_test {
 
 // The texts that reach the message. An earlier rule can refuse line breaks, what XML does not allow in a text or a name, every
-// control, or all but the letters of a name.
+// control, or all but the letters of a name. On Windows a path that was normalized has a slash for each backslash.
 enum class reaching
 {
     any_text,
     one_line_text,
+    path_text,
     xml_text,
     xml_name,
     printable_text,
@@ -50,6 +51,7 @@ inline std::vector<std::string> texts_for(reaching texts)
     {
         case reaching::any_text:       return {known_failing::forging_text, known_failing::printable_text};
         case reaching::one_line_text:  return {forging_without('\n'), known_failing::printable_text};
+        case reaching::path_text:      return {known_failing::forging_text, "caf\xc3\xa9"};
         case reaching::xml_text:       return {forging_without('\033'), known_failing::printable_text};
         case reaching::xml_name:       return {forging_name, "caf\xc3\xa9"};
         case reaching::printable_text: return {known_failing::printable_text};

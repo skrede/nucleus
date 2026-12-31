@@ -4,9 +4,10 @@
 #include "nucleus/config_source/source_handle.h"
 
 #include "nucleus/error.h"
-#include "nucleus/format.h"
 #include "nucleus/expected.h"
 #include "nucleus/identity.h"
+
+#include "nucleus/detail/message_format.h"
 
 #include <map>
 #include <memory>
@@ -51,8 +52,8 @@ public:
     // the whole registration is rejected (atomic: nothing is committed) with a
     // message naming the surface.
     extension_result claim(std::initializer_list<std::string_view> extensions,
-                           parser_factory factory,
-                           owner_token owner = {})
+                           parser_factory                          factory,
+                           owner_token                             owner = {})
     {
         if(!factory)
             return unexpected(extension_error{errc::rejected_registration, "parser factory is empty; claiming an extension needs a callable that builds its source"});
@@ -64,16 +65,16 @@ public:
             if(auto it = m_parsers.find(key); it != m_parsers.end())
             {
                 return unexpected(extension_error{errc::rejected_registration,
-                    nucleus::format(
-                        "extension '{}' is already claimed by {} parser",
-                        key, it->second.owner == owner ? "the same" : "another")});
+                                                  detail::message(
+                                                          "extension '{}' is already claimed by {} parser",
+                                                          key, it->second.owner == owner ? "the same" : "another")});
             }
             // A double claim within one call would make the map silently drop the second emplace, so it is refused
             // here, before anything is committed.
             if(std::find(normalized.begin(), normalized.end(), key) != normalized.end())
                 return unexpected(extension_error{errc::rejected_registration,
-                    nucleus::format(
-                        "extension '{}' is claimed twice in the same registration", key)});
+                                                  detail::message(
+                                                          "extension '{}' is claimed twice in the same registration", key)});
             normalized.push_back(std::move(key));
         }
 
@@ -137,11 +138,11 @@ public:
     // segment. No dot (or a leading-dot dotfile) yields "".
     static std::string extension_of(std::string_view path)
     {
-        const std::size_t slash = path.find_last_of("/\\");
-        const std::string_view name = slash == std::string_view::npos
-                                          ? path
-                                          : path.substr(slash + 1);
-        const std::size_t dot = name.find_last_of('.');
+        const std::size_t      slash = path.find_last_of("/\\");
+        const std::string_view name  = slash == std::string_view::npos
+                 ? path
+                 : path.substr(slash + 1);
+        const std::size_t      dot   = name.find_last_of('.');
         if(dot == std::string_view::npos || dot == 0)
             return std::string{};
         return std::string(name.substr(dot));
@@ -151,7 +152,7 @@ private:
     struct entry
     {
         parser_factory factory;
-        owner_token owner;
+        owner_token    owner;
     };
 
     std::map<std::string, entry> m_parsers;

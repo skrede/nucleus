@@ -9,6 +9,8 @@
 #include "nucleus/schema/anchor.h"
 #include "nucleus/schema/schema.h"
 
+#include "nucleus/utility/display_controls.h"
+
 #include "nucleus/config_source/source_stack.h"
 #include "nucleus/config_source/config_source.h"
 #include "nucleus/config_source/source_handle.h"
@@ -79,7 +81,7 @@ void check_unreadable(const nucleus::load_result &result, [[maybe_unused]] const
 
 TEST_CASE("a requested document whose path cannot be converted is an unreadable file", "[chain]")
 {
-    const std::string unconvertible = "the document path '\\xff.conf' cannot be converted to a file name";
+    const std::string unconvertible = "the document path '" + nucleus::detail::displayed_text(wrong_name) + "' cannot be converted to a file name";
     const std::string not_found     = "inheritance chain: source '" + wrong_name + "': not found";
     check_unreadable(load_in_utf8({wrong_name}, ""), unconvertible, not_found);
     check_unreadable(load_in_utf8({"a.conf", wrong_name}, ""), unconvertible, not_found);
@@ -89,7 +91,7 @@ TEST_CASE("an inherited document whose path cannot be converted is an unreadable
 {
     for(const std::string directory : {"", "base/"})
     {
-        const std::string unconvertible = "inheritance chain: source 'site/a.conf': the document path '" + directory + "\\xff.conf' cannot be converted to a file name";
+        const std::string unconvertible = "inheritance chain: source 'site/a.conf': the document path '" + directory + nucleus::detail::displayed_text(wrong_name) + "' cannot be converted to a file name";
         const std::string not_found     = "inheritance chain: source 'site/" + directory + wrong_name + "': not found";
         check_unreadable(load_in_utf8({"site/a.conf"}, directory + wrong_name), unconvertible, not_found);
     }

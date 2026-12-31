@@ -29,11 +29,11 @@
 #include <functional>
 #include <string_view>
 
+using nucleus::owner_token;
+using nucleus::policy_verdict;
 using nucleus::registration_kind;
 using nucleus::registration_policy;
 using nucleus::registration_request;
-using nucleus::policy_verdict;
-using nucleus::owner_token;
 
 TEST_CASE("registration_kind names every surface", "[policy]")
 {
@@ -66,7 +66,7 @@ TEST_CASE("the default registration policy accepts every surface", "[policy]")
 namespace {
 
 // A host policy that closes one surface -- proves the seam can intercept before a
-// registration commits, with the reason surfaced verbatim.
+// registration commits, with its reason as the message.
 struct deny_converters final : nucleus::registration_policy
 {
     nucleus::policy_verdict review(const nucleus::registration_request &request) override
@@ -130,8 +130,8 @@ TEST_CASE("a tokenizer carrying an empty field resolver is refused at installati
           "[policy][registration]")
 {
     nucleus::config_space_builder builder;
-    nucleus::tokenizer tok("host", {nucleus::token_field{"release", nucleus::field_resolver{}}},
-                           {}, nullptr);
+    nucleus::tokenizer            tok("host", {nucleus::token_field{"release", nucleus::field_resolver{}}},
+                                      {}, nullptr);
 
     const auto installed = builder.install_tokenizer(std::move(tok));
     REQUIRE_FALSE(installed);
@@ -143,8 +143,8 @@ TEST_CASE("a tokenizer carrying an empty function resolver is refused at install
           "[policy][registration]")
 {
     nucleus::config_space_builder builder;
-    nucleus::tokenizer tok("host", {},
-        {nucleus::token_function{"upper", {}, nucleus::named_function_resolver{}}}, nullptr);
+    nucleus::tokenizer            tok("host", {},
+                                      {nucleus::token_function{"upper", {}, nucleus::named_function_resolver{}}}, nullptr);
 
     const auto installed = builder.install_tokenizer(std::move(tok));
     REQUIRE_FALSE(installed);
@@ -156,8 +156,8 @@ TEST_CASE("a tree tokenizer carrying an empty resolver is refused at installatio
           "[policy][registration]")
 {
     nucleus::config_space_builder builder;
-    const auto installed = builder.install_tree_tokenizer(
-        nucleus::tree_tokenizer("hosts", nucleus::tree_field_resolver{}));
+    const auto                    installed = builder.install_tree_tokenizer(
+            nucleus::tree_tokenizer("hosts", nucleus::tree_field_resolver{}));
 
     REQUIRE_FALSE(installed);
     CHECK(installed.error().code == nucleus::errc::rejected_registration);
@@ -167,8 +167,8 @@ TEST_CASE("a tree tokenizer carrying an empty resolver is refused at installatio
 TEST_CASE("an empty converter is refused at registration", "[policy][registration]")
 {
     nucleus::config_space_builder builder;
-    const auto registered = builder.register_converter<int>(
-        std::function<nucleus::expected<std::any, std::string>(std::string_view)>{});
+    const auto                    registered = builder.register_converter<int>(
+            std::function<nucleus::expected<std::any, std::string>(std::string_view)>{});
 
     REQUIRE_FALSE(registered);
     CHECK(registered.error().code == nucleus::errc::rejected_registration);
@@ -180,9 +180,10 @@ TEST_CASE("a tokenizer that sets no wildcard still installs", "[policy][registra
     // An empty wildcard is the only spelling of "no wildcard", so the emptiness
     // rejection must not read it as a missing callable.
     nucleus::config_space_builder builder;
-    nucleus::tokenizer tok("host",
-        {nucleus::token_field{"release", [] { return nucleus::token_result(std::string("1.0")); }}},
-        {}, nullptr);
+    nucleus::tokenizer            tok("host",
+                                      {nucleus::token_field{"release", []
+                                                 { return nucleus::token_result(std::string("1.0")); }}},
+                                      {}, nullptr);
 
     CHECK(builder.install_tokenizer(std::move(tok)));
     CHECK(builder.install_tokenizer(nucleus::tokenizer("bare", {}, {}, nullptr)));

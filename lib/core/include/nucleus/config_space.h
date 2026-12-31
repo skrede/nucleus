@@ -58,7 +58,7 @@ class tree_tokenizer;
 enum class shell;
 
 // The outcome of a registration: success, or an error whose code separates a
-// policy rejection (errc::rejected_registration, host reason verbatim) from a
+// policy rejection (errc::rejected_registration, with the host's reason) from a
 // post-build state-machine misuse (errc::sealed_builder).
 using registration_result = expected<void, error>;
 
@@ -69,7 +69,7 @@ inline registration_result registration_ok()
 
 // The outcome of load_config: the immutable config, or an error whose code
 // names the pipeline stage that failed (source, inheritance, gate, layering, tokens, selection, schema, conversion),
-// or sealed_builder for a moved-from space, with the verbatim reason in message.
+// or sealed_builder for a moved-from space, with the reason in message.
 using load_result = expected<config, error>;
 
 class config_space;

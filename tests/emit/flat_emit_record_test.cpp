@@ -191,7 +191,7 @@ TEST_CASE("raw construction rejects universally unrenderable keys",
         const auto made = nucleus::config::from_values({{key, "value"}});
         REQUIRE_FALSE(made);
         REQUIRE(made.error().code == nucleus::errc::malformed_source);
-        REQUIRE(made.error().message.find(key) != std::string::npos);
+        REQUIRE(made.error().message.find(nucleus::detail::displayed_text(key)) != std::string::npos);
     }
 
     REQUIRE(nucleus::config::from_values({{"cluster/node[1]/port", "a=b=c"}}));

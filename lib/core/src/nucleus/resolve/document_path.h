@@ -2,10 +2,9 @@
 #define HPP_GUARD_NUCLEUS_RESOLVE_DOCUMENT_PATH_H
 
 #include "nucleus/error.h"
-#include "nucleus/format.h"
 #include "nucleus/expected.h"
 
-#include "nucleus/utility/escaped_text.h"
+#include "nucleus/detail/message_format.h"
 
 #include <string>
 #include <filesystem>
@@ -15,7 +14,7 @@ namespace nucleus {
 
 inline error unconvertible_path(const std::string &text)
 {
-    return error{errc::unreadable_source, nucleus::format("the document path '{}' cannot be converted to a file name", escaped_text(text))};
+    return error{errc::unreadable_source, detail::message("the document path '{}' cannot be converted to a file name", text)};
 }
 
 // On Windows a path is converted from the active code page and back to it. Either way throws for text that the page does not
@@ -49,7 +48,7 @@ inline expected<std::string, error> parent_document_path(const std::filesystem::
 
 inline error unnormalized_path(const std::string &text)
 {
-    return error{errc::invalid_inheritance, nucleus::format("inheritance chain: could not normalize path '{}'", text)};
+    return error{errc::invalid_inheritance, detail::message("inheritance chain: could not normalize path '{}'", text)};
 }
 
 // Identifies a document within its chain. `text` is the path as it was given. The working directory or the target of a link
@@ -66,7 +65,7 @@ inline expected<std::string, error> normalized_document_key(const std::filesyste
     }
     catch(const std::system_error &)
     {
-        return unexpected(error{errc::unreadable_source, nucleus::format("the document path '{}' leads to a file name that cannot be converted", escaped_text(text))});
+        return unexpected(error{errc::unreadable_source, detail::message("the document path '{}' leads to a file name that cannot be converted", text)});
     }
     catch(...)
     {

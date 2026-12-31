@@ -68,7 +68,9 @@ static_assert(nucleus::config_source<table_source>);
   failed (`config_source_result` is
   `expected<config_source_batch, error>`; use `errc::unreadable_source`
   for an input that cannot be read and `errc::malformed_source` for one that
-  cannot be parsed). The core never silently drops a source.
+  cannot be parsed). The core never silently drops a source. The load fails with
+  that code, and its message holds the text of the error on one line: control
+  characters and line breaks are shown as escapes such as `\n` or `\x1b`.
 
 A concept-satisfying struct is moved into a `source_handle` and reaches the
 engine through the same fold path as any shipped source. See
@@ -368,7 +370,8 @@ struct inherit_policy {
 - `admissibility` — invoked for each candidate parent source after it is pulled
   (not for the top-level requested source), receiving the candidate's
   `capability_descriptor`. A non-empty return rejects that parent and fails the
-  load with the returned string; empty admits. Null (the default) admits all.
+  load with the returned string, whose control characters and line breaks the
+  message shows as escapes; empty admits. Null (the default) admits all.
 - `depth_cap` — the maximum chain depth before the walker fails loudly.
 
 ### `extend_disposition`
@@ -723,7 +726,9 @@ Conversion runs after validation on the post-slice keyspace; a failure produces
 a load error with code `errc::failed_conversion` and a message of the form
 `conversion failed for '<path>': <reason> (layer: <label>)` (repeated paths add
 the zero-based element index) — the converter supplies only the `<reason>`
-string; the engine attaches the code. `make_scalar_converter<T>()` is public so a host
+string; the engine attaches the code. Control characters and line breaks in the
+reason are shown as escapes such as `\n` or `\x1b`, so a reason of several lines
+reads as one. `make_scalar_converter<T>()` is public so a host
 can wrap the built-in parsing with extra validation instead of reimplementing
 it — [`examples/schema/typed.cpp`](../examples/schema/typed.cpp) composes the float converter
 into an aggregate `vec3` converter.
@@ -772,9 +777,10 @@ public:
 
 Install it with
 `config_space_builder::set_registration_policy(std::make_shared<...>())`.
-The verdict traffics in a plain reason string; a rejection's `reason()` is
-surfaced verbatim as the `message` of the `registration_result` error, with
-code `errc::rejected_registration` attached by the engine. See
+The verdict traffics in a plain reason string; a rejection's `reason()` is the
+`message` of the `registration_result` error, with control characters and line
+breaks shown as escapes such as `\n` or `\x1b`, and the engine attaches the code
+`errc::rejected_registration`. See
 [`examples/sources/registration_policy.cpp`](../examples/sources/registration_policy.cpp).
 
 ---
@@ -785,7 +791,9 @@ code `errc::rejected_registration` attached by the engine. See
 `#include "nucleus/log_sink.h"`
 
 A minimal level + message contract with a no-op default and zero dependency on
-any logging library. The message arrives already formatted.
+any logging library. The message arrives already formatted, and a value that it
+quotes cannot add a line to it: control characters and line breaks in the value
+are shown as escapes.
 
 ```cpp
 enum class log_level : std::uint8_t { trace, debug, info, warn, error };

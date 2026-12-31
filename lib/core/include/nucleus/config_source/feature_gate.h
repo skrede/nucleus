@@ -4,10 +4,11 @@
 #include "nucleus/config_source/degradation.h"
 
 #include "nucleus/error.h"
-#include "nucleus/format.h"
 #include "nucleus/expected.h"
 #include "nucleus/log_sink.h"
 #include "nucleus/capability.h"
+
+#include "nucleus/detail/message_format.h"
 
 #include <string>
 #include <vector>
@@ -35,7 +36,7 @@ enum class requirement_strength : std::uint8_t
 // the set of these with a source's declared descriptor.
 struct feature_requirement
 {
-    capability cap;
+    capability           cap;
     requirement_strength strength;
 };
 
@@ -48,7 +49,7 @@ using gate_error = error;
 // consumer, plus the observable degradations for the optional ones it lacked.
 struct gated_features
 {
-    std::vector<capability> honored;
+    std::vector<capability>  honored;
     std::vector<degradation> degraded;
 };
 
@@ -65,11 +66,11 @@ using gate_result = expected<gated_features, gate_error>;
 // This is the mechanism that makes the capability descriptor load-bearing: a
 // test can prove behavior CHANGES with the descriptor, which a stub "supports
 // everything" descriptor never could.
-inline gate_result gate_features(std::string_view consumer,
-                                               std::string_view source_name,
-                                               const capability_descriptor &caps,
-                                               const std::vector<feature_requirement> &required,
-                                               log_sink &log)
+inline gate_result gate_features(std::string_view                        consumer,
+                                 std::string_view                        source_name,
+                                 const capability_descriptor            &caps,
+                                 const std::vector<feature_requirement> &required,
+                                 log_sink                               &log)
 {
     gated_features out;
     for(const feature_requirement &req : required)
@@ -82,14 +83,12 @@ inline gate_result gate_features(std::string_view consumer,
 
         if(req.strength == requirement_strength::required)
         {
-            return unexpected(gate_error{errc::unmet_capability, nucleus::format(
-                "source '{}' cannot satisfy capability '{}' required by '{}'",
-                source_name, to_string(req.cap), consumer)});
+            return unexpected(gate_error{errc::unmet_capability, detail::message("source '{}' cannot satisfy capability '{}' required by '{}'", source_name, to_string(req.cap), consumer)});
         }
 
-        std::string note = nucleus::format(
-            "'{}' degraded: source '{}' lacks optional capability '{}'",
-            consumer, source_name, to_string(req.cap));
+        std::string note = detail::message(
+                "'{}' degraded: source '{}' lacks optional capability '{}'",
+                consumer, source_name, to_string(req.cap));
         log.log(log_level::warn, note);
         out.degraded.push_back(degradation{req.cap, std::move(note)});
     }
@@ -102,10 +101,10 @@ inline gate_result gate_features(std::string_view consumer,
 // shortfall the error names the consumer, the capability, and EVERY layer label
 // (none provide it). A SOFT shortfall degrades observably (warn + recorded note)
 // and resolution proceeds. An empty stack with a HARD requirement is still loud.
-inline gate_result gate_stack(std::string_view consumer,
-        const std::vector<std::pair<std::string, capability_descriptor>> &layers,
-        const std::vector<feature_requirement> &required,
-        log_sink &log)
+inline gate_result gate_stack(std::string_view                                                  consumer,
+                              const std::vector<std::pair<std::string, capability_descriptor>> &layers,
+                              const std::vector<feature_requirement>                           &required,
+                              log_sink                                                         &log)
 {
     gated_features out;
     for(const feature_requirement &req : required)
@@ -136,14 +135,12 @@ inline gate_result gate_stack(std::string_view consumer,
 
         if(req.strength == requirement_strength::required)
         {
-            return unexpected(gate_error{errc::unmet_capability, nucleus::format(
-                "no source can satisfy capability '{}' required by '{}'; lacking layers: {}",
-                to_string(req.cap), consumer, lacking)});
+            return unexpected(gate_error{errc::unmet_capability, detail::message("no source can satisfy capability '{}' required by '{}'; lacking layers: {}", to_string(req.cap), consumer, lacking)});
         }
 
-        std::string note = nucleus::format(
-            "'{}' degraded: no source provides optional capability '{}'",
-            consumer, to_string(req.cap));
+        std::string note = detail::message(
+                "'{}' degraded: no source provides optional capability '{}'",
+                consumer, to_string(req.cap));
         log.log(log_level::warn, note);
         out.degraded.push_back(degradation{req.cap, std::move(note)});
     }

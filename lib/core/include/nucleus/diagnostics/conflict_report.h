@@ -1,8 +1,9 @@
 #ifndef HPP_GUARD_NUCLEUS_DIAGNOSTICS_CONFLICT_REPORT_H
 #define HPP_GUARD_NUCLEUS_DIAGNOSTICS_CONFLICT_REPORT_H
 
-#include "nucleus/format.h"
 #include "nucleus/identity.h"
+
+#include "nucleus/detail/message_format.h"
 
 #include <string>
 #include <vector>
@@ -29,7 +30,10 @@ struct claimant
 class conflict_report
 {
 public:
-    explicit conflict_report(std::string key_path) : m_key(std::move(key_path)) {}
+    explicit conflict_report(std::string key_path)
+            : m_key(std::move(key_path))
+    {
+    }
 
     conflict_report &add(claimant who)
     {
@@ -51,16 +55,16 @@ public:
     // host decides what to do; the engine only reports.
     std::string describe() const
     {
-        std::string out = nucleus::format(
-            "key '{}' is claimed by {} registrations:", m_key, m_claimants.size());
+        std::string out = detail::message(
+                "key '{}' is claimed by {} registrations:", m_key, m_claimants.size());
         for(const claimant &who : m_claimants)
-            out += nucleus::format("\n  - {}", who.location);
+            out += detail::message("\n  - {}", who.location);
         out += "\nno winner is chosen; the host adjudicates ownership.";
         return out;
     }
 
 private:
-    std::string m_key;
+    std::string           m_key;
     std::vector<claimant> m_claimants;
 };
 

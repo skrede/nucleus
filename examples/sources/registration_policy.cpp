@@ -3,8 +3,8 @@
 // The core keeps its own built-in rules, among them the reserved tree-tokenizer
 // names and the `nucleus` identity-group prefix, and leaves every further
 // reservation and namespacing rule to the host's policy. A host installs a
-// registration_policy whose review() can reject a registration with a reason the
-// facade surfaces verbatim.
+// registration_policy whose review() can reject a registration with a reason that
+// becomes the message of the error.
 
 #include "nucleus/config_space.h"
 #include "nucleus/registration_policy.h"
