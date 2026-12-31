@@ -63,12 +63,12 @@ std::string flag_refusal(const std::string &name)
 
 }
 
-TEST_CASE("a tokenizer argument error escapes the value it quotes", "[known_failing][diagnostics][!shouldfail]")
+TEST_CASE("a tokenizer argument error escapes the value it quotes", "[diagnostics]")
 {
     REQUIRE(misquoted_parts(argument_refusal(forging_text), 0, forging_text) == "");
 }
 
-TEST_CASE("a key-path error escapes the path it quotes", "[known_failing][diagnostics][!shouldfail]")
+TEST_CASE("a key-path error escapes the path it quotes", "[diagnostics]")
 {
     const std::vector<std::string> verdicts{misquoted_parts(malformed_refusal(forging_text), 0, forging_text),
                                             misquoted_parts(undeclared_refusal(forging_text), 1, forging_text)};

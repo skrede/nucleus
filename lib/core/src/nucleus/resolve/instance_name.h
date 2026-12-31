@@ -5,9 +5,9 @@
 #include "nucleus/resolve/resolve_types.h"
 
 #include "nucleus/error.h"
-#include "nucleus/format.h"
 #include "nucleus/expected.h"
 
+#include "nucleus/detail/message_format.h"
 #include "nucleus/detail/emission_record.h"
 
 #include "nucleus/keyspace/value.h"
@@ -25,8 +25,6 @@
 #include "nucleus/tokenizer/substitution_budget.h"
 #include "nucleus/tokenizer/tree_resolver_scope.h"
 #include "nucleus/tokenizer/tree_tokenizer_registry.h"
-
-#include "nucleus/utility/display_controls.h"
 
 #include <string>
 #include <vector>
@@ -137,7 +135,7 @@ private:
 
     error unresolved(const std::string &text, const resolve_error &reason) const
     {
-        return {errc::unresolved_token, nucleus::format("reference resolution failed for '{}', given as '{}': {}", m_identity.str(), detail::displayed_text(text), reason.message)};
+        return {errc::unresolved_token, detail::message("reference resolution failed for '{}', given as '{}': {}", m_identity.str(), text, reason.message)};
     }
 
     error disagreement(const std::string &stated, const std::string &name) const

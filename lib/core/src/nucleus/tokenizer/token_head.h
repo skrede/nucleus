@@ -5,16 +5,16 @@
 
 #include "nucleus/expected.h"
 
-#include <string>
+#include "nucleus/utility/display_controls.h"
+
 #include <cstddef>
-#include <utility>
 #include <string_view>
 
 namespace nucleus {
 
-inline unexpected<resolve_error> parse_failure(std::string text)
+inline unexpected<resolve_error> parse_failure(std::string_view text)
 {
-    return unexpected(resolve_error(resolve_errc::parse_error, std::move(text)));
+    return unexpected(resolve_error(resolve_errc::parse_error, detail::displayed_text(text)));
 }
 
 inline expected<std::string_view, resolve_error> strip_braces(std::string_view token)

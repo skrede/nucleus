@@ -1,6 +1,6 @@
 #include "nucleus/tokenizer/named_args.h"
 
-#include "nucleus/format.h"
+#include "nucleus/detail/message_format.h"
 
 #include "nucleus/schema/converters.h"
 
@@ -8,6 +8,15 @@
 #include <string>
 
 namespace nucleus {
+
+namespace {
+
+unexpected<resolve_error> type_error(arg_type type, std::string_view name, std::string_view text)
+{
+    return unexpected(resolve_error(resolve_errc::type_mismatch, detail::message("argument '{}' expects {}, got '{}'", name, to_string(type), text)));
+}
+
+}
 
 const named_args::bound_arg *named_args::find(std::string_view name) const
 {
@@ -63,7 +72,7 @@ std::vector<std::string> named_args::strings(std::string_view name) const
 const std::vector<arg_scalar> &named_args::as_list(std::string_view name) const
 {
     static const std::vector<arg_scalar> empty;
-    const bound_arg *a = find(name);
+    const bound_arg                     *a = find(name);
     return a ? a->values : empty;
 }
 
@@ -71,33 +80,28 @@ const std::vector<arg_scalar> &named_args::as_list(std::string_view name) const
 // schema layer already ships (from_chars with full-consumption checks and the
 // Apple-libc++ floating-point shim) -- the same engine that validates typed
 // configuration fields, so an argument coerces exactly as a typed leaf would.
-expected<arg_scalar, resolve_error> coerce_scalar(arg_type type,
+expected<arg_scalar, resolve_error> coerce_scalar(arg_type         type,
                                                   std::string_view name,
                                                   std::string_view text)
 {
-    auto type_error = [&]() {
-        return unexpected(resolve_error(resolve_errc::type_mismatch,
-            nucleus::format("argument '{}' expects {}, got '{}'", name, to_string(type), text)));
-    };
-
     switch(type)
     {
-    case arg_type::string:
-        return arg_scalar(std::string(text));
-    case arg_type::integer:
-        if(auto r = make_scalar_converter<long long>()(text); r)
-            return arg_scalar(std::any_cast<long long>(r.value()));
-        return type_error();
-    case arg_type::real:
-        if(auto r = make_scalar_converter<double>()(text); r)
-            return arg_scalar(std::any_cast<double>(r.value()));
-        return type_error();
-    case arg_type::boolean:
-        if(auto r = make_scalar_converter<bool>()(text); r)
-            return arg_scalar(std::any_cast<bool>(r.value()));
-        return type_error();
+        case arg_type::string:
+            return arg_scalar(std::string(text));
+        case arg_type::integer:
+            if(auto r = make_scalar_converter<long long>()(text); r)
+                return arg_scalar(std::any_cast<long long>(r.value()));
+            return type_error(type, name, text);
+        case arg_type::real:
+            if(auto r = make_scalar_converter<double>()(text); r)
+                return arg_scalar(std::any_cast<double>(r.value()));
+            return type_error(type, name, text);
+        case arg_type::boolean:
+            if(auto r = make_scalar_converter<bool>()(text); r)
+                return arg_scalar(std::any_cast<bool>(r.value()));
+            return type_error(type, name, text);
     }
-    return type_error();
+    return type_error(type, name, text);
 }
 
 }

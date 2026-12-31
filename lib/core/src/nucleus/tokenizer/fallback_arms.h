@@ -4,10 +4,9 @@
 #include "nucleus/tokenizer/brace_scan.h"
 #include "nucleus/tokenizer/resolve_error.h"
 
-#include "nucleus/format.h"
 #include "nucleus/expected.h"
 
-#include "nucleus/utility/escaped_text.h"
+#include "nucleus/detail/message_format.h"
 
 #include <vector>
 #include <cstddef>
@@ -63,14 +62,13 @@ inline resolve_error pass_one_fallback_error(std::string_view token)
 {
     return resolve_error(
             resolve_errc::parse_error,
-            nucleus::format("?? is valid only in a token that starts with abs:, rel: or a tree tokenizer category, not in '{}'",
-                            escaped_text(token)));
+            detail::message("?? is valid only in a token that starts with abs:, rel: or a tree tokenizer category, not in '{}'", token));
 }
 
 inline resolve_error argument_list_error(std::string_view token)
 {
     return resolve_error(resolve_errc::parse_error,
-                         nucleus::format("tree tokenizer token '{}' takes no argument list", escaped_text(token)));
+                         detail::message("tree tokenizer token '{}' takes no argument list", token));
 }
 
 // From the first "${" of arm to the brace that closes it, or to the end of arm when none does.
@@ -84,15 +82,13 @@ inline std::string_view nested_token(std::string_view arm)
 inline resolve_error nested_arm_error(std::string_view arm)
 {
     return resolve_error(resolve_errc::parse_error,
-                         nucleus::format("nested token '{}' in a fallback arm is not resolved; quote the whole arm to use it as text",
-                                         escaped_text(nested_token(arm))));
+                         detail::message("nested token '{}' in a fallback arm is not resolved; quote the whole arm to use it as text", nested_token(arm)));
 }
 
 inline resolve_error nested_path_error(std::string_view arm)
 {
     return resolve_error(resolve_errc::parse_error,
-                         nucleus::format("nested token '{}' in an abs: or rel: path is not resolved; a path is read as written",
-                                         escaped_text(nested_token(arm))));
+                         detail::message("nested token '{}' in an abs: or rel: path is not resolved; a path is read as written", nested_token(arm)));
 }
 
 // Judges the arms that are never reached too. A first arm that is no path is left to resolve_one_arm.

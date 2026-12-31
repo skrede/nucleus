@@ -8,7 +8,7 @@
 #include "nucleus/tokenizer/builtin_output_size.h"
 #include "nucleus/tokenizer/tree_tokenizer_registry.h"
 
-#include "nucleus/format.h"
+#include "nucleus/detail/message_format.h"
 
 #include <ranges>
 #include <optional>
@@ -104,13 +104,13 @@ token_result resolver_scope::lookup_frame_binding(std::string_view category,
             return it->second;
         if(want_param)
             return unexpected(resolve_error(resolve_errc::missing_field,
-                                            nucleus::format("unknown argument 'args.{}'", name)));
+                                            detail::message("unknown argument 'args.{}'", name)));
     }
     if(want_param)
         return unexpected(resolve_error(resolve_errc::out_of_scope_context,
                                         "'args' referenced outside any function frame"));
     return unexpected(resolve_error(resolve_errc::unknown_category,
-                                    nucleus::format("no frame or tokenizer for category '{}'", category)));
+                                    detail::message("no frame or tokenizer for category '{}'", category)));
 }
 
 token_result resolver_scope::dispatch_field(std::string_view category, std::string_view name)
@@ -129,7 +129,7 @@ token_result resolver_scope::dispatch_field(std::string_view category, std::stri
     if(const tokenizer *t = m_registry.find(category))
         return t->resolve_field(name);
     return unexpected(resolve_error(resolve_errc::unknown_category,
-                                    nucleus::format("no frame or tokenizer for category '{}'", category)));
+                                    detail::message("no frame or tokenizer for category '{}'", category)));
 }
 
 token_result resolver_scope::dispatch_function(std::string_view category, std::string_view name,
@@ -141,7 +141,7 @@ token_result resolver_scope::dispatch_function(std::string_view category, std::s
     if(const tokenizer *t = m_registry.find(category))
         return t->resolve_function(name, args);
     return unexpected(resolve_error(resolve_errc::unknown_category,
-                                    nucleus::format("no tokenizer for function category '{}'", category)));
+                                    detail::message("no tokenizer for function category '{}'", category)));
 }
 
 token_result resolver_scope::resolve_one(std::string_view token)

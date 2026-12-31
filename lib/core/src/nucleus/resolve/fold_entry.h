@@ -14,8 +14,9 @@
 #include "nucleus/resolve/repeated_placement.h"
 
 #include "nucleus/error.h"
-#include "nucleus/format.h"
 #include "nucleus/expected.h"
+
+#include "nucleus/detail/message_format.h"
 
 #include "nucleus/keyspace/entry.h"
 #include "nucleus/keyspace/value.h"
@@ -124,7 +125,7 @@ private:
                 : resolve_tokens(entry.value.text(), m_tokenizer, m_budget,
                                  &m_tree_tokenizer);
         if(!expanded)
-            return unexpected(error{errc::unresolved_token, nucleus::format("source '{}': token resolution failed for key '{}': {}", layer.label, entry.path, expanded.error().message)});
+            return unexpected(error{errc::unresolved_token, detail::message("source '{}': token resolution failed for key '{}': {}", layer.label, entry.path, expanded.error().message)});
         return std::move(expanded).value();
     }
 
@@ -133,7 +134,7 @@ private:
     {
         auto parsed = key_path::parse(entry.path);
         if(!parsed)
-            return unexpected(error{errc::malformed_source, nucleus::format("source '{}': malformed key path '{}': {}", layer.label, entry.path, parsed.error())});
+            return unexpected(error{errc::malformed_source, detail::message("source '{}': malformed key path '{}': {}", layer.label, entry.path, parsed.error())});
         return std::move(parsed).value();
     }
 

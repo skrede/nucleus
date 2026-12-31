@@ -451,6 +451,13 @@ values from the `named_args` it receives. See the full grammar, the typed
 coercion, lists, and the did-you-mean diagnostics in
 [Named tokenizer arguments](named-tokenizer-arguments.md).
 
+A resolver that fails returns a `resolve_error`. The load then fails with
+`errc::unresolved_token`, and its message holds the whole text of that error on one line:
+line breaks, other control characters and bidirectional controls are shown as escapes such
+as `\n` or `\x1b`, and everything else as it is. The same holds for a
+[tree-access tokenizer](#tree-tokenizers), except where a `resolve_errc::missing_field`
+only counts as an absent value, as in an arm before a `??`.
+
 ```cpp
 nucleus::config_space_builder engine;
 

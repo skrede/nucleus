@@ -4,8 +4,9 @@
 #include "nucleus/tokenizer/tokenizer_builder.h"
 #include "nucleus/tokenizer/builtin_tokenizers.h"
 
-#include "nucleus/format.h"
 #include "nucleus/expected.h"
+
+#include "nucleus/detail/message_format.h"
 
 #include <cctype>
 #include <string>
@@ -61,7 +62,7 @@ tokenizer make_env_tokenizer()
         if(const char *value = std::getenv(std::string(name).c_str()))
             return std::string(value);
         return unexpected(resolve_error(resolve_errc::missing_field,
-                                  nucleus::format("environment variable '{}' is not set", name))); });
+                                  detail::message("environment variable '{}' is not set", name))); });
     return std::move(builder).build();
 }
 
@@ -111,7 +112,7 @@ tokenizer make_string_tokenizer()
                              const long long    pos  = a.integer("pos");
                              if(pos < 0 || static_cast<std::size_t>(pos) > text.size())
                                  return unexpected(resolve_error(resolve_errc::type_mismatch,
-                                                                 nucleus::format("argument 'pos' ({}) is past the end of 'value' (length {})",
+                                                                 detail::message("argument 'pos' ({}) is past the end of 'value' (length {})",
                                                                                  pos, text.size())));
                              const auto start = static_cast<std::size_t>(pos);
                              if(!a.has("count"))
@@ -119,7 +120,7 @@ tokenizer make_string_tokenizer()
                              const long long count = a.integer("count");
                              if(count < 0)
                                  return unexpected(resolve_error(resolve_errc::type_mismatch,
-                                                                 nucleus::format("argument 'count' ({}) must not be negative", count)));
+                                                                 detail::message("argument 'count' ({}) must not be negative", count)));
                              return text.substr(start, static_cast<std::size_t>(count));
                          });
 

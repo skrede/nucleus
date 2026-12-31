@@ -4,8 +4,9 @@
 #include "nucleus/resolve/resolve_types.h"
 
 #include "nucleus/error.h"
-#include "nucleus/format.h"
 #include "nucleus/expected.h"
+
+#include "nucleus/detail/message_format.h"
 
 #include "nucleus/keyspace/value.h"
 #include "nucleus/keyspace/key_path.h"
@@ -75,7 +76,7 @@ public:
             return unexpected(std::move(one).error());
         const auto at = resolved_cache.find(leaf.str());
         if(at == resolved_cache.end())
-            return unexpected(resolve_error(resolve_errc::missing_field, nucleus::format("no value at '{}'", leaf.str())));
+            return unexpected(resolve_error(resolve_errc::missing_field, detail::message("no value at '{}'", leaf.str())));
         return at->second;
     }
 
@@ -100,7 +101,7 @@ private:
             for(const std::string &seg : kp.segments())
                 if(seg.find("${") != std::string::npos)
                     return unexpected(error{errc::unresolved_token,
-                                            nucleus::format("reference in structural key position: '{}'",
+                                            detail::message("reference in structural key position: '{}'",
                                                             kp.str())});
         return {};
     }
@@ -118,7 +119,7 @@ private:
         if(one)
             return {};
         return unexpected(error{errc::unresolved_token,
-                                nucleus::format("reference resolution failed for '{}': {}",
+                                detail::message("reference resolution failed for '{}': {}",
                                                 kp.str(), one.error().message)});
     }
 

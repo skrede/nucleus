@@ -3,9 +3,7 @@
 #include "nucleus/tokenizer/tree_tokenizer.h"
 #include "nucleus/tokenizer/tree_resolver_scope.h"
 
-#include "nucleus/format.h"
-
-#include "nucleus/utility/escaped_text.h"
+#include "nucleus/detail/message_format.h"
 
 #include "nucleus/keyspace/value.h"
 
@@ -131,14 +129,12 @@ token_result tree_resolver_scope::resolve_one_arm(std::string_view arm, bool is_
                 if(tok == nullptr)
                 {
                     return unexpected(resolve_error(resolve_errc::unknown_category,
-                                                    nucleus::format("unknown tree tokenizer category '{}'",
-                                                                    escaped_text(category))));
+                                                    detail::message("unknown tree tokenizer category '{}'", category)));
                 }
 
                 if(auto charged = m_budget.charge(); !charged)
                     return unexpected(std::move(charged).error());
-                auto entered = m_dispatch_guard.enter(
-                        nucleus::format("{}.{}", escaped_text(category), escaped_text(field)));
+                auto entered = m_dispatch_guard.enter(std::string(category) + "." + std::string(field));
                 if(!entered)
                     return unexpected(std::move(entered).error());
                 tree_access const access{m_building, m_current_path, category, field};
@@ -156,7 +152,7 @@ token_result tree_resolver_scope::resolve_one_arm(std::string_view arm, bool is_
     // instead; a quoted arm carries text that merely resembles a token.
     if(!is_fallback)
         return unexpected(resolve_error(resolve_errc::unknown_category,
-                                        nucleus::format("unrecognized token body '{}'", escaped_text(stripped))));
+                                        detail::message("unrecognized token body '{}'", stripped)));
 
     return std::string(stripped);
 }
@@ -181,10 +177,10 @@ token_result tree_resolver_scope::resolve_absolute(std::string_view path_body)
 {
     auto kp = key_path::parse(path_body);
     if(!kp)
-        return unexpected(resolve_error(resolve_errc::parse_error, nucleus::format("invalid abs: path '{}': {}", escaped_text(path_body), escaped_text(kp.error()))));
+        return unexpected(resolve_error(resolve_errc::parse_error, detail::message("invalid abs: path '{}': {}", path_body, kp.error())));
 
     return resolve_target(kp.value(), [&]
-                          { return nucleus::format("absent reference target '{}'", escaped_text(path_body)); });
+                          { return detail::message("absent reference target '{}'", path_body); });
 }
 
 token_result tree_resolver_scope::resolve_relative(std::string_view rel_body)
@@ -195,7 +191,7 @@ token_result tree_resolver_scope::resolve_relative(std::string_view rel_body)
     key_path const target = std::move(resolved).value();
 
     return resolve_target(target, [&]
-                          { return nucleus::format("absent relative reference target '{}'", escaped_text(target.str())); });
+                          { return detail::message("absent relative reference target '{}'", target.str()); });
 }
 
 template<typename message_fn>
@@ -243,9 +239,7 @@ tree_resolver_scope::resolve_relative_path(std::string_view rel_body)
         {
             if(segments.empty())
                 return unexpected(resolve_error(resolve_errc::parse_error,
-                                                nucleus::format("relative reference '{}' walks above the "
-                                                                "configuration root",
-                                                                escaped_text(rel_body))));
+                                                detail::message("relative reference '{}' walks above the configuration root", rel_body)));
             segments.pop_back();
         }
         else if(!seg.empty() && seg != ".")

@@ -3,8 +3,9 @@
 
 #include "nucleus/tokenizer/resolve_error.h"
 
-#include "nucleus/format.h"
 #include "nucleus/expected.h"
+
+#include "nucleus/detail/message_format.h"
 
 #include <string>
 #include <vector>
@@ -38,18 +39,25 @@ public:
     {
     public:
         scope() = default;
-        explicit scope(expansion_guard *owner) : m_owner(owner) {}
+        explicit scope(expansion_guard *owner)
+                : m_owner(owner)
+        {
+        }
 
-        scope(const scope &) = delete;
+        scope(const scope &)            = delete;
         scope &operator=(const scope &) = delete;
 
-        scope(scope &&other) noexcept : m_owner(other.m_owner) { other.m_owner = nullptr; }
+        scope(scope &&other) noexcept
+                : m_owner(other.m_owner)
+        {
+            other.m_owner = nullptr;
+        }
         scope &operator=(scope &&other) noexcept
         {
             if(this != &other)
             {
                 release();
-                m_owner = other.m_owner;
+                m_owner       = other.m_owner;
                 other.m_owner = nullptr;
             }
             return *this;
@@ -72,7 +80,7 @@ public:
     };
 
     explicit expansion_guard(std::size_t cap = default_expansion_depth_cap)
-        : m_cap(cap)
+            : m_cap(cap)
     {
     }
 
@@ -89,11 +97,11 @@ public:
                 chain += *it + " -> ";
             chain += label;
             return unexpected(resolve_error(resolve_errc::cyclic_reference,
-                                      nucleus::format("cyclic reference: {}", chain)));
+                                            detail::message("cyclic reference: {}", chain)));
         }
         if(m_chain.size() >= m_cap)
             return unexpected(resolve_error(resolve_errc::depth_exceeded,
-                                      nucleus::format("token expansion depth {} exceeded", m_cap)));
+                                            detail::message("token expansion depth {} exceeded", m_cap)));
         m_chain.push_back(std::move(label));
         return scope(this);
     }
@@ -102,7 +110,7 @@ public:
 
 private:
     std::vector<std::string> m_chain;
-    std::size_t m_cap;
+    std::size_t              m_cap;
 };
 
 }

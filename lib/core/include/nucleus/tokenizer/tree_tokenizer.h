@@ -9,6 +9,8 @@
 
 #include "nucleus/expected.h"
 
+#include "nucleus/utility/display_controls.h"
+
 #include <string>
 #include <utility>
 #include <functional>
@@ -51,7 +53,7 @@ public:
         if(access.field_name.find(key_path::separator) != std::string_view::npos)
             return unexpected(resolve_error(
                     resolve_errc::missing_field,
-                    "tree field '" + std::string(access.field_name) +
+                    "tree field '" + detail::displayed_text(access.field_name) +
                             "' requires one direct child segment"));
         return m_resolver(access);
     }

@@ -5,5 +5,8 @@ nucleus_add_test(message_format_test)
 nucleus_add_test(message_rows_test
     SOURCES message_row_test.cpp
             keyspace_message_test.cpp
+            token_message_test.cpp
+            reference_message_test.cpp
+            tree_token_message_test.cpp
             schema_gate_message_test.cpp
     LINK nucleus::runtime nucleus::argv nucleus::env)
