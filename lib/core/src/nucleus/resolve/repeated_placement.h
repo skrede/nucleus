@@ -9,8 +9,9 @@
 #include "nucleus/resolve/keyed_merge_state.h"
 
 #include "nucleus/error.h"
-#include "nucleus/format.h"
 #include "nucleus/expected.h"
+
+#include "nucleus/detail/message_format.h"
 
 #include "nucleus/keyspace/entry.h"
 #include "nucleus/keyspace/key_path.h"
@@ -140,7 +141,7 @@ private:
         site.sweep_unit = m_sweep.sweep_unit_of(site.path, site.scope, site.scope_is_leaf);
         if(!site.sweep_unit.empty())
             return {};
-        return unexpected(error{errc::malformed_source, nucleus::format("internal invariant violation: no prefix of '{}' canonicalizes "
+        return unexpected(error{errc::malformed_source, detail::message("internal invariant violation: no prefix of '{}' canonicalizes "
                                                                         "to its declared repeated scope '{}' in fold()'s sweep",
                                                                         site.entry.path, site.scope)});
     }

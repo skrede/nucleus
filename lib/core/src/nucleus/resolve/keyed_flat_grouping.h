@@ -6,9 +6,10 @@
 #include "nucleus/resolve/leaf_list_forms.h"
 
 #include "nucleus/error.h"
-#include "nucleus/format.h"
 #include "nucleus/expected.h"
 #include "nucleus/capability.h"
+
+#include "nucleus/detail/message_format.h"
 
 #include "nucleus/keyspace/entry.h"
 #include "nucleus/keyspace/key_path.h"
@@ -82,7 +83,7 @@ public:
         container_state &state   = m_containers[site.container];
         const bool       indexed = key_path::is_indexed_segment(site.segment);
         if(auto mixed = form_fault(state, indexed ? form::explicit_ordinal : form::plain, site, entry))
-            return unexpected(error{errc::layering_violation, nucleus::format("source '{}': {}", label, *mixed)});
+            return unexpected(error{errc::layering_violation, detail::message("source '{}': {}", label, *mixed)});
         if(!indexed && site.suffix == field)
             return open(state, site, field, entry, label);
         const std::uint64_t written = indexed ? key_path::ordinal_of(site.segment) : 0;
@@ -127,7 +128,7 @@ private:
         }
         if(state.written == written)
             return std::nullopt;
-        return nucleus::format("flat entry '{}' and '{}' address keyed collection '{}' in two forms; one layer uses one form for a "
+        return detail::message("flat entry '{}' and '{}' address keyed collection '{}' in two forms; one layer uses one form for a "
                                "collection: explicit ordinals or plain entries",
                                entry.path, state.first_path, site.canonical);
     }
@@ -138,12 +139,12 @@ private:
         if(state.identifiers == 0)
             return keyed_slot{state.identifiers++, site.suffix};
         if(!entry.capabilities.supports(capability::duplicate_keys))
-            return unexpected(error{errc::layering_violation, nucleus::format("source '{}': flat entry '{}' cannot address keyed "
+            return unexpected(error{errc::layering_violation, detail::message("source '{}': flat entry '{}' cannot address keyed "
                                                                               "collection '{}': a source without duplicate_keys can "
                                                                               "supply at most one instance's worth of leaves per layer",
                                                                               label, entry.path, site.canonical)});
         if(!state.early_path.empty())
-            return unexpected(error{errc::layering_violation, nucleus::format("source '{}': flat entry '{}' gives field '{}' before the first '{}' identifier "
+            return unexpected(error{errc::layering_violation, detail::message("source '{}': flat entry '{}' gives field '{}' before the first '{}' identifier "
                                                                               "of keyed collection '{}', and the layer names more than one instance; give "
                                                                               "each instance's identifier before its fields",
                                                                               label, state.early_path, state.early_field, field, site.canonical)});
@@ -160,7 +161,7 @@ private:
             state.early_field = site.suffix;
         }
         if(!state.fields.insert(placed.suffix).second)
-            return unexpected(error{errc::layering_violation, nucleus::format("source '{}': flat entry '{}': field '{}' repeated within one instance of "
+            return unexpected(error{errc::layering_violation, detail::message("source '{}': flat entry '{}': field '{}' repeated within one instance of "
                                                                               "keyed collection '{}'; give each instance's '{}' identifier before its fields",
                                                                               label, entry.path, placed.suffix, site.canonical, field)});
         return placed;

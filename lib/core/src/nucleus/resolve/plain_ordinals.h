@@ -4,8 +4,9 @@
 #include "nucleus/resolve/resolve_types.h"
 
 #include "nucleus/error.h"
-#include "nucleus/format.h"
 #include "nucleus/expected.h"
+
+#include "nucleus/detail/message_format.h"
 
 #include "nucleus/keyspace/entry.h"
 #include "nucleus/keyspace/key_path.h"
@@ -106,11 +107,11 @@ private:
     {
         auto ordinal = key_path::ordinal_in_domain(segment);
         if(!ordinal)
-            return unexpected(error{errc::malformed_source, nucleus::format("source '{}': malformed key path '{}': CLI ordinal segment "
+            return unexpected(error{errc::malformed_source, detail::message("source '{}': malformed key path '{}': CLI ordinal segment "
                                                                             "'{}' is above the maximum ordinal {}",
                                                                             layer.label, entry.path, segment, key_path::max_ordinal)});
         if(segment.size() > 1 && segment.starts_with('0'))
-            return unexpected(error{errc::malformed_source, nucleus::format("source '{}': malformed key path '{}': CLI ordinal segment "
+            return unexpected(error{errc::malformed_source, detail::message("source '{}': malformed key path '{}': CLI ordinal segment "
                                                                             "'{}' has a leading zero",
                                                                             layer.label, entry.path, segment)});
         return *ordinal;

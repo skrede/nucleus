@@ -3,7 +3,7 @@
 
 #include "nucleus/resolve/strain_ledger.h"
 
-#include "nucleus/format.h"
+#include "nucleus/detail/message_format.h"
 
 #include <map>
 #include <string>
@@ -18,7 +18,7 @@ inline std::string quoted_list(const std::vector<std::string> &values)
     {
         if(!listed.empty())
             listed += ", ";
-        listed += nucleus::format("'{}'", v);
+        listed += detail::message("'{}'", v);
     }
     return listed;
 }

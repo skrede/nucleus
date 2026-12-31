@@ -6,15 +6,14 @@
 #include "nucleus/resolve/strain_scope_bounds.h"
 
 #include "nucleus/error.h"
-#include "nucleus/format.h"
 #include "nucleus/expected.h"
+
+#include "nucleus/detail/message_format.h"
 
 #include "nucleus/keyspace/value.h"
 #include "nucleus/keyspace/key_path.h"
 #include "nucleus/keyspace/keyspace.h"
 #include "nucleus/keyspace/provenance.h"
-
-#include "nucleus/utility/display_controls.h"
 
 #include <map>
 #include <set>
@@ -29,13 +28,12 @@ namespace nucleus {
 
 inline error read_only_identity(const std::string &path, std::size_t rank)
 {
-    return error{errc::layering_violation, nucleus::format("identity field '{}' is read-only; source at rank {} cannot override it", path, rank)};
+    return error{errc::layering_violation, detail::message("identity field '{}' is read-only; source at rank {} cannot override it", path, rank)};
 }
 
 inline std::string disagreeing_key(const std::string &text, const std::string &written, const std::string &instance)
 {
-    return nucleus::format("primary-key value '{}' at '{}' disagrees with the instance '{}' it is written in", detail::displayed_text(text), detail::displayed_text(written),
-                           detail::displayed_text(instance));
+    return detail::message("primary-key value '{}' at '{}' disagrees with the instance '{}' it is written in", text, written, instance);
 }
 
 inline bool holds_reference(std::string_view text) { return text.find("${") != std::string_view::npos; }

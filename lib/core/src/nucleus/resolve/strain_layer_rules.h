@@ -7,9 +7,10 @@
 #include "nucleus/resolve/strain_scope_bounds.h"
 
 #include "nucleus/error.h"
-#include "nucleus/format.h"
 #include "nucleus/expected.h"
 #include "nucleus/strain_scope.h"
+
+#include "nucleus/detail/message_format.h"
 
 #include "nucleus/keyspace/key_path.h"
 #include "nucleus/keyspace/provenance.h"
@@ -117,13 +118,13 @@ private:
     {
         const bool has_disposition = m_disposed.contains({container.str(), key_value});
         if(cross_layer && !has_disposition)
-            return unexpected(error{errc::layering_violation, nucleus::format("primary-key value '{}' in container '{}' is introduced "
+            return unexpected(error{errc::layering_violation, detail::message("primary-key value '{}' in container '{}' is introduced "
                                                                               "at multiple layers without an extend disposition: "
                                                                               "re-opening a named instance in a derived file requires "
                                                                               "an explicit extend attribute",
                                                                               key_value, container.str())});
         if(has_disposition && !cross_layer)
-            return unexpected(error{errc::layering_violation, nucleus::format("extend disposition for '{}' in container '{}' has no "
+            return unexpected(error{errc::layering_violation, detail::message("extend disposition for '{}' in container '{}' has no "
                                                                               "base: no layer below the extending layer provides "
                                                                               "entries for this instance",
                                                                               key_value, container.str())});

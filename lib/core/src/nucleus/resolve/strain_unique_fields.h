@@ -8,9 +8,10 @@
 #include "nucleus/resolve/strain_scope_bounds.h"
 
 #include "nucleus/error.h"
-#include "nucleus/format.h"
 #include "nucleus/expected.h"
 #include "nucleus/strain_scope.h"
+
+#include "nucleus/detail/message_format.h"
 
 #include "nucleus/keyspace/value.h"
 #include "nucleus/keyspace/key_path.h"
@@ -158,7 +159,7 @@ private:
         }
         for(const auto &[text, holders] : shared)
             if(holders.first.size() > 1 && holders.second == resolved)
-                return unexpected(error{errc::layering_violation, nucleus::format("unique field '{}' in container '{}' has duplicate "
+                return unexpected(error{errc::layering_violation, detail::message("unique field '{}' in container '{}' has duplicate "
                                                                                   "value '{}' across instances: {}",
                                                                                   field.str(), container.str(), text.first, quoted_list(holders.first))});
         return {};

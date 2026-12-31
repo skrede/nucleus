@@ -6,8 +6,9 @@
 #include "nucleus/resolve/strain_listing.h"
 
 #include "nucleus/error.h"
-#include "nucleus/format.h"
 #include "nucleus/expected.h"
+
+#include "nucleus/detail/message_format.h"
 
 #include "nucleus/keyspace/key_path.h"
 
@@ -46,7 +47,7 @@ public:
         for(const schema_element &el : m_schema.elements())
             if(el.identity)
                 return {};
-        return unexpected(error{errc::invalid_selection, nucleus::format("selection '{}' cannot be applied: the schema declares "
+        return unexpected(error{errc::invalid_selection, detail::message("selection '{}' cannot be applied: the schema declares "
                                                                          "no primary key",
                                                                          selection.value())});
     }
@@ -71,7 +72,7 @@ private:
     {
         if(!selection.has_value())
             return chosen_strain{};
-        return unexpected(error{errc::invalid_selection, nucleus::format("selection '{}' does not match any strain in container "
+        return unexpected(error{errc::invalid_selection, detail::message("selection '{}' does not match any strain in container "
                                                                          "'{}': the container holds no primary-keyed instances",
                                                                          selection.value(), container.str())});
     }
@@ -85,12 +86,12 @@ private:
         {
             if(strains.contains(selection.value()))
                 return selection.value();
-            return unexpected(error{errc::invalid_selection, nucleus::format("selection '{}' does not match any strain in container "
+            return unexpected(error{errc::invalid_selection, detail::message("selection '{}' does not match any strain in container "
                                                                              "'{}'; available: {}",
                                                                              selection.value(), container.str(), strain_values(strains))});
         }
         if(strains.size() > 1)
-            return unexpected(error{errc::invalid_selection, nucleus::format("container '{}' holds {} primary-keyed instances ({}) and "
+            return unexpected(error{errc::invalid_selection, detail::message("container '{}' holds {} primary-keyed instances ({}) and "
                                                                              "no instance is selected: a config space resolves "
                                                                              "exactly one",
                                                                              container.str(), strains.size(), strain_values(strains))});

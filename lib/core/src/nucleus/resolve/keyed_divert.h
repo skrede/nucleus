@@ -8,8 +8,9 @@
 #include "nucleus/resolve/keyed_flat_grouping.h"
 
 #include "nucleus/error.h"
-#include "nucleus/format.h"
 #include "nucleus/expected.h"
+
+#include "nucleus/detail/message_format.h"
 
 #include "nucleus/keyspace/entry.h"
 #include "nucleus/keyspace/key_path.h"
@@ -75,7 +76,7 @@ private:
     park(const key_path &path, const keyed_site &site, const keyspace_entry &entry, std::string &value, const layered_handle &layer)
     {
         if(auto empty = identifier_fault(site, value))
-            return unexpected(error{errc::schema_violation, nucleus::format("source '{}': entry '{}': {}", layer.label, entry.path, *empty)});
+            return unexpected(error{errc::schema_violation, detail::message("source '{}': entry '{}': {}", layer.label, entry.path, *empty)});
         auto slot = m_grouping.slot(site, m_keyed.field_of(site.canonical), entry, layer.label, m_schema.canonical_text(path));
         if(!slot)
             return unexpected(slot.error());
@@ -96,7 +97,7 @@ private:
         const std::string instance    = site.container + "[" + std::to_string(ordinal) + "]";
         auto              readdressed = key_path::parse(site.suffix.empty() ? instance : instance + key_path::separator + site.suffix);
         if(!readdressed)
-            return unexpected(error{errc::malformed_source, nucleus::format("internal invariant violation: readdressed path '{}' of a keyed "
+            return unexpected(error{errc::malformed_source, detail::message("internal invariant violation: readdressed path '{}' of a keyed "
                                                                             "entry failed to parse: {}",
                                                                             instance, readdressed.error())});
         return m_sweep.require_addressed(m_layers.repeated_containers(), readdressed.value(), entry, layer);
@@ -121,7 +122,7 @@ private:
     {
         if(site.suffix != m_keyed.field_of(site.canonical))
             return std::nullopt;
-        return empty_value_fault(nucleus::format("identifier '{}' of keyed collection '{}'", site.suffix, site.canonical), value);
+        return empty_value_fault(detail::message("identifier '{}' of keyed collection '{}'", site.suffix, site.canonical), value);
     }
 
     static std::string join_range(const std::vector<std::string> &segs,

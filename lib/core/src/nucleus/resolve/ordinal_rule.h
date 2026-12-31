@@ -1,7 +1,7 @@
 #ifndef HPP_GUARD_NUCLEUS_RESOLVE_ORDINAL_RULE_H
 #define HPP_GUARD_NUCLEUS_RESOLVE_ORDINAL_RULE_H
 
-#include "nucleus/format.h"
+#include "nucleus/detail/message_format.h"
 
 #include "nucleus/keyspace/key_path.h"
 #include "nucleus/keyspace/canonical_path.h"
@@ -57,7 +57,7 @@ public:
             if(!key_path::is_indexed_segment(segment) || m_repeated.contains(declared))
                 continue;
             if(declared != m_keyed)
-                return nucleus::format("path '{}' indexes '{}', which the schema does not declare repeated", written, declared);
+                return detail::message("path '{}' indexes '{}', which the schema does not declare repeated", written, declared);
             by_ordinal = true;
         }
         return naming_fault(written, !at.key.empty() || at.unified == m_key_field, by_ordinal);
@@ -74,7 +74,7 @@ private:
     std::optional<std::string> naming_fault(const std::string &written, bool by_key, bool by_ordinal)
     {
         if(by_key && by_ordinal)
-            return nucleus::format("path '{}' names an instance of '{}' by its key and by ordinal", written, m_keyed);
+            return detail::message("path '{}' names an instance of '{}' by its key and by ordinal", written, m_keyed);
         if(!by_key && !by_ordinal)
             return std::nullopt;
         if(m_first.empty())
@@ -84,7 +84,7 @@ private:
         }
         if(m_first_by_key == by_key)
             return std::nullopt;
-        return nucleus::format("path '{}' names an instance of '{}' {}, and '{}' names one {}: a load names them all one way",
+        return detail::message("path '{}' names an instance of '{}' {}, and '{}' names one {}: a load names them all one way",
                                written, m_keyed, by_key ? "by its key" : "by ordinal", m_first, by_key ? "by ordinal" : "by its key");
     }
 };

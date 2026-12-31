@@ -5,9 +5,10 @@
 #include "nucleus/resolve/displaced_values.h"
 
 #include "nucleus/error.h"
-#include "nucleus/format.h"
 #include "nucleus/expected.h"
 #include "nucleus/capability.h"
+
+#include "nucleus/detail/message_format.h"
 
 #include "nucleus/keyspace/entry.h"
 #include "nucleus/keyspace/value.h"
@@ -86,7 +87,7 @@ public:
         const std::string unaddressed = unindexed_repeated_container(containers, path);
         if(unaddressed.empty())
             return {};
-        return unexpected(error{errc::malformed_source, nucleus::format("source '{}': key path '{}' addresses repeated container '{}' "
+        return unexpected(error{errc::malformed_source, detail::message("source '{}': key path '{}' addresses repeated container '{}' "
                                                                         "without naming an instance",
                                                                         layer.label, entry.path, unaddressed)});
     }
@@ -139,7 +140,7 @@ public:
     {
         if(!entry.capabilities.supports(capability::duplicate_keys) && counters.contains(sweep_key))
             return unexpected(error{errc::layering_violation,
-                                    nucleus::format(
+                                    detail::message(
                                             "source '{}': repeated field '{}' received multiple "
                                             "values from a source that does not support "
                                             "duplicate_keys; a flat source can supply at most one "
@@ -149,7 +150,7 @@ public:
                 sweep_key + "[" + std::to_string(counters[sweep_key]++) + "]";
         auto indexed_kp = key_path::parse(indexed);
         if(!indexed_kp)
-            return unexpected(error{errc::malformed_source, nucleus::format("internal invariant violation: re-parsed path failed to parse "
+            return unexpected(error{errc::malformed_source, detail::message("internal invariant violation: re-parsed path failed to parse "
                                                                             "in fold()'s repeated-leaf re-indexing: '{}'",
                                                                             indexed)});
         return std::move(indexed_kp).value();

@@ -4,8 +4,9 @@
 #include "nucleus/resolve/resolve_types.h"
 
 #include "nucleus/error.h"
-#include "nucleus/format.h"
 #include "nucleus/expected.h"
+
+#include "nucleus/detail/message_format.h"
 
 #include "nucleus/keyspace/entry.h"
 #include "nucleus/keyspace/key_path.h"
@@ -72,7 +73,7 @@ public:
 
     static error given_in_two(std::string_view label, std::string_view one, std::string_view other, std::string_view list)
     {
-        return error{errc::layering_violation, nucleus::format("source '{}': entries '{}' and '{}' address repeated field '{}' in two forms; "
+        return error{errc::layering_violation, detail::message("source '{}': entries '{}' and '{}' address repeated field '{}' in two forms; "
                                                                "one layer uses one form for a list: explicit ordinals or plain entries",
                                                                label, one, other, list)};
     }

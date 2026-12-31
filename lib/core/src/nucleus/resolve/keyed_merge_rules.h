@@ -5,8 +5,9 @@
 #include "nucleus/resolve/keyed_merge_state.h"
 
 #include "nucleus/error.h"
-#include "nucleus/format.h"
 #include "nucleus/expected.h"
+
+#include "nucleus/detail/message_format.h"
 
 #include "nucleus/keyspace/provenance.h"
 
@@ -94,7 +95,7 @@ public:
     {
         for(const merged_instance *mi : instances)
             if(!mi->has_key)
-                return unexpected(error{errc::schema_violation, nucleus::format("keyed collection '{}' has an instance with no '{}' identifier; "
+                return unexpected(error{errc::schema_violation, detail::message("keyed collection '{}' has an instance with no '{}' identifier; "
                                                                                 "the keyed merge modes require the merge key on every element",
                                                                                 canonical, field)});
         return {};
@@ -134,7 +135,7 @@ public:
                 survivors.push_back(mi);
             }
             else if(survivors[it->second]->precedence == mi->precedence)
-                return unexpected(error{errc::layering_violation, nucleus::format("keyed collection '{}': identifier '{}'='{}' is duplicated "
+                return unexpected(error{errc::layering_violation, detail::message("keyed collection '{}': identifier '{}'='{}' is duplicated "
                                                                                   "within layer '{}'; replace_by_key composes across layers but "
                                                                                   "does not admit duplicate identifiers within one layer",
                                                                                   canonical, field, mi->key, mi->prov.layer)});
@@ -158,15 +159,15 @@ private:
         if(seen == nullptr)
             return {};
         if(seen->precedence == mi->precedence)
-            return unexpected(error{errc::layering_violation, nucleus::format("keyed collection '{}': identifier '{}'='{}' is duplicated "
+            return unexpected(error{errc::layering_violation, detail::message("keyed collection '{}': identifier '{}'='{}' is duplicated "
                                                                               "within layer '{}'; unite is strict-additive (no duplicate "
                                                                               "identifiers within one layer)",
                                                                               canonical, field, mi->key, mi->prov.layer)});
         if(given_and_inherited(*seen, *mi))
-            return unexpected(error{errc::layering_violation, nucleus::format("keyed collection '{}': identifier '{}'='{}' is given by an instance "
+            return unexpected(error{errc::layering_violation, detail::message("keyed collection '{}': identifier '{}'='{}' is given by an instance "
                                                                               "and by content that names no instance in '{}'; unite admits an identifier once",
                                                                               canonical, field, mi->key, mi->prov.layer)});
-        return unexpected(error{errc::layering_violation, nucleus::format("keyed collection '{}': identifier '{}'='{}' is introduced at "
+        return unexpected(error{errc::layering_violation, detail::message("keyed collection '{}': identifier '{}'='{}' is introduced at "
                                                                           "two layers ('{}' and '{}'); unite is strict-additive "
                                                                           "(no override across layers)",
                                                                           canonical, field, mi->key, seen->prov.layer, mi->prov.layer)});

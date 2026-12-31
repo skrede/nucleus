@@ -2,7 +2,8 @@
 #define HPP_GUARD_NUCLEUS_RESOLVE_ORDINAL_PATCH_H
 
 #include "nucleus/error.h"
-#include "nucleus/format.h"
+
+#include "nucleus/detail/message_format.h"
 
 #include "nucleus/keyspace/value.h"
 #include "nucleus/keyspace/key_path.h"
@@ -43,7 +44,7 @@ struct ordinal_patch
 
 inline error ordinal_out_of_range(std::uint64_t ordinal, const std::string &container, std::size_t existing)
 {
-    return error{errc::schema_violation, nucleus::format("argv ordinal {} for '{}' is out of range: {} instance(s) exist; out of range", ordinal, container, existing)};
+    return error{errc::schema_violation, detail::message("argv ordinal {} for '{}' is out of range: {} instance(s) exist; out of range", ordinal, container, existing)};
 }
 
 using patch_references = std::vector<std::reference_wrapper<const ordinal_patch>>;

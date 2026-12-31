@@ -7,8 +7,9 @@
 #include "nucleus/resolve/strain_scope_bounds.h"
 
 #include "nucleus/error.h"
-#include "nucleus/format.h"
 #include "nucleus/strain_scope.h"
+
+#include "nucleus/detail/message_format.h"
 
 #include "nucleus/keyspace/key_path.h"
 #include "nucleus/keyspace/provenance.h"
@@ -46,7 +47,7 @@ struct content_site
 
 inline error given_in_both_forms(const composed_instance &instance, const std::string &layer, const std::string &path)
 {
-    return error{errc::layering_violation, nucleus::format("source '{}' gives '{}' twice: through the instance '{}' and without naming it", layer, path, instance.key)};
+    return error{errc::layering_violation, detail::message("source '{}' gives '{}' twice: through the instance '{}' and without naming it", layer, path, instance.key)};
 }
 
 class content_admission

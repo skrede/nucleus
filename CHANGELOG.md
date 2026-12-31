@@ -1561,14 +1561,16 @@ additions. Entries describe behavior, not internals.
 
 ### Diagnostics
 
-- **A value that a schema refusal or a token error quotes can no longer add a line to it.**
-  Every value, path, group name and `validate_group` verdict in a
-  `schema validation failed:` report, every token, argument, field, key and path in an
-  error of token or reference resolution, and the path in an error about a malformed key
-  path, that of `key_path::parse` included, shows control characters, DEL, C1 controls and
-  bidirectional controls as escapes such as `\n`, `\x1b` or `\xe2\x80\xae`. Everything
-  else, UTF-8 letters and backslashes included, is shown as it is, so an escape in a
-  message can also be literal text. Under 0.4.2 most of these messages held the bytes
+- **A value that a schema refusal, a token error or a refusal of the merge quotes can no
+  longer add a line to it.** Every value, path, group name and `validate_group` verdict in
+  a `schema validation failed:` report, every token, argument, field, key and path in an
+  error of token or reference resolution, the path in an error about a malformed key path,
+  that of `key_path::parse` included, and every identifier, primary-key value, selection,
+  path and layer name in a refusal of a keyed collection, an ordinal, a repeated element, a
+  selection, a `unique` field or an instance opened again shows control characters, DEL, C1
+  controls and bidirectional controls as escapes such as `\n`, `\x1b` or `\xe2\x80\xae`.
+  Everything else, UTF-8 letters and backslashes included, is shown as it is, so an escape
+  in a message can also be literal text. Under 0.4.2 most of these messages held the bytes
   themselves: the value `x\n  - forged` of an enum field looked like a second reason. A
   host that matches on message text must re-check its patterns &mdash; a change of message
   text.
