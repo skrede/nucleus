@@ -8,7 +8,8 @@
 #include "nucleus/schema/schema_validation.h"
 
 #include "nucleus/config.h"
-#include "nucleus/format.h"
+
+#include "nucleus/detail/message_format.h"
 
 #include "nucleus/keyspace/key_path.h"
 
@@ -79,7 +80,7 @@ private:
         auto              v          = resolved.get(field_path);
         if(!v.has_value())
         {
-            out.push_back(schema_violation{mi, nucleus::format("identity group '{}': member '{}' instance '{}' is missing "
+            out.push_back(schema_violation{mi, detail::message("identity group '{}': member '{}' instance '{}' is missing "
                                                                "its identifier field '{}'",
                                                                g.name, m, mi, g.field)});
             return;
@@ -101,10 +102,10 @@ private:
         {
             if(i)
                 parties += ", ";
-            parties += nucleus::format("'{}' (element-type '{}')",
+            parties += detail::message("'{}' (element-type '{}')",
                                        hits[i].second, hits[i].first);
         }
-        out.push_back(schema_violation{hits.front().second, nucleus::format("identity group '{}': identifier '{}'='{}' is not unique within the "
+        out.push_back(schema_violation{hits.front().second, detail::message("identity group '{}': identifier '{}'='{}' is not unique within the "
                                                                             "slice -- declared by {}",
                                                                             g.name, g.field, value, parties)});
     }

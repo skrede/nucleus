@@ -1559,6 +1559,18 @@ additions. Entries describe behavior, not internals.
   accepted, and an exception it throws propagates out of the token comparison.
   Existing code is unaffected.
 
+### Diagnostics
+
+- **A value that a schema refusal quotes can no longer add a line to it.** Every value,
+  path, group name and `validate_group` verdict in a `schema validation failed:` report,
+  and the path in an error of `key_path::parse`, shows control characters, DEL, C1
+  controls and bidirectional controls as escapes such as `\n`, `\x1b` or `\xe2\x80\xae`.
+  Everything else, UTF-8 letters and backslashes included, is shown as it is, so an
+  escape in a message can also be literal text. Under 0.4.2 these messages held the bytes
+  themselves: the value `x\n  - forged` of an enum field looked like a second reason. A
+  verdict of several lines now reads as one line with `\n` in it. A host that matches on
+  message text must re-check its patterns &mdash; a change of message text.
+
 ### Building and consuming nucleus
 
 - **`NUCLEUS_WERROR` now defaults off on a compiler newer than the newest one

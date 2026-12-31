@@ -3,7 +3,7 @@
 
 #include "nucleus/schema/schema_registry.h"
 
-#include "nucleus/format.h"
+#include "nucleus/detail/message_format.h"
 
 #include "nucleus/keyspace/canonical_path.h"
 
@@ -22,9 +22,9 @@ inline bool names_container(const schema_registry &schema, const canonical_path 
 inline std::optional<std::string> path_fault(const schema_registry &schema, const canonical_path &at, std::string_view written)
 {
     if(names_container(schema, at))
-        return nucleus::format("path '{}' names a container, which carries no value of its own", written);
+        return detail::message("path '{}' names a container, which carries no value of its own", written);
     if(at.ends_in_key || !schema.recognizes_text(at.declared))
-        return nucleus::format("path '{}' is not declared by the schema", written);
+        return detail::message("path '{}' is not declared by the schema", written);
     return std::nullopt;
 }
 

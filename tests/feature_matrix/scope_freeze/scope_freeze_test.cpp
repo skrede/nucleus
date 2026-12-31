@@ -5,7 +5,7 @@
 #include "feature_matrix/verdict.h"
 #include "feature_matrix/cell_load.h"
 #include "feature_matrix/cell_text.h"
-#include "feature_matrix/mechanism.h"
+#include "feature_matrix/expectation.h"
 #include "feature_matrix/verdict_check.h"
 #include "feature_matrix/schema_factory.h"
 #include "feature_matrix/document_factory.h"

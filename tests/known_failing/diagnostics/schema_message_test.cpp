@@ -57,17 +57,17 @@ std::string duplicate_refusal(const std::string &name)
 
 }
 
-TEST_CASE("an enum violation escapes the value it quotes", "[known_failing][diagnostics][!shouldfail]")
+TEST_CASE("an enum violation escapes the value it quotes", "[diagnostics]")
 {
     REQUIRE(misquoted_parts(enum_refusal(forging_text), 1, forging_text) == "");
 }
 
-TEST_CASE("a keyref violation escapes the value it quotes", "[known_failing][diagnostics][!shouldfail]")
+TEST_CASE("a keyref violation escapes the value it quotes", "[diagnostics]")
 {
     REQUIRE(misquoted_parts(keyref_refusal(forging_text), 1, forging_text) == "");
 }
 
-TEST_CASE("a duplicate-identifier violation escapes the value it quotes", "[known_failing][diagnostics][!shouldfail]")
+TEST_CASE("a duplicate-identifier violation escapes the value it quotes", "[diagnostics]")
 {
     REQUIRE(misquoted_parts(duplicate_refusal(forging_text), 1, forging_text) == "");
 }

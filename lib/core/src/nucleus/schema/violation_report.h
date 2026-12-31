@@ -6,6 +6,8 @@
 
 #include "nucleus/format.h"
 
+#include "nucleus/detail/message_format.h"
+
 #include "nucleus/keyspace/key_path.h"
 #include "nucleus/keyspace/canonical_path.h"
 
@@ -36,7 +38,7 @@ inline std::string suggestion(const schema_registry &schema, const std::string &
     const std::vector<std::string> near = suggest_keys(at.ends_in_key ? extended_path(at.declared, at.key) : at.declared, known, 1);
     if(near.empty())
         return {};
-    return nucleus::format(" (did you mean '{}'?)", near.front());
+    return detail::message(" (did you mean '{}'?)", near.front());
 }
 
 // A group violation names its parties precisely, so it draws no suggestion.

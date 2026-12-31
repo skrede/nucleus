@@ -3,7 +3,7 @@
 #include "feature_matrix/axes.h"
 #include "feature_matrix/run_set.h"
 #include "feature_matrix/verdict.h"
-#include "feature_matrix/mechanism.h"
+#include "feature_matrix/expectation.h"
 #include "feature_matrix/verdict_check.h"
 
 #include <catch2/catch_test_macros.hpp>

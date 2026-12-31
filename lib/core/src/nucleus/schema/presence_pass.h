@@ -8,7 +8,7 @@
 #include "nucleus/schema/lacking_instances.h"
 #include "nucleus/schema/schema_validation.h"
 
-#include "nucleus/format.h"
+#include "nucleus/detail/message_format.h"
 
 #include "nucleus/keyspace/key_path.h"
 
@@ -67,7 +67,7 @@ public:
 private:
     static schema_violation missing(const std::string &path)
     {
-        return {path, nucleus::format("required field '{}' is missing", path)};
+        return {path, detail::message("required field '{}' is missing", path)};
     }
 
     static void require_once(const validation_input &in, const std::string &declared, std::vector<schema_violation> &out)

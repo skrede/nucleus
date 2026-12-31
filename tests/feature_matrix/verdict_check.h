@@ -4,7 +4,7 @@
 #include "feature_matrix/axes.h"
 #include "feature_matrix/verdict.h"
 #include "feature_matrix/cell_text.h"
-#include "feature_matrix/mechanism.h"
+#include "feature_matrix/expectation.h"
 
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>

@@ -12,7 +12,8 @@
 #include "nucleus/keyspace/key_path.h"
 
 #include "nucleus/config.h"
-#include "nucleus/format.h"
+
+#include "nucleus/detail/message_format.h"
 
 #include <span>
 #include <string>
@@ -81,13 +82,13 @@ private:
                                const std::string &value, const keyref_candidate_result &result,
                                std::vector<schema_violation> &out)
     {
-        std::string reason = nucleus::format(
+        std::string reason = detail::message(
                 "keyref '{}'='{}' matches no identifier (0 targets) in namespace '{}' "
                 "within qualified scope '{}'",
                 path, value, group.name, result.qualified_scope);
         const std::span<const std::string> candidates(result.values.data(), result.values.size());
         if(const auto near = suggest_keys(value, candidates, 1); !near.empty())
-            reason += nucleus::format(" (did you mean '{}'?)", near.front());
+            reason += detail::message(" (did you mean '{}'?)", near.front());
         out.push_back(schema_violation{path, std::move(reason)});
     }
 
@@ -95,7 +96,7 @@ private:
                                  const std::string &value, const keyref_candidate_result &result,
                                  std::vector<schema_violation> &out)
     {
-        out.push_back(schema_violation{path, nucleus::format("keyref '{}'='{}' matches {} targets in namespace '{}' within qualified scope '{}'", path, value, result.matches.size(), group.name, result.qualified_scope)});
+        out.push_back(schema_violation{path, detail::message("keyref '{}'='{}' matches {} targets in namespace '{}' within qualified scope '{}'", path, value, result.matches.size(), group.name, result.qualified_scope)});
     }
 };
 

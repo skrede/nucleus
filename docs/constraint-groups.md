@@ -22,6 +22,11 @@ arrive as one `error` whose message begins with `schema validation failed:` and 
 as `\n  - <reason>`. Reasons are therefore separated by exactly one newline. A host reads that
 message rather than iterating a public violation structure.
 
+A quoted value, path or name cannot add a line to that message. A control character or a
+bidirectional control in it is shown as an escape such as `\n` or `\x1b`; everything else, UTF-8
+letters and backslashes included, is shown as it is. The verdict that a `validate_group` validator
+returns is shown the same way, so a verdict of several lines reads as one line with `\n` in it.
+
 There are two families over one substrate (a container-anchored member set + a clause +
 a named diagnostic):
 

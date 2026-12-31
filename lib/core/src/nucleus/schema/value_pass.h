@@ -6,7 +6,7 @@
 #include "nucleus/schema/schema_containers.h"
 #include "nucleus/schema/schema_validation.h"
 
-#include "nucleus/format.h"
+#include "nucleus/detail/message_format.h"
 
 #include "nucleus/diagnostics/key_suggester.h"
 
@@ -81,13 +81,13 @@ private:
                 { return a == actual; });
         if(admissible)
             return;
-        std::string reason = nucleus::format(
+        std::string reason = detail::message(
                 "field '{}' value '{}' is not one of the allowed values",
                 instance_path, actual);
         const std::span<const std::string> candidates(el.allowed_values.data(),
                                                       el.allowed_values.size());
         if(auto nearest = suggest_keys(actual, candidates, 1); !nearest.empty())
-            reason += nucleus::format(" (did you mean '{}'?)", nearest.front());
+            reason += detail::message(" (did you mean '{}'?)", nearest.front());
         out.push_back(schema_violation{instance_path, std::move(reason)});
     }
 
@@ -102,9 +102,9 @@ private:
         {
             if(i)
                 parties += ", ";
-            parties += nucleus::format("'{}'", instances[i]);
+            parties += detail::message("'{}'", instances[i]);
         }
-        out.push_back(schema_violation{instances.front(), nucleus::format("unique field '{}' has duplicate value '{}' across sibling instances {}", declared, text, parties)});
+        out.push_back(schema_violation{instances.front(), detail::message("unique field '{}' has duplicate value '{}' across sibling instances {}", declared, text, parties)});
     }
 
     // Values compete between the instances of the innermost repeated or keyed container at or above the field's own; each

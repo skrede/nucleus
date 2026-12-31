@@ -3,6 +3,8 @@
 
 #include "nucleus/expected.h"
 
+#include "nucleus/utility/display_controls.h"
+
 #include <limits>
 #include <string>
 #include <vector>
@@ -36,7 +38,7 @@ public:
     // Builds a path from already-validated segments. Used by the parser/CLI
     // surface once it has split a flag into clean segments.
     explicit key_path(std::vector<std::string> segments)
-        : m_segments(std::move(segments))
+            : m_segments(std::move(segments))
     {
     }
 
@@ -49,27 +51,24 @@ public:
             return unexpected(std::string("key path is empty"));
 
         std::vector<std::string> segments;
-        std::size_t start = 0;
+        std::size_t              start = 0;
         for(std::size_t i = 0; i <= text.size(); ++i)
         {
             if(i == text.size() || text[i] == separator)
             {
                 if(i == start)
-                    return unexpected(std::string("key path '") + std::string(text)
-                                + "' has an empty segment");
+                    return unexpected("key path '" + detail::displayed_text(text) + "' has an empty segment");
                 segments.emplace_back(text.substr(start, i - start));
                 // Reject segments that contain `[` but are not valid bracket-index form.
-                if(segments.back().find('[') != std::string::npos
-                   && !is_indexed_segment(segments.back()))
-                    return unexpected(std::string("key path '") + std::string(text)
-                                + "' has a malformed indexed segment '" + segments.back() + "'");
+                if(segments.back().find('[') != std::string::npos && !is_indexed_segment(segments.back()))
+                    return unexpected("key path '" + detail::displayed_text(text) + "' has a malformed indexed segment '" + detail::displayed_text(segments.back()) + "'");
                 start = i + 1;
             }
         }
         return key_path(std::move(segments));
     }
 
-    bool empty() const { return m_segments.empty(); }
+    bool        empty() const { return m_segments.empty(); }
     std::size_t size() const { return m_segments.size(); }
 
     const std::vector<std::string> &segments() const
@@ -121,8 +120,8 @@ public:
     key_path relative_to(const key_path &prefix) const
     {
         return key_path(std::vector<std::string>(
-            m_segments.begin() + static_cast<std::ptrdiff_t>(prefix.m_segments.size()),
-            m_segments.end()));
+                m_segments.begin() + static_cast<std::ptrdiff_t>(prefix.m_segments.size()),
+                m_segments.end()));
     }
 
     // The largest value a 32-bit std::size_t holds; ordinals narrow to that type where instances are indexed.

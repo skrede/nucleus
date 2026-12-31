@@ -48,6 +48,7 @@
 #include "nucleus/detail/flat_anchor.h"
 #include "nucleus/detail/flat_record.h"
 #include "nucleus/detail/flat_emitter.h"
+#include "nucleus/detail/message_format.h"
 #include "nucleus/detail/emission_record.h"
 #include "nucleus/detail/emitter_delivery.h"
 

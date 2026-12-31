@@ -8,8 +8,9 @@
 #include "nucleus/schema/schema_validation.h"
 
 #include "nucleus/config.h"
-#include "nucleus/format.h"
 #include "nucleus/config_node.h"
+
+#include "nucleus/detail/message_format.h"
 
 #include "nucleus/keyspace/key_path.h"
 
@@ -92,7 +93,7 @@ private:
         {
             auto verdict = g.validator(config_node(&resolved, inst));
             if(!verdict)
-                out.push_back(schema_violation{inst, nucleus::format("constraint group '{}' rejected '{}': {}", g.name, inst, verdict.error())});
+                out.push_back(schema_violation{inst, detail::message("constraint group '{}' rejected '{}': {}", g.name, inst, verdict.error())});
             return;
         }
         std::size_t              active = 0;
@@ -136,7 +137,7 @@ private:
             active_members.push_back(bundle_label(m.bundle));
         }
         else if(present_count != 0)
-            out.push_back(schema_violation{inst, nucleus::format("constraint group '{}': bundle {} in '{}' is partially "
+            out.push_back(schema_violation{inst, detail::message("constraint group '{}': bundle {} in '{}' is partially "
                                                                  "present ({} of {}) -- an all_of bundle is all-or-none",
                                                                  g.name, bundle_label(m.bundle), inst, present_count, m.bundle.size())});
     }
@@ -177,11 +178,11 @@ private:
         {
             if(i)
                 which += ", ";
-            which += nucleus::format("'{}'", active_members[i]);
+            which += detail::message("'{}'", active_members[i]);
         }
         if(which.empty())
             which = "none";
-        out.push_back(schema_violation{inst, nucleus::format("constraint group '{}' on '{}' requires {} {} active member(s) but "
+        out.push_back(schema_violation{inst, detail::message("constraint group '{}' on '{}' requires {} {} active member(s) but "
                                                              "{} are active: {}",
                                                              g.name, inst, bound_word(g.bound), g.count, active, which)});
     }
