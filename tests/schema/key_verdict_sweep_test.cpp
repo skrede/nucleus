@@ -63,14 +63,14 @@ exclusion_group name_and_alias() { return exclusion_group("naming", server).memb
 expected<void, std::string> refuses_a_named_alias(const config_node &container)
 {
     if(container["name"].exists() && container["alias"].exists())
-        return unexpected(std::string("a named server has no alias"));
+        return nucleus::unexpected(std::string("a named server has no alias"));
     return {};
 }
 
 expected<void, std::string> refuses_a_name_beside_a_mode(const config_node &container)
 {
     if(container["server"]["name"].exists() && container["mode"].exists())
-        return unexpected(std::string("a mode leaves the server without a name"));
+        return nucleus::unexpected(std::string("a mode leaves the server without a name"));
     return {};
 }
 

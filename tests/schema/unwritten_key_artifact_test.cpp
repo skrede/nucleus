@@ -149,7 +149,7 @@ TEST_CASE("a name that its key field does not take is refused in every artifact 
     const values server{{"cluster/server/a/user", "u"}};
     check_name_refused(server_space(allowing({"b", "c"})), server, "a", errc::schema_violation, "field 'cluster/server/name' value 'a' is not one of the allowed values");
     const auto refusing = [](std::string_view) -> expected<std::any, std::string>
-    { return unexpected(std::string("no port of a server")); };
+    { return nucleus::unexpected(std::string("no port of a server")); };
     check_name_refused(server_space(converted_by(refusing)), server, "a", errc::failed_conversion, "no port of a server");
     check_name_refused(space_with_registered_converter(), server, "a", errc::failed_conversion, make_scalar_converter<std::int32_t>()("a").error());
     for(const auto &[name, reason] : values{{"x/y", "holds the path separator '/'"}, {"", "is empty: an empty value names no instance"}, {"x[1]", "is shaped like a repeated-instance ordinal"}, {"user", "collides with a declared element of the same name"}})

@@ -36,16 +36,16 @@ constexpr double linear_growth_limit = 2.5;
 constexpr std::array<std::size_t, 3> counts{250, 500, 1000};
 
 // A name that fits into the string itself allocates nothing, so a walk over all siblings that copies each name would not be counted.
-const std::string list      = "tag_with_a_name_longer_than_any_short_string";
-const std::string container = "node_with_a_name_longer_than_any_short_string";
-const std::string empty     = "auth_with_a_name_longer_than_any_short_string";
+const std::string list          = "tag_with_a_name_longer_than_any_short_string";
+const std::string container     = "node_with_a_name_longer_than_any_short_string";
+const std::string empty_element = "auth_with_a_name_longer_than_any_short_string";
 
 config_space sibling_space()
 {
     const anchor below_container = anchor::keyspace("cluster/" + container);
     return known_failing::sealed_space({element("cluster", anchor::root()), repeated_element(list, anchor::keyspace("cluster")),
-                                        repeated_element(container, anchor::keyspace("cluster")), element("port", below_container), element(empty, below_container),
-                                        element("ca", anchor::keyspace("cluster/" + container + "/" + empty))});
+                                        repeated_element(container, anchor::keyspace("cluster")), element("port", below_container), element(empty_element, below_container),
+                                        element("ca", anchor::keyspace("cluster/" + container + "/" + empty_element))});
 }
 
 config siblings(const std::string &name, const std::string &field, std::size_t count)
@@ -58,7 +58,7 @@ config siblings(const std::string &name, const std::string &field, std::size_t c
 
 xml_source nodes(const std::string &content, std::size_t count)
 {
-    const std::string node = nucleus::format("<{0}><{1}>{2}</{1}></{0}>", container, empty, content);
+    const std::string node = nucleus::format("<{0}><{1}>{2}</{1}></{0}>", container, empty_element, content);
     std::string       text = "<cluster>";
     for(std::size_t i = 0; i != count; ++i)
         text += node;
