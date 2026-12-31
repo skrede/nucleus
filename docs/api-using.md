@@ -94,8 +94,9 @@ expected<config_space, error> build();   // seals; the builder is spent afterwar
   [element-name rule](#schema) &mdash; a digit-led segment, a space, any of
   `` !"#$%&'()*:;<>?[\]`{|}~ ``, or a control character (a C0 byte, DEL, C1
   control or Unicode Bidi_Control code point) &mdash; with
-  `errc::rejected_registration`, quoting the refused path and segment with every
-  byte outside printable ASCII written as an escape such as `\x1b`.
+  `errc::rejected_registration`, quoting the refused path and segment with each
+  such control character written as an escape such as `\x1b` and everything else,
+  UTF-8 letters and backslashes included, as it is.
 - Every registration carries an opaque `owner_token` and, unless the seal or a
   reserved tree-tokenizer category refuses it first, is offered to the
   [registration policy](api-extending.md#registration_policy).
@@ -165,8 +166,9 @@ no control character: no C0 byte, DEL, C1 control or Unicode Bidi_Control code p
 An allowed value carries no control character of those classes either, newline, tab
 and NUL included, but may hold spaces, shell metacharacters and non-ASCII prose.
 `register_element` refuses an element that breaks either rule with
-`errc::rejected_registration`, quoting the refused name or value with every byte
-outside printable ASCII written as an escape such as `\x1b`.
+`errc::rejected_registration`, quoting the refused name or value with each control
+character of those classes written as an escape such as `\x1b` and everything else,
+UTF-8 letters and backslashes included, as it is.
 
 ### `anchor` — where an element attaches
 

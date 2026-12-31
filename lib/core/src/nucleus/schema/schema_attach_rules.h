@@ -6,12 +6,11 @@
 #include "nucleus/schema/schema_containers.h"
 #include "nucleus/schema/schema_defined_nodes.h"
 
-#include "nucleus/format.h"
 #include "nucleus/expected.h"
 
-#include "nucleus/keyspace/key_path.h"
+#include "nucleus/detail/message_format.h"
 
-#include "nucleus/utility/escaped_text.h"
+#include "nucleus/keyspace/key_path.h"
 
 #include <span>
 #include <string>
@@ -27,9 +26,9 @@ inline schema_attach_result check_anchor_wellformed(const schema_element &el)
 {
     if(!el.at.is_invalid())
         return {};
-    return unexpected(nucleus::format(
+    return unexpected(detail::message(
             "schema element '{}' has a malformed keyspace anchor '{}'",
-            escaped_text(el.name), escaped_text(el.at.invalid_path())));
+            el.name, el.at.invalid_path()));
 }
 
 inline schema_attach_result check_anchor_defined(const schema_element       &el,
@@ -40,9 +39,9 @@ inline schema_attach_result check_anchor_defined(const schema_element       &el,
     const key_path &under = el.at.under();
     if(defined.contains_node(under))
         return {};
-    return unexpected(nucleus::format(
+    return unexpected(detail::message(
             "schema element '{}' cannot attach under undefined keyspace '{}'",
-            escaped_text(el.name), escaped_text(under.str())));
+            el.name, under.str()));
 }
 
 // A config space has exactly ONE primary key: it is the single slice selector for
@@ -60,31 +59,31 @@ inline schema_attach_result check_single_primary_key(const schema_element       
             { return e.identity; });
     if(existing == declared.end())
         return {};
-    return unexpected(nucleus::format(
+    return unexpected(detail::message(
             "schema element '{}' cannot be a primary key: '{}' is "
             "already the config space's primary key, and a "
             "space has exactly one",
-            escaped_text(el.name), escaped_text(existing->declared_path().str())));
+            el.name, existing->declared_path().str()));
 }
 
 inline schema_attach_result check_not_repeated_primary_key(const schema_element &el)
 {
     if(!el.repeated || !el.identity)
         return {};
-    return unexpected(nucleus::format(
+    return unexpected(detail::message(
             "schema element '{}' cannot be both repeated and a primary key: "
             "a primary key must be a unique scalar, not a collection",
-            escaped_text(el.name)));
+            el.name));
 }
 
 inline schema_attach_result check_not_repeated_unique(const schema_element &el)
 {
     if(!el.repeated || !el.unique)
         return {};
-    return unexpected(nucleus::format(
+    return unexpected(detail::message(
             "schema element '{}' cannot be both repeated and unique: "
             "uniqueness requires a single comparable value, not a collection",
-            escaped_text(el.name)));
+            el.name));
 }
 
 // A primary key under ANY repeated ancestor is ambiguous -- each ordinal instance
@@ -101,11 +100,11 @@ inline schema_attach_result check_no_repeated_ancestor(const schema_element     
                 declared, [&](const schema_element &e)
                 { return e.repeated && e.declared_path() == a; });
         if(ancestor != declared.end())
-            return unexpected(nucleus::format(
+            return unexpected(detail::message(
                     "schema element '{}' is a primary key under repeated "
                     "ancestor '{}': keyed selection has no clean per-instance "
                     "meaning inside a repeated container (v1 restriction)",
-                    escaped_text(el.name), escaped_text(a.str())));
+                    el.name, a.str()));
     }
     return {};
 }
@@ -124,10 +123,10 @@ check_keyref_target_registered(const schema_element                &el,
             { return g.name == el.keyref_into; });
     if(known)
         return {};
-    return unexpected(nucleus::format(
+    return unexpected(detail::message(
             "keyref '{}' references identity namespace '{}', which is not a "
             "registered identity group",
-            escaped_text(el.name), escaped_text(el.keyref_into)));
+            el.name, el.keyref_into));
 }
 
 // An element path may be declared once. Re-declaring it would let a later element
@@ -145,9 +144,9 @@ inline schema_attach_result check_path_not_redeclared(const schema_element      
             { return e.declared_path() == el.declared_path(); });
     if(!duplicate)
         return {};
-    return unexpected(nucleus::format(
+    return unexpected(detail::message(
             "schema element '{}' re-declares already-declared path '{}'",
-            escaped_text(el.name), escaped_text(el.declared_path().str())));
+            el.name, el.declared_path().str()));
 }
 
 // Judged on the finished schema: the primary key that makes a unique field comparable may be declared after it.
@@ -155,9 +154,9 @@ inline schema_attach_result check_unique_can_fire(std::span<const schema_element
 {
     for(const schema_element &el : declared)
         if(el.unique && !el.identity && !multiplying_scope(declared, el.container()))
-            return unexpected(nucleus::format(
+            return unexpected(detail::message(
                     "unique element '{}' can never have a second value to compare: nothing at or above its container repeats",
-                    escaped_text(el.declared_path().str())));
+                    el.declared_path().str()));
     return {};
 }
 

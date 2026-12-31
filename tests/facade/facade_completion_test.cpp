@@ -8,8 +8,6 @@
 
 #include "nucleus/keyspace/key_path.h"
 
-#include "nucleus/utility/escaped_text.h"
-
 #include "nucleus/error.h"
 #include "nucleus/config_space.h"
 
@@ -36,11 +34,11 @@ TEST_CASE("the facade generates a bash completion script from the registered sch
     nucleus::config_space_builder engine;
     REQUIRE(engine.register_element(nucleus::element("logging", nucleus::anchor::root())));
     REQUIRE(engine.register_element(nucleus::enum_element(
-        "level", nucleus::anchor::keyspace(path_of("logging")),
-        {"debug", "info", "warn", "error"})));
+            "level", nucleus::anchor::keyspace(path_of("logging")),
+            {"debug", "info", "warn", "error"})));
     REQUIRE(engine.register_element(nucleus::element("plexus", nucleus::anchor::root())));
     REQUIRE(engine.register_element(
-        nucleus::element("port", nucleus::anchor::keyspace(path_of("plexus")))));
+            nucleus::element("port", nucleus::anchor::keyspace(path_of("plexus")))));
     nucleus::config_space space = nucleus::builder_result_test::built(engine);
 
     const std::string bash = script_of(space.generate_completion(nucleus::shell::bash, "mytool"));
@@ -60,8 +58,8 @@ TEST_CASE("the facade generates a zsh completion script from the registered sche
     nucleus::config_space_builder engine;
     REQUIRE(engine.register_element(nucleus::element("logging", nucleus::anchor::root())));
     REQUIRE(engine.register_element(nucleus::enum_element(
-        "level", nucleus::anchor::keyspace(path_of("logging")),
-        {"debug", "info", "warn", "error"})));
+            "level", nucleus::anchor::keyspace(path_of("logging")),
+            {"debug", "info", "warn", "error"})));
     nucleus::config_space space = nucleus::builder_result_test::built(engine);
 
     const std::string zsh = script_of(space.generate_completion(nucleus::shell::zsh, "mytool"));
@@ -84,11 +82,9 @@ TEST_CASE("a program name carrying a newline is refused instead of emitted as sc
     REQUIRE_FALSE(refused);
     REQUIRE(refused.error().code == nucleus::errc::malformed_source);
     // The token is quoted in its escaped form, so the diagnostic cannot itself
-    // carry the line break it reports. The escaper is injective, so the quoted form
-    // names the byte the token carried rather than merely resembling it.
+    // carry the line break it reports.
     REQUIRE(refused.error().message.find("my\\ntool") != std::string::npos);
     REQUIRE(refused.error().message.find('\n') == std::string::npos);
-    REQUIRE(nucleus::escaped_text("my\\ntool") != nucleus::escaped_text("my\ntool"));
 }
 
 TEST_CASE("a program name carrying a shell metacharacter is refused for both shells",

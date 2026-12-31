@@ -2,18 +2,16 @@
 #define HPP_GUARD_NUCLEUS_COMPLETION_ADDRESSED_PATHS_H
 
 #include "nucleus/error.h"
-#include "nucleus/format.h"
 #include "nucleus/expected.h"
 
 #include "nucleus/detail/flag_anchor.h"
+#include "nucleus/detail/message_format.h"
 
 #include "nucleus/query/schema_query_context.h"
 
 #include "nucleus/schema/schema_registry.h"
 
 #include "nucleus/keyspace/key_path.h"
-
-#include "nucleus/utility/escaped_text.h"
 
 #include <string>
 #include <vector>
@@ -36,9 +34,9 @@ inline expected<void, error> check_anchor(const schema_registry &schema, const k
     if(!element)
         return {};
     return unexpected(error{errc::malformed_source,
-                            nucleus::format("completion anchor '{}' carries an ordinal on '{}', which is neither a "
+                            detail::message("completion anchor '{}' carries an ordinal on '{}', which is neither a "
                                             "repeated container nor the one with the primary key",
-                                            escaped_text(anchor.str()), escaped_text(*element))});
+                                            anchor.str(), *element)});
 }
 
 // The declared paths that a flag beneath the anchor can address: those strictly below it.

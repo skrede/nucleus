@@ -8,7 +8,7 @@
 #include "nucleus/schema/schema.h"
 #include "nucleus/schema/schema_registry.h"
 
-#include "nucleus/utility/escaped_text.h"
+#include "nucleus/utility/display_controls.h"
 
 #include "nucleus/error.h"
 #include "nucleus/config_space.h"
@@ -84,7 +84,7 @@ TEST_CASE("an element name carrying a C1 or bidirectional control is refused at 
         REQUIRE(refused.error().code == nucleus::errc::rejected_registration);
         const std::string &message = refused.error().message;
         REQUIRE(message.find("malformed name") != std::string::npos);
-        REQUIRE(message.find(nucleus::escaped_text(name)) != std::string::npos);
+        REQUIRE(message.find(nucleus::detail::displayed_text(name)) != std::string::npos);
         REQUIRE(printable_ascii(message));
     }
 

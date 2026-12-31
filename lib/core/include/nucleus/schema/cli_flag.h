@@ -5,7 +5,6 @@
 
 #include "nucleus/keyspace/key_path.h"
 
-#include "nucleus/utility/escaped_text.h"
 #include "nucleus/utility/display_controls.h"
 
 #include <string>
@@ -37,7 +36,7 @@ public:
         const std::string reason = rejection_of(text);
         if(reason.empty())
             return cli_delimiter(std::string(text));
-        return unexpected(std::string("CLI delimiter '") + escaped_text(text) + "' " + reason);
+        return unexpected(std::string("CLI delimiter '") + detail::displayed_text(text) + "' " + reason);
     }
 
     const std::string &str() const { return m_text; }
@@ -55,7 +54,7 @@ public:
 
 private:
     explicit cli_delimiter(std::string text)
-        : m_text(std::move(text))
+            : m_text(std::move(text))
     {
     }
 
@@ -68,15 +67,13 @@ private:
             return "is empty";
         if(text.find('=') != std::string_view::npos)
             return "must not contain '='";
-        if(text.find('\n') != std::string_view::npos
-                || text.find('\r') != std::string_view::npos)
+        if(text.find('\n') != std::string_view::npos || text.find('\r') != std::string_view::npos)
             return "must not contain a newline or a carriage return";
         if(detail::has_display_control(text))
             return "must not contain a control character";
         if(text.size() > 1 && text.find(key_path::separator) != std::string_view::npos)
             return "must not contain the keyspace separator '/'";
-        if(text.find('[') != std::string_view::npos
-                || text.find(']') != std::string_view::npos)
+        if(text.find('[') != std::string_view::npos || text.find(']') != std::string_view::npos)
             return "must not contain '[' or ']' (ordinal-index notation)";
         if(text.front() >= '0' && text.front() <= '9')
             return "must not be all digits or open with a digit (ordinal-index notation)";
@@ -89,10 +86,10 @@ private:
 // lossless inverse of the segmentation -- the bijection made explicit and the basis
 // for the schema-projected flag surface and tab completion. Core's bijection
 // authority.
-inline std::string flag_of(const key_path &path,
-                                         const cli_delimiter &delimiter = {})
+inline std::string flag_of(const key_path      &path,
+                           const cli_delimiter &delimiter = {})
 {
-    std::string flag = "--";
+    std::string flag     = "--";
     const auto &segments = path.segments();
     for(std::size_t i = 0; i < segments.size(); ++i)
     {

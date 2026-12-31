@@ -8,7 +8,7 @@
 
 #include "nucleus/keyspace/key_path.h"
 
-#include "nucleus/utility/escaped_text.h"
+#include "nucleus/utility/display_controls.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -55,7 +55,7 @@ inline std::string registration_refusal(const expected<void, error> &result, err
 inline void require_escaped_echo(const std::string &message, const char *rule, const std::string &echoed)
 {
     REQUIRE(message.find(rule) != std::string::npos);
-    REQUIRE(message.find(escaped_text(echoed)) != std::string::npos);
+    REQUIRE(message.find(detail::displayed_text(echoed)) != std::string::npos);
     REQUIRE(printable_ascii(message));
 }
 

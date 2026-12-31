@@ -1579,9 +1579,8 @@ additions. Entries describe behavior, not internals.
   `get_as`, `get_all_as`, `config_node::as` and `config::from_values` refuse, for the
   node and value that `follow_keyref` cannot follow, for the consumer, source and layers
   in a capability error or a degradation note, for an extension claimed twice, and for
-  the key and locations in `conflict_report::describe()`. Everything else, UTF-8 letters
-  and backslashes included, is shown as it is, so an escape in a message can also be
-  literal text. Under 0.4.2 most of these messages held the bytes themselves: the value
+  the key and locations in `conflict_report::describe()`. Everything else is shown as it
+  is. Under 0.4.2 most of these messages held the bytes themselves: the value
   `x\n  - forged` of an enum field looked like a second reason. A host that matches on
   message text must re-check its patterns &mdash; a change of message text.
 - **Text that host code returns into a message is shown whole on one line.** This
@@ -1594,15 +1593,20 @@ additions. Entries describe behavior, not internals.
   with `\n` written out as two characters. Under 0.4.2 it had the three lines. A host
   that returns several lines, or that matches on message text, must re-check its patterns
   &mdash; a change of message text.
-- **Errors about tree tokens, fallback arms, references, an unregistered space name and
-  some refused registrations quote UTF-8 letters and backslashes as they are.**
-  `${abs:café}` with an absent target is now named `café`, and so are the argument of
-  `multispace_argv_source::for_space("café")`, a malformed anchor path, a reserved
-  identity-group namespace, the category and field of a tokenizer with an empty resolver,
-  a space name in the report on `name()` after `build()`, and a document path that has no
-  parser factory or, on Windows, cannot be converted, where 0.4.2 wrote `caf\xc3\xa9` and
-  doubled a backslash. This reverses a part of the 0.4.2 entry on escaped host text
-  &mdash; a change of message text.
+- **Refusals quote UTF-8 text and backslashes as they are.** Every message now has one
+  form: control characters, DEL, C1 controls and bidirectional controls are escapes, and
+  nothing else is. This changes the messages that already escaped the text they quote:
+  those that refuse a registration, a CLI delimiter or a completion request, the errors
+  about tree tokens, their fallback arms and references, about a space name that
+  `multispace_argv_source::for_space` does not know, about a document path that has no
+  parser factory and about an empty `inherit` attribute, and the report on `name()` after
+  `build()`. A second element named `café` is refused with
+  `schema element 'café' re-declares already-declared path 'café'`, where 0.4.2 wrote
+  `caf\xc3\xa9` twice, and a backslash is no longer doubled. An escape in a message can
+  therefore also be literal text: a line break and the two characters `\n` read the same.
+  This reverses a part of the 0.4.2 entry on escaped host text. `nucleus::escaped_text`
+  is unchanged, but it is no longer the form that messages use. A host that matches on
+  message text must re-check its patterns &mdash; a change of message text.
 
 ### Building and consuming nucleus
 

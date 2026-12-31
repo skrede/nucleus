@@ -6,6 +6,7 @@ nucleus_add_test(message_rows_test
     SOURCES message_row_test.cpp
             flag_message_test.cpp
             chain_message_test.cpp
+            group_message_test.cpp
             keyed_message_test.cpp
             config_message_test.cpp
             report_message_test.cpp
@@ -17,7 +18,9 @@ nucleus_add_test(message_rows_test
             reference_message_test.cpp
             flat_output_message_test.cpp
             tree_token_message_test.cpp
+            completion_message_test.cpp
             schema_gate_message_test.cpp
+            registration_message_test.cpp
     LINK nucleus::runtime nucleus::argv nucleus::env)
 
 if(NUCLEUS_BUILD_SOURCE_XML)

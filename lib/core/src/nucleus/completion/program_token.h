@@ -2,14 +2,13 @@
 #define HPP_GUARD_NUCLEUS_COMPLETION_PROGRAM_TOKEN_H
 
 #include "nucleus/error.h"
-#include "nucleus/format.h"
 #include "nucleus/expected.h"
+
+#include "nucleus/detail/message_format.h"
 
 #include "nucleus/schema/cli_flag.h"
 
 #include "nucleus/keyspace/key_path.h"
-
-#include "nucleus/utility/escaped_text.h"
 
 #include <string>
 #include <cstdint>
@@ -46,11 +45,11 @@ inline expected<void, error> check_program_token(std::string_view prog)
     if(opens_as_command && std::ranges::all_of(prog, is_program_token_char))
         return {};
     return unexpected(error{errc::malformed_source,
-                            nucleus::format("program name '{}' is not a bare command token: a program "
+                            detail::message("program name '{}' is not a bare command token: a program "
                                             "name opens with a letter, digit or '_' and carries only "
                                             "letters, digits, '.', '_' and '-' (it reaches shell "
                                             "command position unquoted)",
-                                            escaped_text(prog))});
+                                            prog)});
 }
 
 inline bool is_space_segment(std::string_view segment)
@@ -64,9 +63,9 @@ inline expected<void, error> check_name_ends_at_delimiter(std::string_view space
     if((std::string(space_name) + delimiter).find(delimiter) == space_name.size())
         return {};
     return unexpected(error{errc::malformed_source,
-                            nucleus::format("space name '{}' does not end at the first delimiter '{}' of a flag that it "
+                            detail::message("space name '{}' does not end at the first delimiter '{}' of a flag that it "
                                             "leads; choose another space name or delimiter",
-                                            escaped_text(space_name), escaped_text(delimiter))});
+                                            space_name, delimiter)});
 }
 
 // The multi-space argv source routes a flag by its first segment, and the argv renderer refuses any other space name. The name
@@ -84,10 +83,10 @@ inline expected<key_path, error> check_space_name(std::string_view space_name, c
         return *std::move(parsed);
     }
     return unexpected(error{errc::malformed_source,
-                            nucleus::format("space name '{}' is not one segment that is a bare command token: it "
+                            detail::message("space name '{}' is not one segment that is a bare command token: it "
                                             "opens with a letter, digit or '_' and carries only letters, digits, "
                                             "'.', '_' and '-'",
-                                            escaped_text(space_name))});
+                                            space_name)});
 }
 
 }

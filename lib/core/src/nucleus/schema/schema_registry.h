@@ -13,15 +13,14 @@
 #include "nucleus/schema/schema_defined_nodes.h"
 #include "nucleus/schema/schema_canonicalization.h"
 
-#include "nucleus/format.h"
 #include "nucleus/identity.h"
+
+#include "nucleus/detail/message_format.h"
 
 #include "nucleus/keyspace/key_path.h"
 #include "nucleus/keyspace/canonical_path.h"
 
 #include "nucleus/registry/registration.h"
-
-#include "nucleus/utility/escaped_text.h"
 
 #include <set>
 #include <string>
@@ -68,7 +67,7 @@ public:
     {
         if(auto rejected = check_schema_path(spec.key_path); !rejected)
             return rejected;
-        const std::string subject = nucleus::format("path '{}'", escaped_text(spec.key_path));
+        const std::string subject = detail::message("path '{}'", spec.key_path);
         if(auto rejected = check_not_under_valued(key_path::parse(spec.key_path).value(), subject, m_elements); !rejected)
             return rejected;
         m_defined.insert(spec.key_path);

@@ -3,7 +3,7 @@
 #include "nucleus/schema/anchor.h"
 #include "nucleus/schema/schema.h"
 
-#include "nucleus/utility/escaped_text.h"
+#include "nucleus/utility/display_controls.h"
 
 #include "nucleus/error.h"
 #include "nucleus/config_space.h"
@@ -37,7 +37,7 @@ TEST_CASE("an allowed value carrying a display control is refused at registratio
         const std::string &message = refused.error().message;
         REQUIRE(message.find("'level'") != std::string::npos);
         REQUIRE(message.find("allowed value") != std::string::npos);
-        REQUIRE(message.find(nucleus::escaped_text(value)) != std::string::npos);
+        REQUIRE(message.find(nucleus::detail::displayed_text(value)) != std::string::npos);
         REQUIRE(printable_ascii(message));
     }
 }

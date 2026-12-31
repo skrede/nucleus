@@ -10,7 +10,7 @@
 
 #include "nucleus/argv/argv_source.h"
 
-#include "nucleus/utility/escaped_text.h"
+#include "nucleus/utility/display_controls.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -20,12 +20,12 @@
 #include <string_view>
 
 using nucleus::anchor;
-using nucleus::keyspace;
-using nucleus::key_path;
 using nucleus::argv_source;
 using nucleus::cli_delimiter;
-using nucleus::schema_registry;
+using nucleus::key_path;
+using nucleus::keyspace;
 using nucleus::schema_enforcer;
+using nucleus::schema_registry;
 
 namespace {
 
@@ -37,7 +37,7 @@ schema_registry build_schema()
     REQUIRE(reg.attach(nucleus::element("plexus", anchor::root())));
     REQUIRE(reg.attach(nucleus::element("udp", anchor::keyspace(path_of("plexus")))));
     REQUIRE(reg.attach(nucleus::required_element(
-        "auth_mode", anchor::keyspace(path_of("plexus/udp")))));
+            "auth_mode", anchor::keyspace(path_of("plexus/udp")))));
     return reg;
 }
 
@@ -60,14 +60,16 @@ TEST_CASE("the schema is the single authority over CLI and document", "[bijectio
     schema_registry reg = build_schema();
 
     // The flag set is the schema surface projected through the bijection.
-    auto surface = reg.surface();
+    auto surface  = reg.surface();
     bool has_flag = std::any_of(surface.begin(), surface.end(),
-        [](const key_path &p) { return nucleus::flag_of(p) == "--plexus-udp-auth_mode"; });
+                                [](const key_path &p)
+                                { return nucleus::flag_of(p) == "--plexus-udp-auth_mode"; });
     REQUIRE(has_flag);
 
     // A flag is validated against that same schema surface after mapping.
     argv_source src(std::vector<std::string>{"--plexus-udp-auth_mode=auth"});
-    src.recognize_with([&](const key_path &p) { return reg.recognizes(p); });
+    src.recognize_with([&](const key_path &p)
+                       { return reg.recognizes(p); });
 
     auto batch = src.pull();
     REQUIRE(batch);
@@ -84,8 +86,9 @@ TEST_CASE("the schema is the single authority over CLI and document", "[bijectio
 TEST_CASE("an undeclared flag is rejected by the schema authority", "[bijection]")
 {
     schema_registry reg = build_schema();
-    argv_source src(std::vector<std::string>{"--plexus-udp-unknown=x"});
-    src.recognize_with([&](const key_path &p) { return reg.recognizes(p); });
+    argv_source     src(std::vector<std::string>{"--plexus-udp-unknown=x"});
+    src.recognize_with([&](const key_path &p)
+                       { return reg.recognizes(p); });
 
     auto batch = src.pull();
     REQUIRE_FALSE(batch); // strict: the schema does not declare this path
@@ -123,11 +126,11 @@ TEST_CASE("a refused delimiter is quoted escaped in its reason", "[bijection]")
 
 TEST_CASE("a delimiter carrying a display control is rejected", "[bijection]")
 {
-    for(const std::string_view text : {"\t", "\x1b", "a\302\233b", "\xe2\x80\xae", "a\177b"})
+    for(const std::string_view text : {"\t", "\x1b", "a\302\233b", "\xe2\x80\xae", "a\177b", "caf\303\251\t"})
     {
         const std::string reason = refusal_of(text);
         REQUIRE(mentions(reason, "must not contain a control character"));
-        REQUIRE(mentions(reason, "'" + nucleus::escaped_text(text) + "'"));
+        REQUIRE(mentions(reason, "'" + nucleus::detail::displayed_text(text) + "'"));
     }
     REQUIRE(mentions(refusal_of("\n"), "newline or a carriage return"));
     REQUIRE(mentions(refusal_of("\r"), "newline or a carriage return"));

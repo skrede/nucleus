@@ -7,13 +7,12 @@
 #include "nucleus/schema/schema_attach_rules.h"
 #include "nucleus/schema/schema_defined_nodes.h"
 
-#include "nucleus/format.h"
 #include "nucleus/expected.h"
+
+#include "nucleus/detail/message_format.h"
 
 #include "nucleus/keyspace/key_path.h"
 #include "nucleus/keyspace/canonical_path.h"
-
-#include "nucleus/utility/escaped_text.h"
 
 #include <span>
 #include <string>
@@ -29,10 +28,10 @@ inline schema_attach_result check_group_member_declared(const constraint_group  
 {
     if(defined.contains_text(extended_path(container.str(), member)))
         return {};
-    return unexpected(nucleus::format(
+    return unexpected(detail::message(
             "constraint group '{}' member '{}' is not a declared "
             "element under '{}'",
-            escaped_text(group.name), escaped_text(member), escaped_text(container.str())));
+            group.name, member, container.str()));
 }
 
 // A member declaring a bundle stands for every path in the bundle; a bare member
@@ -42,8 +41,8 @@ inline schema_attach_result check_group_members_declared(const constraint_group 
 {
     const key_path container = group.container();
     if(group.members.empty())
-        return unexpected(nucleus::format(
-                "constraint group '{}' declares no members", escaped_text(group.name)));
+        return unexpected(detail::message(
+                "constraint group '{}' declares no members", group.name));
     for(const group_member &m : group.members)
     {
         const std::vector<std::string> names =
@@ -61,8 +60,8 @@ inline schema_attach_result check_group_bound_satisfiable(const constraint_group
 {
     if(group.bound == group_bound::at_most || group.count <= group.members.size())
         return {};
-    return unexpected(nucleus::format("constraint group '{}' requires {} active members but declares {}",
-                                      escaped_text(group.name), group.count, group.members.size()));
+    return unexpected(detail::message("constraint group '{}' requires {} active members but declares {}",
+                                      group.name, group.count, group.members.size()));
 }
 
 // Referential integrity for an exclusion/choice group: the anchor container must
@@ -75,9 +74,9 @@ inline schema_attach_result check_constraint_group(const constraint_group     &g
 {
     const key_path container = group.container();
     if(!container.empty() && !defined.contains_node(container))
-        return unexpected(nucleus::format(
+        return unexpected(detail::message(
                 "constraint group '{}' cannot anchor under undefined keyspace '{}'",
-                escaped_text(group.name), escaped_text(container.str())));
+                group.name, container.str()));
     if(group.validator)
         return {};
     if(auto r = check_group_members_declared(group, defined); !r)
@@ -92,10 +91,10 @@ inline schema_attach_result check_identity_members_declared(const identity_group
     for(const std::string &m : group.members)
     {
         if(!defined.contains_text(extended_path(extended_path(container.str(), m), group.field)))
-            return unexpected(nucleus::format(
+            return unexpected(detail::message(
                     "identity group '{}' member '{}' has no declared identifier "
                     "field '{}'",
-                    escaped_text(group.name), escaped_text(m), escaped_text(group.field)));
+                    group.name, m, group.field));
     }
     return {};
 }
@@ -104,10 +103,10 @@ inline schema_attach_result check_identity_members_distinct(const identity_group
 {
     for(auto m = group.members.begin(); m != group.members.end(); ++m)
         if(std::find(group.members.begin(), m, *m) != m)
-            return unexpected(nucleus::format(
+            return unexpected(detail::message(
                     "identity group '{}' lists member '{}' twice: a member element-type "
                     "contributes its instances to the namespace once",
-                    escaped_text(group.name), escaped_text(*m)));
+                    group.name, *m));
     return {};
 }
 
@@ -122,10 +121,10 @@ inline schema_attach_result check_identity_group_name_unique(
             { return g.name == group.name; });
     if(taken == declared.end())
         return {};
-    return unexpected(nucleus::format(
+    return unexpected(detail::message(
             "identity group namespace '{}' is already declared: a namespace name "
             "pools one identifier field and cannot name two groups",
-            escaped_text(group.name)));
+            group.name));
 }
 
 // Referential integrity for an identity (key) group: the parent container must be
@@ -136,15 +135,15 @@ inline schema_attach_result check_identity_group(const identity_group_spec  &gro
 {
     const key_path container = group.container();
     if(!container.empty() && !defined.contains_node(container))
-        return unexpected(nucleus::format(
+        return unexpected(detail::message(
                 "identity group '{}' cannot anchor under undefined keyspace '{}'",
-                escaped_text(group.name), escaped_text(container.str())));
+                group.name, container.str()));
     if(group.members.empty())
-        return unexpected(nucleus::format(
-                "identity group '{}' declares no members", escaped_text(group.name)));
+        return unexpected(detail::message(
+                "identity group '{}' declares no members", group.name));
     if(group.field.empty())
-        return unexpected(nucleus::format(
-                "identity group '{}' declares no identifier field", escaped_text(group.name)));
+        return unexpected(detail::message(
+                "identity group '{}' declares no identifier field", group.name));
     if(auto r = check_identity_members_distinct(group); !r)
         return r;
     return check_identity_members_declared(group, defined);
@@ -156,9 +155,9 @@ inline schema_attach_result check_keyed_merge_identified(std::span<const schema_
 {
     for(const schema_element &el : declared)
         if(el.repeated && el.merge != merge_mode::replace_by_ordinal && detail::merge_key_field(groups, el.declared_path().str()).empty())
-            return unexpected(nucleus::format(
+            return unexpected(detail::message(
                     "repeated element '{}' declares a keyed merge mode but no identity group provides its merge key",
-                    escaped_text(el.declared_path().str())));
+                    el.declared_path().str()));
     return {};
 }
 
@@ -166,9 +165,9 @@ inline schema_attach_result check_keyed_merge_repeated(std::span<const schema_el
 {
     for(const schema_element &el : declared)
         if(!el.repeated && el.merge != merge_mode::replace_by_ordinal)
-            return unexpected(nucleus::format(
+            return unexpected(detail::message(
                     "element '{}' declares a keyed merge mode but does not repeat: a keyed merge mode needs a repeated element",
-                    escaped_text(el.declared_path().str())));
+                    el.declared_path().str()));
     return {};
 }
 
@@ -178,9 +177,9 @@ inline schema_attach_result check_keyed_merge_not_nested(std::span<const schema_
         for(const schema_element &inner : declared)
             if(outer.merge != merge_mode::replace_by_ordinal && inner.merge != merge_mode::replace_by_ordinal &&
                inner.declared_path().str().starts_with(outer.declared_path().str() + key_path::separator))
-                return unexpected(nucleus::format(
+                return unexpected(detail::message(
                         "element '{}' declares a keyed merge mode inside keyed collection '{}', whose merge already decides it",
-                        escaped_text(inner.declared_path().str()), escaped_text(outer.declared_path().str())));
+                        inner.declared_path().str(), outer.declared_path().str()));
     return {};
 }
 
