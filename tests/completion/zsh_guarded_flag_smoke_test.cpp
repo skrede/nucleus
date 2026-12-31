@@ -79,9 +79,9 @@ TEST_CASE("on zsh 5.9 a typed backslash-escaped star under a star delimiter comp
     INFO("zsh " << session.version);
     CHECK(buffer_of(session) == std::vector<std::string>{below_5_9(session.version) ? starred : starred + "port "});
     require_quiet(session);
-    const std::string delimiter = "\\$\\(touch\\ PWN_DELIM\\)";
+    const std::string delimiter = "\\$\\(touch\\ PWN_D\\)";
     const std::string typed     = "myapp --cluster" + delimiter + "node" + delimiter + "2" + delimiter;
-    const zsh_session hostile   = drive(script(delim_registry(), "$(touch PWN_DELIM)"), typed);
+    const zsh_session hostile   = drive(script(delim_registry(), "$(touch PWN_D)"), typed);
     REQUIRE(hostile.payload.empty());
     CHECK(buffer_of(hostile) == std::vector<std::string>{below_5_9(hostile.version) ? typed : typed + "port "});
     require_quiet(hostile);

@@ -47,8 +47,10 @@ struct shell_syntax_delimiter
     std::string_view marker;
 };
 
+// The names are short: when a flag with a description nearly fills the terminal's line, zsh's completion listing hands on
+// bytes of foreign memory and can loop on them.
 constexpr std::array<shell_syntax_delimiter, 2> shell_syntax_delimiters{{
-        {"$(touch PWN_DELIM)", "\\$\\(touch\\ PWN_DELIM\\)", "PWN_DELIM"},
+        {"$(touch PWN_D)", "\\$\\(touch\\ PWN_D\\)", "PWN_D"},
         {";touch PWN_SEMI;", "\\;touch\\ PWN_SEMI\\;", "PWN_SEMI"},
 }};
 
