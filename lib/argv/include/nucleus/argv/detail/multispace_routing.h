@@ -2,8 +2,9 @@
 #define HPP_GUARD_NUCLEUS_ARGV_DETAIL_MULTISPACE_ROUTING_H
 
 #include "nucleus/error.h"
-#include "nucleus/format.h"
 #include "nucleus/expected.h"
+
+#include "nucleus/detail/message_format.h"
 
 #include "nucleus/config_source/config_source.h"
 
@@ -44,19 +45,19 @@ inline config_source_error
 unaddressed_flag(const multispace_state &state, std::string_view token, std::string_view first)
 {
     return config_source_error{errc::schema_violation,
-                               nucleus::format("unaddressed CLI flag '{}': first segment '{}' is not a "
-                                               "registered space name; registered spaces: {}",
-                                               token, first, registered_space_list(state))};
+                               nucleus::detail::message("unaddressed CLI flag '{}': first segment '{}' is not a "
+                                                        "registered space name; registered spaces: {}",
+                                                        token, first, registered_space_list(state))};
 }
 
 inline config_source_error undeclared_flag(std::string_view token, const key_path &path)
 {
-    return config_source_error{errc::schema_violation, nucleus::format("unknown CLI flag '{}' maps to undeclared key '{}'", token, path.str())};
+    return config_source_error{errc::schema_violation, nucleus::detail::message("unknown CLI flag '{}' maps to undeclared key '{}'", token, path.str())};
 }
 
 inline std::string stored_undeclared_flag(std::string_view token, const key_path &path)
 {
-    return nucleus::format("unknown CLI flag '{}'; lenient mode -- stored as string at '{}'", token, path.str());
+    return nucleus::detail::message("unknown CLI flag '{}'; lenient mode -- stored as string at '{}'", token, path.str());
 }
 
 inline expected<void, config_source_error>
@@ -68,10 +69,10 @@ route_bare_flag(const multispace_state &state, std::string_view token, const key
     // value attached to a bare space name, which has no key to bind to, from a presence flag.
     if(token.find('=') != std::string_view::npos)
         return unexpected(config_source_error{errc::schema_violation,
-                                              nucleus::format("CLI flag '{}' attaches a value to the bare space "
-                                                              "name '{}': a space name is addressing, not an "
-                                                              "assignable key",
-                                                              token, path.front())});
+                                              nucleus::detail::message("CLI flag '{}' attaches a value to the bare space "
+                                                                       "name '{}': a space name is addressing, not an "
+                                                                       "assignable key",
+                                                                       token, path.front())});
     return {};
 }
 

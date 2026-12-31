@@ -7,10 +7,14 @@
 #include "nucleus/expected.h"
 #include "nucleus/config_space.h"
 
+#include "nucleus/detail/message_format.h"
+
 #include "nucleus/schema/schema.h"
 
 #include "nucleus/keyspace/key_path.h"
 #include "nucleus/keyspace/ordinal_sort_key.h"
+
+#include "nucleus/utility/display_controls.h"
 
 #include <map>
 #include <string>
@@ -94,7 +98,7 @@ expected<void, error> validate_template_element(const declared_element &element)
     // document surface reads base_name instead because its input is an instance path.
     for(const std::string &segment : element.path.segments())
         if(!is_valid_xml_name(segment))
-            return unexpected(xml_grammar_error(subject, nucleus::format("segment '{}' is not a valid XML name", segment)));
+            return unexpected(xml_grammar_error(subject, detail::message("segment '{}' is not a valid XML name", segment)));
     return validate_xml_annotations(subject, element.allowed_values);
 }
 
@@ -116,7 +120,7 @@ expected<void, error> validate_template(const std::vector<declared_element> &ele
 error xml_incompatible(const std::string &key, std::string reason)
 {
     return error{errc::malformed_source,
-                 nucleus::format("xml emit: key '{}': {}", key, reason)};
+                 nucleus::format("xml emit: key '{}': {}", detail::displayed_text(key), reason)};
 }
 
 std::string document_path_prefix(const std::vector<std::string> &segments,
@@ -138,7 +142,7 @@ std::string document_path_prefix(const std::vector<std::string> &segments,
 expected<void, error> validate_xml_space_name(std::string_view space_name)
 {
     if(!space_name.empty() && !is_valid_xml_name(space_name))
-        return unexpected(error{errc::malformed_source, nucleus::format("xml emit: space name '{}' is not a valid XML name", space_name)});
+        return unexpected(error{errc::malformed_source, detail::message("xml emit: space name '{}' is not a valid XML name", space_name)});
     return {};
 }
 

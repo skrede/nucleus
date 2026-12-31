@@ -3,6 +3,8 @@
 
 #include "nucleus/expected.h"
 
+#include "nucleus/detail/message_format.h"
+
 #include "nucleus/schema/cli_flag.h"
 
 #include "nucleus/keyspace/key_path.h"
@@ -69,7 +71,7 @@ inline cli_normalize_result normalize_arg(std::string_view     raw,
                                           const cli_delimiter &delimiter = {})
 {
     if(!raw.starts_with("--"))
-        return unexpected(std::string("CLI argument '") + std::string(raw) + "' does not start with '--'");
+        return unexpected(nucleus::detail::message("CLI argument '{}' does not start with '--'", raw));
 
     const std::string_view body = raw.substr(2);
     if(body.empty())
@@ -89,12 +91,12 @@ inline cli_normalize_result normalize_arg(std::string_view     raw,
     }
 
     if(lhs.empty())
-        return unexpected(std::string("CLI argument '") + std::string(raw) + "' has an empty flag name");
+        return unexpected(nucleus::detail::message("CLI argument '{}' has an empty flag name", raw));
 
     // A raw separator would survive the mapping and forge path structure the
     // delimiter did not spell, breaking invertibility.
     if(!delimiter.is_separator() && lhs.find(key_path::separator) != std::string_view::npos)
-        return unexpected(std::string("CLI argument '") + std::string(raw) + "' contains the keyspace separator '/'; the delimiter is '" + delimiter.str() + "'");
+        return unexpected(nucleus::detail::message("CLI argument '{}' contains the keyspace separator '/'; the delimiter is '{}'", raw, delimiter.str()));
 
     // Every delimiter occurrence -> path separator; everything else (including
     // `_`) passes through.

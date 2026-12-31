@@ -13,11 +13,14 @@
 
 namespace nucleus::message_test {
 
-// The texts that reach the message. An earlier rule can refuse line breaks, every control, or all but the letters of a name.
+// The texts that reach the message. An earlier rule can refuse line breaks, what XML does not allow in a text or a name, every
+// control, or all but the letters of a name.
 enum class reaching
 {
     any_text,
     one_line_text,
+    xml_text,
+    xml_name,
     printable_text,
     utf8_letters
 };
@@ -31,19 +34,24 @@ struct message_row
     reaching    texts;
 };
 
-inline std::string forging_on_one_line()
+inline std::string forging_without(char refused)
 {
     std::string text = known_failing::forging_text;
-    std::erase(text, '\n');
+    std::erase(text, refused);
     return text;
 }
+
+// XML 1.0 Fifth Edition allows U+061C, a bidirectional control, in a name: https://www.w3.org/TR/xml/#NT-NameStartChar
+inline const std::string forging_name = "x\xd8\x9c";
 
 inline std::vector<std::string> texts_for(reaching texts)
 {
     switch(texts)
     {
         case reaching::any_text:       return {known_failing::forging_text, known_failing::printable_text};
-        case reaching::one_line_text:  return {forging_on_one_line(), known_failing::printable_text};
+        case reaching::one_line_text:  return {forging_without('\n'), known_failing::printable_text};
+        case reaching::xml_text:       return {forging_without('\033'), known_failing::printable_text};
+        case reaching::xml_name:       return {forging_name, "caf\xc3\xa9"};
         case reaching::printable_text: return {known_failing::printable_text};
         case reaching::utf8_letters:   return {"caf\xc3\xa9"};
     }

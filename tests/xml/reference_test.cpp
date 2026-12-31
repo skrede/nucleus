@@ -66,9 +66,9 @@ TEST_CASE("a reference to an entity that XML does not predefine is refused, decl
     check_loaded(declares_n + server_with("a"));
 }
 
-TEST_CASE("the name of an unknown entity is escaped in the refusal", "[xml]")
+TEST_CASE("the name of an unknown entity is shown as it is in the refusal", "[xml]")
 {
-    check_refused(server_with("&\xC3\xA9;"), refused_at(unknown_entity("&\\xc3\\xa9;"), "line 1, column 15"));
+    check_refused(server_with("&\xC3\xA9;"), refused_at(unknown_entity("&\xC3\xA9;"), "line 1, column 15"));
 }
 
 TEST_CASE("a reference to a character loads as that character", "[xml]")

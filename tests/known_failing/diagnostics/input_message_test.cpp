@@ -75,7 +75,7 @@ TEST_CASE("a key-path error escapes the path it quotes", "[diagnostics]")
     REQUIRE(verdicts == std::vector<std::string>{"", ""});
 }
 
-TEST_CASE("an unknown-flag error escapes the flag it quotes", "[known_failing][diagnostics][!shouldfail]")
+TEST_CASE("an unknown-flag error escapes the flag it quotes", "[diagnostics]")
 {
     REQUIRE(misquoted_parts(flag_refusal(forging_text), 0, forging_text) == "");
 }

@@ -2,9 +2,9 @@
 #define HPP_GUARD_NUCLEUS_DETAIL_FLAT_ANCHOR_H
 
 #include "nucleus/detail/expected.h"
+#include "nucleus/detail/message_format.h"
 
 #include "nucleus/error.h"
-#include "nucleus/format.h"
 #include "nucleus/expected.h"
 
 #include "nucleus/keyspace/key_path.h"
@@ -52,7 +52,7 @@ inline key_path flat_relative_path(const key_path &path, const key_path &anchor)
 
 inline error anchor_on_scalar(const key_path &anchor, const key_path &path)
 {
-    return error{errc::malformed_source, nucleus::format("flat render: anchor '{}' selects scalar key '{}'; an anchor must "
+    return error{errc::malformed_source, detail::message("flat render: anchor '{}' selects scalar key '{}'; an anchor must "
                                                          "name a structural root",
                                                          anchor.str(), path.str())};
 }

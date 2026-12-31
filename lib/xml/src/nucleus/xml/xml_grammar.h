@@ -5,9 +5,12 @@
 #include "nucleus/format.h"
 #include "nucleus/expected.h"
 
+#include "nucleus/detail/message_format.h"
 #include "nucleus/detail/emission_record.h"
 
 #include "nucleus/keyspace/key_path.h"
+
+#include "nucleus/utility/display_controls.h"
 
 #include <span>
 #include <array>
@@ -150,7 +153,7 @@ inline bool is_valid_xml_text(std::string_view text)
 inline error xml_grammar_error(std::string_view subject, std::string_view reason)
 {
     return error{errc::malformed_source,
-                 nucleus::format("xml emit: key '{}': {}", subject, reason)};
+                 nucleus::format("xml emit: key '{}': {}", detail::displayed_text(subject), reason)};
 }
 
 inline expected<void, error> validate_xml_name_segments(
@@ -160,7 +163,7 @@ inline expected<void, error> validate_xml_name_segments(
     {
         const std::string_view name = key_path::base_name(segment);
         if(!is_valid_xml_name(name))
-            return unexpected(xml_grammar_error(subject, nucleus::format("segment '{}' is not a valid XML name", name)));
+            return unexpected(xml_grammar_error(subject, detail::message("segment '{}' is not a valid XML name", name)));
     }
     return {};
 }

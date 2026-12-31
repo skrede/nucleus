@@ -7,10 +7,11 @@
 #include "nucleus/argv/detail/multispace_routing.h"
 
 #include "nucleus/error.h"
-#include "nucleus/format.h"
 #include "nucleus/expected.h"
 #include "nucleus/log_sink.h"
 #include "nucleus/capability.h"
+
+#include "nucleus/detail/message_format.h"
 
 #include "nucleus/config_source/config_source.h"
 #include "nucleus/config_source/source_concept.h"
@@ -20,8 +21,6 @@
 #include "nucleus/keyspace/key_path.h"
 
 #include "nucleus/config_source/argv/key_recognizer.h"
-
-#include "nucleus/utility/escaped_text.h"
 
 #include "nucleus/schema/cli_flag.h"
 
@@ -191,7 +190,7 @@ public:
     {
         if(m_state && argv::detail::is_registered_space(*m_state, name))
             return space_view(m_state, std::string(name));
-        return unexpected(error{errc::malformed_source, nucleus::format("multispace_argv_source: '{}' is not a registered space name", escaped_text(name))});
+        return unexpected(error{errc::malformed_source, nucleus::detail::message("multispace_argv_source: '{}' is not a registered space name", name)});
     }
 
 private:

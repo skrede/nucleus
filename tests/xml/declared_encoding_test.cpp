@@ -105,13 +105,13 @@ TEST_CASE("a byte above 0x7F is refused behind a declaration that holds anything
             {"<?xml version=\"1.0\", encoding=\"UTF-8\"?>", ","},
             {"<?xml version=\"1.0\"\fencoding=\"UTF-8\"?>", "\\x0cencoding"},
             {"<?xml version=\"1.0\" encoding=\"UTF-8\" foo=\"1\"?>", "foo"},
-            {"<?xml \xC3\xA9?>", "\\xc3\\xa9"},
+            {"<?xml \xC3\xA9?>", e_acute_in_utf8},
             {"<?xml version=\"1.0\"/?>", "/"},
     };
     for(const auto &[declaration, part] : declarations)
         for(const std::string &text : {one_in_gbk, e_acute_in_utf8, e_acute_in_latin1})
         {
-            const std::string place = part.starts_with("\\xc3") ? "line 1, column 7" : "line 2, column 15";
+            const std::string place = part == e_acute_in_utf8 ? "line 1, column 7" : "line 2, column 15";
             check_refused(declaration + "\n" + server_with(text), malformed_at(part, place));
             check_refused(byte_order_mark + declaration + "\n" + server_with(text), malformed_at(part, place));
         }

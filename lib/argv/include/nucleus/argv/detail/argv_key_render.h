@@ -4,10 +4,10 @@
 #include "nucleus/argv/cli_surface.h"
 
 #include "nucleus/error.h"
-#include "nucleus/format.h"
 #include "nucleus/expected.h"
 
 #include "nucleus/detail/flat_anchor.h"
+#include "nucleus/detail/message_format.h"
 
 #include "nucleus/schema/cli_flag.h"
 
@@ -45,7 +45,7 @@ inline expected<void, error> check_segments(const key_path &concrete)
 {
     for(const std::string &segment : concrete.segments())
         if(const std::string_view base = key_path::base_name(segment); base.find_first_not_of("0123456789") == std::string_view::npos)
-            return unexpected(error{errc::malformed_source, nucleus::format("argv render: key '{}' has the segment '{}' of digits only, which a flag reads as an ordinal", concrete.str(), base)});
+            return unexpected(error{errc::malformed_source, nucleus::detail::message("argv render: key '{}' has the segment '{}' of digits only, which a flag reads as an ordinal", concrete.str(), base)});
     return {};
 }
 
@@ -59,7 +59,7 @@ inline expected<void, error> check_anchor(const key_path &concrete, const flag_s
         if(key_path::is_indexed_segment(fixed[i]) || !key_path::is_indexed_segment(segment))
             continue;
         if(i + 1 < fixed.size() || takes_bracket(concrete, i, spelling))
-            return unexpected(error{errc::malformed_source, nucleus::format("argv render: beneath the anchor '{}' no flag can name '{}' of key '{}'; give the anchor that ordinal or place it further up", spelling.anchor.str(), segment, concrete.str())});
+            return unexpected(error{errc::malformed_source, nucleus::detail::message("argv render: beneath the anchor '{}' no flag can name '{}' of key '{}'; give the anchor that ordinal or place it further up", spelling.anchor.str(), segment, concrete.str())});
     }
     return {};
 }
@@ -73,7 +73,7 @@ inline expected<std::vector<std::string>, error> flag_pieces(const key_path &con
         const std::string     &segment = path.segments()[i];
         const std::string_view base    = key_path::base_name(segment);
         if(base.find(spelling.delimiter.str()) != std::string_view::npos)
-            return unexpected(error{errc::malformed_source, nucleus::format("argv render: key '{}' contains delimiter '{}' inside segment '{}'", path.str(), spelling.delimiter.str(), base)});
+            return unexpected(error{errc::malformed_source, nucleus::detail::message("argv render: key '{}' contains delimiter '{}' inside segment '{}'", path.str(), spelling.delimiter.str(), base)});
         const bool plain = key_path::is_indexed_segment(segment) && !takes_bracket(concrete, concrete.size() + i - path.size(), spelling);
         pieces.emplace_back(plain ? base : std::string_view(segment));
         if(plain)
@@ -90,7 +90,7 @@ inline expected<void, error> check_space_name(const flag_spelling &spelling)
     const auto         name       = key_path::parse(space_name);
     if(space_name.empty() || (name && name->size() == 1 && (space_name + delimiter).find(delimiter) == space_name.size()))
         return {};
-    return unexpected(error{errc::malformed_source, nucleus::format("argv render: no flag reads back beneath the space name '{}' with the delimiter '{}'", space_name, delimiter)});
+    return unexpected(error{errc::malformed_source, nucleus::detail::message("argv render: no flag reads back beneath the space name '{}' with the delimiter '{}'", space_name, delimiter)});
 }
 
 // The space name is the first piece that the reader finds, so it is split back with the key.
@@ -115,8 +115,8 @@ inline expected<std::string, error> render_argv_key(const key_path &concrete, co
         return unexpected(pieces.error());
     if(reads_back(*pieces, spelling))
         return flag_of(key_path(*pieces), spelling.delimiter).substr(2);
-    const std::string space_name = spelling.space_name.empty() ? "" : " and the space name '" + spelling.space_name + "'";
-    return unexpected(error{errc::malformed_source, nucleus::format("argv render: the flag of key '{}' does not read back as that key with the delimiter '{}'{}", concrete.str(), spelling.delimiter.str(), space_name)});
+    const std::string space_name = spelling.space_name.empty() ? "" : nucleus::detail::message(" and the space name '{}'", spelling.space_name);
+    return unexpected(error{errc::malformed_source, nucleus::detail::message("argv render: the flag of key '{}' does not read back as that key with the delimiter '{}'{}", concrete.str(), spelling.delimiter.str(), space_name)});
 }
 
 }

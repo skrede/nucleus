@@ -2,12 +2,15 @@
 #define HPP_GUARD_NUCLEUS_DETAIL_FLAT_RECORD_H
 
 #include "nucleus/detail/expected.h"
+#include "nucleus/detail/message_format.h"
 #include "nucleus/detail/emission_record.h"
 
 #include "nucleus/error.h"
 #include "nucleus/config.h"
 #include "nucleus/format.h"
 #include "nucleus/expected.h"
+
+#include "nucleus/utility/display_controls.h"
 
 #include <string>
 #include <vector>
@@ -44,7 +47,7 @@ inline expected<void, error> validate_flat_key_bytes(std::string_view role,
 {
     if(!has_flat_line_break(text) && text.find('=') == std::string_view::npos)
         return {};
-    return unexpected(error{errc::malformed_source, nucleus::format("flat render: {} '{}' carries '=', a newline or a carriage return", role, text)});
+    return unexpected(error{errc::malformed_source, detail::message("flat render: {} '{}' carries '=', a newline or a carriage return", role, text)});
 }
 
 inline expected<void, error> validate_flat_key(std::string_view key)
@@ -62,7 +65,7 @@ inline expected<void, error> validate_flat_value(std::string_view key,
 {
     if(!has_flat_line_break(value))
         return {};
-    return unexpected(error{errc::malformed_source, nucleus::format("flat render: value for key '{}' carries an embedded newline or carriage "
+    return unexpected(error{errc::malformed_source, detail::message("flat render: value for key '{}' carries an embedded newline or carriage "
                                                                     "return",
                                                                     key)});
 }
@@ -71,7 +74,7 @@ inline expected<void, error> validate_no_token(std::string_view role, std::strin
 {
     if(!opens_token(text))
         return {};
-    return unexpected(error{errc::malformed_source, nucleus::format("flat render: {} '{}' holds '${{', which a load reads as the opening of a token", role, key)});
+    return unexpected(error{errc::malformed_source, detail::message("flat render: {} '{}' holds '${{', which a load reads as the opening of a token", role, key)});
 }
 
 // A template does not ask this of its allowed values, which a person reads and not a load.
@@ -86,7 +89,7 @@ inline expected<void, error> validate_unwritten_key(const unwritten_key &key)
 {
     if(!key.refusal)
         return {};
-    return unexpected(error{errc::malformed_source, nucleus::format("flat render: key '{}' {}", key.path, *key.refusal)});
+    return unexpected(error{errc::malformed_source, nucleus::format("flat render: key '{}' {}", detail::displayed_text(key.path), *key.refusal)});
 }
 
 inline expected<std::vector<std::string>, error> flat_values_of(const config &config, const std::string &key)

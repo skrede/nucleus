@@ -4,10 +4,11 @@
 #include "nucleus/argv/cli_surface.h"
 
 #include "nucleus/error.h"
-#include "nucleus/format.h"
 #include "nucleus/expected.h"
 #include "nucleus/log_sink.h"
 #include "nucleus/capability.h"
+
+#include "nucleus/detail/message_format.h"
 
 #include "nucleus/config_source/config_source.h"
 #include "nucleus/config_source/source_concept.h"
@@ -143,11 +144,11 @@ public:
                 if(m_policy == unknown_key_policy::strict)
                 {
                     return unexpected(config_source_error{
-                            errc::schema_violation, nucleus::format("unknown CLI flag '{}' maps to undeclared key '{}'", token, path.str())});
+                            errc::schema_violation, nucleus::detail::message("unknown CLI flag '{}' maps to undeclared key '{}'", token, path.str())});
                 }
                 if(m_log)
                 {
-                    m_log->log(log_level::warn, nucleus::format("unknown CLI flag '{}'; lenient mode -- stored as string at '{}'", token, path.str()));
+                    m_log->log(log_level::warn, nucleus::detail::message("unknown CLI flag '{}'; lenient mode -- stored as string at '{}'", token, path.str()));
                 }
             }
 

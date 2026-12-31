@@ -5,6 +5,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <array>
 #include <string>
 #include <vector>
 
@@ -12,6 +13,8 @@ using namespace nucleus;
 using namespace nucleus::message_test;
 
 namespace {
+
+constexpr std::array every_reach{reaching::any_text, reaching::one_line_text, reaching::xml_text, reaching::xml_name, reaching::printable_text, reaching::utf8_letters};
 
 std::string raw_echo(const std::string &text)
 {
@@ -52,9 +55,9 @@ std::string faults(std::string (*provoked_with)(const std::string &), reaching t
 
 TEST_CASE("a row refuses a message that misquotes its text", "[diagnostics]")
 {
-    CHECK(faults(raw_echo, reaching::any_text) != "");
-    CHECK(faults(raw_echo, reaching::one_line_text) != "");
-    for(const reaching texts : {reaching::any_text, reaching::one_line_text, reaching::printable_text, reaching::utf8_letters})
+    for(const reaching texts : {reaching::any_text, reaching::one_line_text, reaching::xml_text, reaching::xml_name})
+        CHECK(faults(raw_echo, texts) != "");
+    for(const reaching texts : every_reach)
     {
         CHECK(faults(over_escaped, texts) != "");
         CHECK(faults(without_value, texts) != "");
@@ -70,7 +73,7 @@ TEST_CASE("a row refuses an absent message and a wrong number of lines", "[diagn
 
 TEST_CASE("a row accepts a message that shows its text", "[diagnostics]")
 {
-    for(const reaching texts : {reaching::any_text, reaching::one_line_text, reaching::printable_text, reaching::utf8_letters})
+    for(const reaching texts : every_reach)
     {
         CHECK(faults(shown, texts) == "");
         CHECK(faults(shown_in_a_report, texts, 1) == "");

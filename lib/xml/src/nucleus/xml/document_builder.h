@@ -5,8 +5,9 @@
 #include "document_limits.h"
 
 #include "nucleus/error.h"
-#include "nucleus/format.h"
 #include "nucleus/expected.h"
+
+#include "nucleus/detail/message_format.h"
 
 #include "nucleus/keyspace/key_path.h"
 
@@ -75,7 +76,7 @@ public:
     expected<std::string, error> text(unsigned int flags) const
     {
         if(!m_named && m_roots != 1)
-            return unexpected(error{errc::malformed_source, nucleus::format("xml emit: an XML document has one root element, and this one would have {}; give a space name, which then names the root", m_roots == 0 ? "none" : std::to_string(m_roots))});
+            return unexpected(error{errc::malformed_source, detail::message("xml emit: an XML document has one root element, and this one would have {}; give a space name, which then names the root", m_roots == 0 ? "none" : std::to_string(m_roots))});
         return serialize_xml(m_document, flags);
     }
 
@@ -89,9 +90,9 @@ private:
     expected<void, error> check_limits(const std::string &key, std::size_t containers, std::string_view read_path) const
     {
         if(containers + (m_named ? 1 : 0) > max_element_depth + 1)
-            return unexpected(xml_incompatible(key, nucleus::format("its elements nest deeper than the {} levels that the reader takes", max_element_depth)));
+            return unexpected(xml_incompatible(key, detail::message("its elements nest deeper than the {} levels that the reader takes", max_element_depth)));
         if(exceeds_path_length(read_path))
-            return unexpected(xml_incompatible(key, nucleus::format("its path is longer than the {} characters that the reader takes", max_path_length)));
+            return unexpected(xml_incompatible(key, detail::message("its path is longer than the {} characters that the reader takes", max_path_length)));
         return {};
     }
 
@@ -111,7 +112,7 @@ private:
     {
         open_element &parent = m_open.back();
         if(parent.has_value)
-            return unexpected(xml_incompatible(key, nucleus::format("it stands beneath '{}', which has a value, and an element holds text or elements, not both", document_path_prefix(segments, at, false))));
+            return unexpected(xml_incompatible(key, detail::message("it stands beneath '{}', which has a value, and an element holds text or elements, not both", document_path_prefix(segments, at, false))));
         if(auto valid = check_sibling(key, segments, at); !valid)
             return valid;
         parent.last_child = segments[at];
@@ -129,10 +130,10 @@ private:
         const bool         again   = key_path::base_name(before) == key_path::base_name(segment);
         const bool         indexed = key_path::is_indexed_segment(segment);
         if(again && !(indexed && key_path::is_indexed_segment(before)))
-            return unexpected(xml_incompatible(key, nucleus::format("'{}' stands beside itself with and without an ordinal", document_path_prefix(segments, at + 1, true))));
+            return unexpected(xml_incompatible(key, detail::message("'{}' stands beside itself with and without an ordinal", document_path_prefix(segments, at + 1, true))));
         const std::uint64_t next = again ? key_path::ordinal_of(before) + 1 : 0;
         if(indexed && key_path::ordinal_of(segment) != next)
-            return unexpected(xml_incompatible(document_path_prefix(segments, at + 1, false), nucleus::format("repeated container has an ordinal gap before instance {}", key_path::ordinal_of(segment))));
+            return unexpected(xml_incompatible(document_path_prefix(segments, at + 1, false), detail::message("repeated container has an ordinal gap before instance {}", key_path::ordinal_of(segment))));
         return {};
     }
 };

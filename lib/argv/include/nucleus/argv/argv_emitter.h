@@ -5,12 +5,12 @@
 
 #include "nucleus/error.h"
 #include "nucleus/config.h"
-#include "nucleus/format.h"
 #include "nucleus/expected.h"
 #include "nucleus/config_space.h"
 
 #include "nucleus/detail/flag_anchor.h"
 #include "nucleus/detail/flat_emitter.h"
+#include "nucleus/detail/message_format.h"
 #include "nucleus/detail/emission_record.h"
 #include "nucleus/detail/emitter_delivery.h"
 
@@ -44,8 +44,8 @@ inline expected<void, error> check_template_anchor(const config_space &space, co
 {
     if(const std::optional<std::string> element = nucleus::detail::misplaced_ordinal(schema, anchor))
         return unexpected(error{errc::malformed_source,
-                                nucleus::format("argv render: the anchor '{}' carries an ordinal on '{}', which is neither a repeated container nor the one with the primary key",
-                                                anchor.str(), *element)});
+                                nucleus::detail::message("argv render: the anchor '{}' carries an ordinal on '{}', which is neither a repeated container nor the one with the primary key",
+                                                         anchor.str(), *element)});
     const key_path canonical = nucleus::detail::canonical_anchor(anchor);
     for(const schema_element &element : space.schema_elements())
         if(nucleus::detail::is_flat_leaf(element, schema) && element.declared_path() == canonical)

@@ -7,10 +7,9 @@
 #include "document_text.h"
 #include "text_position.h"
 
-#include "nucleus/format.h"
 #include "nucleus/expected.h"
 
-#include "nucleus/utility/escaped_text.h"
+#include "nucleus/detail/message_format.h"
 
 #include <pugixml.hpp>
 
@@ -139,13 +138,13 @@ inline expected<std::optional<unit_layout>, text_fault> document_layout(std::str
     const std::size_t start = text.starts_with(utf8_byte_order_mark) ? utf8_byte_order_mark.size() : 0;
     const auto        found = declared_encoding(text.substr(start));
     if(!found)
-        return layout_of_ascii(text, start, nucleus::format(", because the XML declaration is malformed at '{}'; correct it to hold 'version', 'encoding' and 'standalone' alone, each at most once", escaped_text(found.error())));
+        return layout_of_ascii(text, start, detail::message(", because the XML declaration is malformed at '{}'; correct it to hold 'version', 'encoding' and 'standalone' alone, each at most once", found.error()));
     const std::optional<std::string_view> &name = *found;
     if(!name || equal_in_any_case(*name, "utf-8") || equal_in_any_case(*name, "utf8"))
         return std::optional<unit_layout>{};
     if(equal_in_any_case(*name, "iso-8859-1") || equal_in_any_case(*name, "latin1"))
         return start == 0 ? std::optional(unit_layout{1, false}) : std::nullopt;
-    return layout_of_ascii(text, start, nucleus::format(" in the declared encoding '{}'; save the document as UTF-8", escaped_text(*name)));
+    return layout_of_ascii(text, start, detail::message(" in the declared encoding '{}'; save the document as UTF-8", *name));
 }
 
 }

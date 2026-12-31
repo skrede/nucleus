@@ -1561,26 +1561,31 @@ additions. Entries describe behavior, not internals.
 
 ### Diagnostics
 
-- **A value that a schema refusal, a token error or a refusal of the merge quotes can no
-  longer add a line to it.** Every value, path, group name and `validate_group` verdict in
-  a `schema validation failed:` report, every token, argument, field, key and path in an
-  error of token or reference resolution, the path in an error about a malformed key path,
-  that of `key_path::parse` included, and every identifier, primary-key value, selection,
-  path and layer name in a refusal of a keyed collection, an ordinal, a repeated element, a
-  selection, a `unique` field or an instance opened again shows control characters, DEL, C1
-  controls and bidirectional controls as escapes such as `\n`, `\x1b` or `\xe2\x80\xae`.
-  Everything else, UTF-8 letters and backslashes included, is shown as it is, so an escape
-  in a message can also be literal text. Under 0.4.2 most of these messages held the bytes
-  themselves: the value `x\n  - forged` of an enum field looked like a second reason. A
-  host that matches on message text must re-check its patterns &mdash; a change of message
-  text.
+- **A value that a schema refusal, a token error, a refusal of the merge, of a flag or of
+  an emitter, or a warning about a flag quotes can no longer add a line to it.** Every
+  value, path, group name and `validate_group` verdict in a `schema validation failed:`
+  report, every token, argument, field, key and path in an error of token or reference
+  resolution, the path in an error about a malformed key path, that of `key_path::parse`
+  included, and every identifier, primary-key value, selection, path and layer name in a
+  refusal of a keyed collection, an ordinal, a repeated element, a selection, a `unique`
+  field or an instance opened again shows control characters, DEL, C1 controls and
+  bidirectional controls as escapes such as `\n`, `\x1b` or `\xe2\x80\xae`. So does every
+  flag, key and space name in a refusal by `argv_source` or `multispace_argv_source` and
+  in the warning that `unknown_key_policy::lenient` logs, every key, anchor and space name
+  that the argv, environment and XML emitters refuse, and every entity, character
+  reference and declared encoding that the XML reader refuses. Everything else, UTF-8
+  letters and backslashes included, is shown as it is, so an escape in a message can also
+  be literal text. Under 0.4.2 most of these messages held the bytes themselves: the value
+  `x\n  - forged` of an enum field looked like a second reason. A host that matches on
+  message text must re-check its patterns &mdash; a change of message text.
 - **The text of a host's verdict or tokenizer error is shown whole on one line.** The
   verdict of a `validate_group` and the message of the `resolve_error` that a tokenizer or
   tree tokenizer returns are escaped in the same way, so one of several lines now reads as
   one line with `\n` in it. Under 0.4.2 the line breaks were kept &mdash; a change of
   message text.
-- **Errors about tree tokens, fallback arms and references quote UTF-8 letters and
-  backslashes as they are.** `${abs:café}` with an absent target is now named `café`, where
+- **Errors about tree tokens, fallback arms, references and an unregistered space name quote
+  UTF-8 letters and backslashes as they are.** `${abs:café}` with an absent target is now
+  named `café`, and so is the argument of `multispace_argv_source::for_space("café")`, where
   0.4.2 wrote `caf\xc3\xa9` and doubled a backslash. This reverses a part of the 0.4.2
   entry on escaped host text &mdash; a change of message text.
 

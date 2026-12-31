@@ -2,7 +2,7 @@ add_test(
     NAME known_failing_markers
     COMMAND ${CMAKE_COMMAND}
         -DNUCLEUS_TESTS_DIR=${CMAKE_CURRENT_LIST_DIR}/..
-        -DNUCLEUS_KNOWN_FAILING=report
+        -DNUCLEUS_KNOWN_FAILING=refuse
         -P ${CMAKE_CURRENT_LIST_DIR}/../cmake/check_known_failing.cmake)
 
 add_test(

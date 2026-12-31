@@ -4,10 +4,9 @@
 #include "xml_grammar.h"
 #include "document_text.h"
 
-#include "nucleus/format.h"
 #include "nucleus/expected.h"
 
-#include "nucleus/utility/escaped_text.h"
+#include "nucleus/detail/message_format.h"
 
 #include <array>
 #include <string>
@@ -63,9 +62,9 @@ inline expected<std::uint32_t, std::string> numeric_reference(std::string_view b
     const bool hex    = body.starts_with('x');
     const auto number = character_number(hex ? body.substr(1) : body, hex ? 16 : 10);
     if(!number)
-        return unexpected(nucleus::format("'&#{};' is not a character reference", escaped_text(body)));
+        return unexpected(detail::message("'&#{};' is not a character reference", body));
     if(!in_ranges(xml_char_ranges, *number))
-        return unexpected(nucleus::format("'&#{};' refers to a character that XML does not allow", escaped_text(body)));
+        return unexpected(detail::message("'&#{};' refers to a character that XML does not allow", body));
     return *number;
 }
 
@@ -78,9 +77,9 @@ inline expected<std::uint32_t, std::string> referenced_character(std::string_vie
             return static_cast<std::uint32_t>(entity.character);
     if(!is_valid_xml_name(body))
         return unexpected(std::string("a '&' starts no reference"));
-    return unexpected(nucleus::format("the entity '&{};' is not one of the five that XML predefines, and entities that a document "
+    return unexpected(detail::message("the entity '&{};' is not one of the five that XML predefines, and entities that a document "
                                       "declares are not supported",
-                                      escaped_text(body)));
+                                      body));
 }
 
 // The offset of a fault is that of the '&' in `text`.

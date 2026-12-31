@@ -4,11 +4,11 @@
 #include "nucleus/detail/expected.h"
 #include "nucleus/detail/flat_anchor.h"
 #include "nucleus/detail/flat_record.h"
+#include "nucleus/detail/message_format.h"
 #include "nucleus/detail/emission_record.h"
 
 #include "nucleus/error.h"
 #include "nucleus/config.h"
-#include "nucleus/format.h"
 #include "nucleus/expected.h"
 #include "nucleus/config_space.h"
 
@@ -47,7 +47,7 @@ inline expected<key_path, error> parse_flat_key(std::string_view key)
     auto parsed = key_path::parse(key);
     if(parsed)
         return std::move(parsed).value();
-    return unexpected(error{errc::malformed_source, nucleus::format("flat render: key '{}' is malformed: {}", key, parsed.error())});
+    return unexpected(error{errc::malformed_source, detail::message("flat render: key '{}' is malformed: {}", key, parsed.error())});
 }
 
 inline expected<std::vector<selected_flat_key>, error>

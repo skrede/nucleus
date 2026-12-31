@@ -18,6 +18,8 @@
 
 #include "nucleus/keyspace/key_path.h"
 
+#include "nucleus/utility/display_controls.h"
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <map>
@@ -90,8 +92,7 @@ TEST_CASE("both flat renderers reject a resolved key carrying record delimiters"
     REQUIRE(environment.error().message.find(declarable) != std::string::npos);
 }
 
-TEST_CASE("an unrenderable key outside the anchor never blocks emission",
-          "[flat][emit][argv][anchor][record]")
+TEST_CASE("an unrenderable key outside the anchor never blocks emission", "[flat][emit][argv][anchor][record]")
 {
     const auto selected = nucleus::argv::render_document(
             resolved_config(declarable), {},
@@ -100,8 +101,7 @@ TEST_CASE("an unrenderable key outside the anchor never blocks emission",
     REQUIRE(selected.value() == "--port=8000\n");
 }
 
-TEST_CASE("selected values keep every '=' and reject line breaks",
-          "[flat][emit][argv][env][record]")
+TEST_CASE("selected values keep every '=' and reject line breaks", "[flat][emit][argv][env][record]")
 {
     const nucleus::config config = checked_config({{"cluster/port", "a=b=c"}});
     const auto            argv   = nucleus::argv::render_document(config);
@@ -143,8 +143,7 @@ TEST_CASE("template keys and allowed-value annotations obey the record grammar",
     REQUIRE(unspellable.error().message.find(declarable) != std::string::npos);
 }
 
-TEST_CASE("an argv space name obeys the same key grammar",
-          "[flat][emit][argv][record]")
+TEST_CASE("an argv space name obeys the same key grammar", "[flat][emit][argv][record]")
 {
     const nucleus::config       config = checked_config({{"cluster/port", "8000"}});
     const nucleus::config_space space  = annotated_space({});
@@ -161,12 +160,12 @@ TEST_CASE("an argv space name obeys the same key grammar",
         const auto document = nucleus::argv::render_document(config, {}, {}, space_name);
         REQUIRE_FALSE(document);
         REQUIRE(document.error().code == nucleus::errc::malformed_source);
-        REQUIRE(document.error().message.find(space_name) != std::string::npos);
+        REQUIRE(document.error().message.find(nucleus::detail::displayed_text(space_name)) != std::string::npos);
 
         const auto blocked = nucleus::argv::render_template(space, {}, {}, space_name);
         REQUIRE_FALSE(blocked);
         REQUIRE(blocked.error().code == nucleus::errc::malformed_source);
-        REQUIRE(blocked.error().message.find(space_name) != std::string::npos);
+        REQUIRE(blocked.error().message.find(nucleus::detail::displayed_text(space_name)) != std::string::npos);
 
         const nucleus::argv::emitter carrier{{}, {}, space_name};
         REQUIRE_FALSE(carrier.render_document(config, space));

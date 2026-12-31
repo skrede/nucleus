@@ -153,7 +153,9 @@ A comment that says what the next line already says is noise: delete it.
   `nucleus_add_known_failing_process(` entry in a `tests.cmake` for a defect
   that hangs or exhausts memory. The fix deletes the marker in the same change.
   Enforced: `known_failing_markers` refuses either tag without the other, and
-  `ctest -R known_failing_markers -V` lists every marker.
+  every marker, which `ctest -R known_failing_markers -V` lists. Work that pins
+  defects before it fixes them sets the mode in `tests/known_failing/tests.cmake`
+  to `report` until the last one is fixed.
 
 ## Commits and branches
 

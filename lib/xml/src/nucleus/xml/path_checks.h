@@ -6,8 +6,9 @@
 #include "nucleus/xml/document_leaves.h"
 
 #include "nucleus/error.h"
-#include "nucleus/format.h"
 #include "nucleus/expected.h"
+
+#include "nucleus/detail/message_format.h"
 
 #include "nucleus/keyspace/key_path.h"
 
@@ -24,9 +25,9 @@ inline expected<void, error> validate_role(const std::string &key,
 {
     const bool indexed = key_path::is_indexed_segment(segment);
     if(indexed && !role.repeated)
-        return unexpected(xml_incompatible(key, nucleus::format("ordinal appears on non-repeated schema path '{}'", path)));
+        return unexpected(xml_incompatible(key, detail::message("ordinal appears on non-repeated schema path '{}'", path)));
     if(!indexed && role.repeated)
-        return unexpected(xml_incompatible(key, nucleus::format("repeated schema path '{}' lacks a concrete ordinal", path)));
+        return unexpected(xml_incompatible(key, detail::message("repeated schema path '{}' lacks a concrete ordinal", path)));
     return {};
 }
 
@@ -43,7 +44,7 @@ inline expected<schema_role, error> role_at(const std::string &key,
         const std::string  canonical = document_path_prefix(path.segments(), index + 1, true);
         const auto         found     = view.roles.find(canonical);
         if(found == view.roles.end())
-            return unexpected(xml_incompatible(key, nucleus::format("unknown schema path '{}'", canonical)));
+            return unexpected(xml_incompatible(key, detail::message("unknown schema path '{}'", canonical)));
         if(auto valid = validate_role(key, segment, canonical, found->second); !valid)
             return unexpected(std::move(valid).error());
         last = found->second;
@@ -60,9 +61,9 @@ inline expected<bool, error> validate_schema_path(const document_leaf &leaf,
         return unexpected(role.error());
     const std::string canonical = document_path_prefix(path.segments(), path.size(), true);
     if(leaf.values.empty() && !role->structural)
-        return unexpected(xml_incompatible(leaf.key, nucleus::format("schema path '{}' has no children and cannot be an empty container", canonical)));
+        return unexpected(xml_incompatible(leaf.key, detail::message("schema path '{}' has no children and cannot be an empty container", canonical)));
     if(!leaf.values.empty() && role->structural)
-        return unexpected(xml_incompatible(leaf.key, nucleus::format("schema path '{}' is structural and cannot carry a scalar", canonical)));
+        return unexpected(xml_incompatible(leaf.key, detail::message("schema path '{}' is structural and cannot carry a scalar", canonical)));
     if(role->primary && path.size() == 1)
         return unexpected(xml_incompatible(leaf.key, "a primary key has no XML container"));
     return role->primary;
@@ -73,7 +74,7 @@ inline expected<void, error> validate_unindexed(const std::string &key, const ke
 {
     for(std::size_t index = 0; index < path.size(); ++index)
         if(key_path::is_indexed_segment(path.segments()[index]))
-            return unexpected(xml_incompatible(key, nucleus::format("the space declares no repeated element, so no document gives '{}' an ordinal", document_path_prefix(path.segments(), index + 1, true))));
+            return unexpected(xml_incompatible(key, detail::message("the space declares no repeated element, so no document gives '{}' an ordinal", document_path_prefix(path.segments(), index + 1, true))));
     return {};
 }
 
