@@ -60,7 +60,7 @@ constexpr std::string_view to_string(errc code)
 }
 
 // The error payload of every public result channel: a code for programs and a
-// verbatim human-readable reason. Host-supplied converters and registration
+// human-readable reason. Host-supplied converters and registration
 // policies traffic in plain message strings; the engine attaches the code at
 // the seam where the failure class is known.
 struct error
@@ -98,7 +98,7 @@ public:
 
 // std::error_code interop for errc: a singleton category whose message() reuses
 // to_string(errc), so an errc drops into any std::error_code sink. Additive --
-// the native result channel still carries error (code + verbatim message).
+// the native result channel still carries error (code + message).
 inline const std::error_category &errc_category()
 {
     static const detail::errc_category instance;

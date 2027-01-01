@@ -61,7 +61,7 @@ vocabulary (machine identity, logging) is the host's to build with
 
 * **Diagnostics and provenance** \
 Every failure is a typed `nucleus::error` &mdash; a machine-readable `errc` code a
-host branches on, plus a verbatim human-readable message. Nearest-key suggestions
+host branches on, plus a human-readable message. Nearest-key suggestions
 on unknown keys, non-adjudicating conflict reports, and a `provenance_of` answer
 to "why is this value X?". Logging is a `log_sink` seam (level + message,
 `std::format`, no-op by default) the host bridges to its logger.

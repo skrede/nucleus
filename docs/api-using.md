@@ -48,7 +48,7 @@ composed `source_stack` against the sealed space and yields an immutable
 loads — even concurrently (see [`examples/composition/reusable_space.cpp`](../examples/composition/reusable_space.cpp)).
 The stack is borrowed by the load, not consumed, so one stack serves many loads
 too. Every fallible step reports a typed [`error`](#expected): an `errc` code a
-program branches on plus a verbatim human-readable message.
+program branches on plus a human-readable message.
 
 ---
 
@@ -371,7 +371,8 @@ primary-key element is allowed per configuration space.
 `unique_element` constrains sibling values to be distinct without taking on the
 selector role; many unique fields may coexist per container. A primary key is
 implicitly unique: two instances [named by ordinal](#ordinal-instances) with one key
-value refuse the load with `errc::schema_violation`, and two empty values count as equal.
+value refuse the load with `errc::schema_violation`, and an empty key value is refused
+as well.
 
 A unique value is compared between the instances of the innermost container, at or above
 the field, that is repeated or holds the primary key; plain containers in between do not
