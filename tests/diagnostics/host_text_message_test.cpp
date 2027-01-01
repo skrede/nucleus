@@ -67,14 +67,14 @@ struct failing_source
 
     static capability_descriptor capabilities() { return {}; }
 
-    config_source_result pull() const { return unexpected(config_source_error{errc::unreadable_source, reason}); }
+    config_source_result pull() const { return nucleus::unexpected(config_source_error{errc::unreadable_source, reason}); }
 };
 
 schema_element unconvertible(schema_element declared, const std::string &reason)
 {
     declared.type_identity = std::type_index(typeid(std::int32_t));
     declared.converter     = [reason](std::string_view) -> expected<std::any, std::string>
-    { return unexpected(reason); };
+    { return nucleus::unexpected(reason); };
     return declared;
 }
 

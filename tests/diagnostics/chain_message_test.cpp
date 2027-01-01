@@ -49,7 +49,7 @@ struct document
     {
         if(failure.empty())
             return config_source_batch{};
-        return unexpected(config_source_error{errc::unreadable_source, failure});
+        return nucleus::unexpected(config_source_error{errc::unreadable_source, failure});
     }
 };
 

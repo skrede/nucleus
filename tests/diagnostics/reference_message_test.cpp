@@ -33,9 +33,9 @@ std::string refusal(const std::string &reason, const std::string &path, const st
 {
     tokenizer_builder host("host");
     host.set_wildcard([reason](std::string_view) -> token_result
-                      { return unexpected(resolve_error(resolve_errc::type_mismatch, reason)); });
+                      { return nucleus::unexpected(resolve_error(resolve_errc::type_mismatch, reason)); });
     const auto fail = [reason](const tree_access &) -> token_result
-    { return unexpected(resolve_error(resolve_errc::type_mismatch, reason)); };
+    { return nucleus::unexpected(resolve_error(resolve_errc::type_mismatch, reason)); };
     const tokenizer      installed = std::move(host).build();
     config_space_builder builder;
     for(const schema_element &declared : elements)

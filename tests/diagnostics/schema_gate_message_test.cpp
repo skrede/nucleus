@@ -89,7 +89,7 @@ std::string group_refusal(const constraint_group &group, std::vector<std::pair<s
 std::string verdict_refusal(const std::string &text)
 {
     const auto refuse = [text](const config_node &) -> expected<void, std::string>
-    { return unexpected(text); };
+    { return nucleus::unexpected(text); };
     return group_refusal(validate_group("policy", anchor::root(), refuse), {{"key", "a"}});
 }
 
