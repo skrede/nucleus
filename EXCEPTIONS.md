@@ -94,7 +94,7 @@ current working branch.
 | | Over the line ceiling | Over the function ceiling |
 |---|---|---|
 | Before the resolution-context and schema-registry decomposition | 46 units | 62 functions in 25 files |
-| Now | 45 units | 30 functions in 18 files |
+| Now | 45 units | 27 functions in 16 files |
 
 Two units left the register: `resolution_context.h` fell from 1890 lines to 196, and
 `schema_registry.h` from 534 to 178. The twenty-nine units split out of them are all inside both
@@ -187,7 +187,7 @@ example grant reaches line counts and nothing else.
 
 It exists because ctags emits no function tag for a macro-introduced body, so until the gate was
 taught to walk them by brace depth it had measured none of the lines holding nearly all the test
-logic. Of the 2265 bodies under `tests/` the median is 11 lines and the longest is 60, so 60 refuses
+logic. Of the 2339 bodies under `tests/` the median is 10 lines and the longest is 60, so 60 refuses
 what no readable scenario needs while leaving setup-heavy integration cases room.
 
 The test-case-body exemption moves no figure in "Where the count stands". Those count registered
@@ -201,7 +201,7 @@ None.
 
 ## Carried — library files over the 200-line ceiling
 
-11 of 247 units.
+11 of 248 units.
 
 | File | Lines |
 |---|---|
@@ -210,16 +210,16 @@ None.
 | `lib/core/include/nucleus/config.h` | 487 |
 | `lib/core/include/nucleus/schema/converters.h` | 392 |
 | `lib/core/include/nucleus/config_space.h` | 298 |
-| `lib/core/src/nucleus/resolve/chain_walker.h` | 284 |
+| `lib/core/src/nucleus/resolve/chain_walker.h` | 283 |
 | `lib/core/src/nucleus/tokenizer/resolver_scope.cpp` | 272 |
-| `lib/core/src/nucleus/tokenizer/tree_resolver_scope.cpp` | 259 |
+| `lib/core/src/nucleus/tokenizer/tree_resolver_scope.cpp` | 253 |
 | `lib/core/src/nucleus/tokenizer/token_lexer.cpp` | 218 |
 | `lib/core/include/nucleus/schema/schema.h` | 217 |
-| `lib/argv/include/nucleus/argv/multispace_argv_source.h` | 203 |
+| `lib/argv/include/nucleus/argv/multispace_argv_source.h` | 202 |
 
 ## Carried — test files over the 200-line ceiling
 
-32 of 478 units. Test units are held to the same ceiling.
+32 of 501 units. Test units are held to the same ceiling.
 
 Two rows here rose to close the pathname expansion the generated bash completion performed
 over its own candidates, and one of the two rose again for the zsh description escaper.
@@ -331,29 +331,27 @@ example's output, so a shorter walkthrough would mean editing the gate that chec
 
 ## Carried — library functions over the 25-line ceiling
 
-30 functions across 18 files. Listed per file, since a file's largest function is the one that
+27 functions across 16 files. Listed per file, since a file's largest function is the one that
 sets the decomposition problem.
 
 | File | Functions over ceiling | Longest |
 |---|---|---|
 | `lib/core/src/nucleus/resolve/chain_walker.h` | 2 | 74 |
-| `lib/core/src/nucleus/tokenizer/tree_resolver_scope.cpp` | 3 | 66 |
 | `lib/core/include/nucleus/schema/converters.h` | 2 | 65 |
-| `lib/core/src/nucleus/tokenizer/tokenizer.cpp` | 1 | 63 |
+| `lib/core/src/nucleus/tokenizer/tree_resolver_scope.cpp` | 2 | 64 |
 | `lib/core/src/nucleus/tokenizer/resolver_scope.cpp` | 3 | 62 |
 | `lib/core/src/nucleus/tokenizer/builtin_tokenizers.cpp` | 1 | 60 |
 | `lib/core/include/nucleus/config.h` | 1 | 52 |
-| `lib/core/include/nucleus/config_source/feature_gate.h` | 2 | 47 |
+| `lib/core/src/nucleus/tokenizer/tokenizer.cpp` | 1 | 51 |
 | `lib/core/src/nucleus/tokenizer/token_lexer.cpp` | 3 | 46 |
 | `lib/argv/include/nucleus/argv/cli_surface.h` | 1 | 45 |
+| `lib/core/include/nucleus/config_source/feature_gate.h` | 2 | 45 |
 | `lib/core/src/nucleus/resolve/configuration_space.cpp` | 3 | 39 |
 | `lib/argv/include/nucleus/argv/argv_source.h` | 1 | 36 |
 | `lib/core/include/nucleus/diagnostics/key_suggester.h` | 2 | 33 |
 | `lib/core/src/nucleus/query/query.cpp` | 1 | 33 |
 | `lib/core/include/nucleus/config_source/extension_registry.h` | 1 | 32 |
-| `lib/core/src/nucleus/tokenizer/scope_keys.cpp` | 1 | 30 |
 | `lib/core/include/nucleus/keyspace/keyspace.h` | 1 | 29 |
-| `lib/core/src/nucleus/tokenizer/named_args.cpp` | 1 | 28 |
 
 ## Carried — construction-rule deviations
 
