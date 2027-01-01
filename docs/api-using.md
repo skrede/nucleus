@@ -85,7 +85,8 @@ expected<config_space, error> build();   // seals; the builder is spent afterwar
 ```
 
 - `registration_result` is `expected<void, error>`: truthy on success. On
-  failure the code is `errc::rejected_registration` or `errc::sealed_builder`.
+  failure the code is `errc::rejected_registration`, `errc::malformed_source` for
+  an anchor whose path is malformed, or `errc::sealed_builder`.
   The reason of a registration policy is the whole `message`, with control
   characters and line breaks shown as escapes such as `\n` or `\x1b`.
 - Check each registration result: `if(!builder.register_element(...)) ...`.

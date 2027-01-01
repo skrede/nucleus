@@ -57,9 +57,9 @@ class tree_tokenizer;
 // generate_completion is reachable without pulling the completion machinery.
 enum class shell;
 
-// The outcome of a registration: success, or an error whose code separates a
-// policy rejection (errc::rejected_registration, with the host's reason) from a
-// post-build state-machine misuse (errc::sealed_builder).
+// The outcome of a registration: success, or an error whose code separates a rejection by policy or schema
+// (errc::rejected_registration) from an anchor whose path is malformed (errc::malformed_source) and from a
+// builder that was already built or moved from (errc::sealed_builder).
 using registration_result = expected<void, error>;
 
 inline registration_result registration_ok()

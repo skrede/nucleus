@@ -367,11 +367,12 @@ struct inherit_policy {
 };
 ```
 
-- `admissibility` — invoked for each candidate parent source after it is pulled
-  (not for the top-level requested source), receiving the candidate's
-  `capability_descriptor`. A non-empty return rejects that parent and fails the
-  load with the returned string, whose control characters and line breaks the
-  message shows as escapes; empty admits. Null (the default) admits all.
+- `admissibility` — invoked for each candidate parent source once the factory has
+  built its handle and before that handle is pulled (not for a requested
+  source), receiving the candidate's `capability_descriptor`. A non-empty
+  return rejects that parent and fails the load with the returned string, whose
+  control characters and line breaks the message shows as escapes; empty admits.
+  Null (the default) admits all.
 - `depth_cap` — the maximum chain depth before the walker fails loudly.
 
 ### `extend_disposition`

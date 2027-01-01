@@ -184,7 +184,7 @@ How it realizes the seams:
     error. Only the attribute is grammar: a child element named `extend` is read
     like any other element.
   The chain walker caps the depth at `inherit_policy::depth_cap` (default 16)
-  and consults `inherit_policy::admissibility` for each fetched parent.
+  and consults `inherit_policy::admissibility` for each parent before pulling it.
 
 A host usually does not construct it at the call site of `load_config`: it hands a
 factory to `load_options::make_document` that builds one per requested path:
