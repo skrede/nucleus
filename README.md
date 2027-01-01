@@ -216,7 +216,7 @@ that applies, not the 3.21 one:
 include(FetchContent)
 FetchContent_Declare(nucleus
     GIT_REPOSITORY https://github.com/skrede/nucleus.git
-    GIT_TAG 208b387e1f00873363fbed0c463cadbbb731dddd)
+    GIT_TAG v0.4.3)
 FetchContent_MakeAvailable(nucleus)
 ```
 

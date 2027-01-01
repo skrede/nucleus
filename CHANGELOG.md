@@ -8,7 +8,7 @@ change what building or installing nucleus does, or stop code that used an API f
 compiling; each entry says which. From 0.4.2 on, each release also lists its
 additions. Entries describe behavior, not internals.
 
-## 0.4.3 (unreleased)
+## 0.4.3
 
 This release makes nucleus say what it used to pass over. A misspelled path in an instance
 that is not selected, a value given twice, a slip in an XML document that hid what follows
